@@ -12,7 +12,7 @@
 | 獨立只讀審查 | 另一個沒參與開發的 agent 只讀審查 `feat/v6.2-student..HEAD` | 沒有高風險、沒有跨班或跨老師的越權路徑；2 個中風險、5 個低風險。**5 個已修正並各有回歸測試**，1 個列為剩餘風險，1 個只是記錄文字（BUG-033～036） |
 | 突變測試（P5） | 把防護拿掉，確認測試會失敗 | 伺服器 10/10 被抓到（4 個針對新的壓力／安全測試、6 個針對審查修正）；學生頁 1/1（把班名當 HTML 顯示） |
 | 回滾演練 | 自動測試（暫存檔、合成資料） | **PASS**，見第 5 節 |
-| CI（GitHub Actions，三個瀏覽器） | — | 這次推送後的結果見 PR #4；WebKit 有已知的 BUG-032（Linux WebKit 頁面當掉，與本功能無關） |
+| CI（GitHub Actions，三個瀏覽器） | — | **PASS**：02dceff（run 46267329055）verify、Chrome、Firefox、WebKit 四個工作全部通過。BUG-032（Linux WebKit 偶爾頁面當掉）這次沒有出現，但原因仍未查明 |
 | 真實 Google 驗收（教師換 token、自助開班、邀請到核准、學生 Google 登入） | — | **NOT_VERIFIED**：需要使用者在 Google 官方畫面登入測試帳號（第 7 節） |
 | 實體 Safari／iPad、手機掃 QR、VPS | — | **NOT_VERIFIED**（沒有裝置；VPS 未批准） |
 
