@@ -122,14 +122,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             console.log(`已產生金鑰檔：${a}。請另外保存一份到安全的地方（例如學校的密碼保管系統）；遺失就無法還原備份。`);
         } else if (cmd === 'backup') {
             const r = await backup({ dbPath: need('FHES_DB_PATH'), dir: need('FHES_BACKUP_DIR'), key: readKey(need('FHES_BACKUP_KEY_FILE')), keepDays: Number(env.FHES_BACKUP_KEEP_DAYS || 30) });
-            console.log(`備份完成：${basename(r.file)}（學生帳號 ${r.accounts} 個）；刪除過期備份 ${r.removed.length} 份`);
+            console.log(`備份完成：${basename(r.file)}（班級成員資格 ${r.accounts} 筆）；刪除過期備份 ${r.removed.length} 份`);
         } else if (cmd === 'verify') {
             const r = verify({ file: a, key: readKey(need('FHES_BACKUP_KEY_FILE')), tmpDir: dirname(resolve(a)) });
-            console.log(`驗證：${r.ok ? '通過' : '失敗'}（schema v${r.version}，學生帳號 ${r.accounts} 個）`);
+            console.log(`驗證：${r.ok ? '通過' : '失敗'}（schema v${r.version}，班級成員資格 ${r.accounts} 筆）`);
             if (!r.ok) process.exitCode = 1;
         } else if (cmd === 'restore') {
             const r = restore({ file: a, target: b, key: readKey(need('FHES_BACKUP_KEY_FILE')), force: process.argv.includes('--force') });
-            console.log(`還原完成：${b}（schema v${r.version}，學生帳號 ${r.accounts} 個）。請重新啟動服務。`);
+            console.log(`還原完成：${b}（schema v${r.version}，班級成員資格 ${r.accounts} 筆）。請重新啟動服務。`);
         } else {
             console.log('用法：node server/backup.mjs keygen <金鑰檔> | backup | verify <備份檔> | restore <備份檔> <目標資料庫> [--force]');
             process.exitCode = 2;

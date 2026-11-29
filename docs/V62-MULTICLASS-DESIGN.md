@@ -499,6 +499,9 @@ CREATE UNIQUE INDEX reset_pending ON password_reset_requests (member_id) WHERE s
 - **Gate**：同一位學生在 3 個班，資料與權限完全獨立。
 
 ### P5：獨立安全審查與交付
+
+**實作紀錄（2026-11-29）**：見 `docs/V62-MULTICLASS-REPORT.md`。獨立審查沒有找到越權路徑；修正 BUG-033～036（管理員重設時解除 Google 連結、Google 登入也要先改密碼、建立帳號的並發上限與每日上限、被拒絕的人不能一直重新申請、管理頁警告與 meta CSP）。壓力與安全測試在 `tests/server-p5.test.mjs`；XSS 與手機無障礙在 `e2e/student.e2e.mjs`。真實 Google 驗收仍是 NOT_VERIFIED（要使用者在 Google 畫面登入）。
+
 1. 獨立子代理只讀審查（與 v6.2 相同的流程）；修正並補上回歸測試。
 2. 壓力與安全測試：
    - 100 次 IDOR

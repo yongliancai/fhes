@@ -25,6 +25,8 @@ export const LIMITS = Object.freeze({
     adminAbsMs: 4 * 3600_000, resetRequestDays: 14, auditPage: 200,
     // P3：用 Google 建立新的學生帳號，每個 IP 每 15 分鐘最多 60 個（一整班在同一個學校網路也夠用；每個都要有真的 Google 帳號）
     googleNewPerIp: 60,
+    // P5（獨立審查）：開放註冊時，一位老師一天能產生的帳號、綁定碼，以及一個班一天能開的邀請碼都有上限（Argon2 和資料列不會被灌爆）
+    accountsPerTeacherDay: 300, claimCodesPerTeacherDay: 300, invitesPerClassDay: 20,
 });
 const DAY = 86400_000;
 const STALE_SEEN_MS = 60_000;      // last_seen 最多每分鐘更新一次
@@ -379,6 +381,9 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const have = db.prepare("SELECT COUNT(*) n FROM student_accounts WHERE class_id = ? AND status IN ('active', 'disabled')").get(c.id).n;
         const fresh = new Set(req.body.students.map(x => x.localStudentId).filter(id => !bound(id)));
         if (have + fresh.size > LIMITS.accountsPerClass) return fail(reply, 409, 'quota', `每個班級最多 ${LIMITS.accountsPerClass} 個學生帳號`);
+        const issuedToday = () => db.prepare(`SELECT COUNT(*) n FROM password_credentials p JOIN classes c ON c.id = p.issued_by_class_id WHERE c.teacher_id = ? AND p.created_at > ?`).get(req.teacherId, now() - DAY).n;
+        if (issuedToday() + fresh.size > LIMITS.accountsPerTeacherDay) return fail(reply, 429, 'rate_limited', `每位老師一天最多建立 ${LIMITS.accountsPerTeacherDay} 個學生帳號，請明天再試`);
+        const QUOTA = new Error('quota'); let quotaHit = false;
         for (const { localStudentId } of req.body.students) {
             if (bound(localStudentId)) { existing.push(localStudentId); continue; }
             const initialPassword = generateInitialPassword();
@@ -390,15 +395,22 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             // 老師發的帳號＝新的平台 user＋本班發的帳密＋本班成員資格（同一個交易）
             try {
                 db.transaction(() => {
+                    // 交易內再數一次：同時送出好幾批（每批之間在等 Argon2）也不會超過班級上限或每日上限（P5 審查 #2）
+                    if (db.prepare("SELECT COUNT(*) n FROM student_accounts WHERE class_id = ? AND status IN ('active', 'disabled')").get(c.id).n >= LIMITS.accountsPerClass) throw QUOTA;
+                    if (issuedToday() >= LIMITS.accountsPerTeacherDay) throw QUOTA;
                     db.prepare("INSERT INTO users (id, status, kind, created_at, updated_at) VALUES (?, 'active', 'student', ?, ?)").run(userId, t, t);
                     db.prepare('INSERT INTO password_credentials (user_id, username, password_hash, must_change, issued_by_class_id, created_at, updated_at) VALUES (?,?,?,1,?,?,?)').run(userId, username, hash, c.id, t, t);
                     db.prepare("INSERT INTO student_accounts (id, class_id, user_id, local_student_id, status, is_helper, joined_via, created_at, updated_at) VALUES (?,?,?,?,'active',0,'teacher',?,?)").run(id, c.id, userId, localStudentId, t, t);
                 }).immediate();
-            } catch { existing.push(localStudentId); continue; }                     // 同時建立：唯一鍵擋下第二筆
+            } catch (e) {
+                if (e === QUOTA) { quotaHit = true; break; }                          // 上限到了：後面的都不建立
+                existing.push(localStudentId); continue;                              // 同時建立：唯一鍵擋下第二筆
+            }
             created.push({ accountId: id, localStudentId, username, initialPassword });
         }
+        if (quotaHit && !created.length) return fail(reply, 409, 'quota', `已經達到上限（每班 ${LIMITS.accountsPerClass} 個、每位老師每天 ${LIMITS.accountsPerTeacherDay} 個學生帳號）`);
         audit(req, 'teacher', req.teacherId, 'account.create', c.id, { count: created.length });
-        return json(reply, 200, { created, existing });
+        return json(reply, 200, { created, existing, ...(quotaHit ? { quota: true } : {}) });
     });
 
     const teacherAccount = (req, reply) => {
@@ -514,6 +526,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const t = now();
         const live = db.prepare('SELECT * FROM class_invitations WHERE class_id = ?').all(c.id).filter(i => inviteLive(i, t)).length;
         if (live >= LIMITS.invitesPerClass) return fail(reply, 409, 'quota', `每個班級同時最多 ${LIMITS.invitesPerClass} 個有效的邀請碼，請先關閉舊的`);
+        if (db.prepare('SELECT COUNT(*) n FROM class_invitations WHERE class_id = ? AND created_at > ?').get(c.id, t - DAY).n >= LIMITS.invitesPerClassDay) return fail(reply, 429, 'rate_limited', `每個班級一天最多產生 ${LIMITS.invitesPerClassDay} 個邀請碼，請明天再試`);
         const code = generateCode();
         const inv = { id: `iv_${newToken().slice(0, 20)}`, created_at: t, expires_at: t + (req.body?.expiresInDays ?? LIMITS.inviteDefaultDays) * DAY, max_uses: req.body?.maxUses ?? LIMITS.inviteDefaultUses, used_count: 0, revoked_at: null };
         db.prepare('INSERT INTO class_invitations (id, class_id, code_hash, created_at, expires_at, max_uses) VALUES (?,?,?,?,?,?)').run(inv.id, c.id, codeHash(normalizeCode(code)), inv.created_at, inv.expires_at, inv.max_uses);
@@ -576,6 +589,8 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     }, async (req, reply) => {
         const c = ownClass(req, reply); if (!c) return;
         const codes = []; const existing = []; const t = now();
+        const madeToday = db.prepare('SELECT COUNT(*) n FROM claim_codes k JOIN classes c ON c.id = k.class_id WHERE c.teacher_id = ? AND k.created_at > ?').get(req.teacherId, t - DAY).n;
+        if (madeToday + new Set(req.body.students.map(s => s.localStudentId)).size > LIMITS.claimCodesPerTeacherDay) return fail(reply, 429, 'rate_limited', `每位老師一天最多產生 ${LIMITS.claimCodesPerTeacherDay} 個綁定碼，請明天再試`);
         db.transaction(() => {
             for (const localStudentId of new Set(req.body.students.map(s => s.localStudentId))) {
                 if (localBound(c.id, localStudentId)) { existing.push(localStudentId); continue; }
@@ -786,7 +801,9 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const u = db.prepare('SELECT * FROM users WHERE id = ?').get(found.id);
         if (!canUse(u)) { audit(req, 'student', found.id, 'student.login.fail'); return fail(reply, 403, 'disabled', '這個帳號目前不能使用，請找老師'); }
         revokeSession(req.cookies?.[COOKIE]);                                    // 防 session 固定
-        const s = createSession('student', u.id, 'full');
+        // 帳密是管理員剛重設的（must_change）→ 和帳密登入一樣只能先改密碼（P5 審查 #1：初始密碼不會一直有效）
+        const mustChange = !!db.prepare('SELECT must_change FROM password_credentials WHERE user_id = ?').get(u.id)?.must_change;
+        const s = createSession('student', u.id, mustChange ? 'pwchange' : 'full');
         db.prepare("UPDATE student_accounts SET last_login_at = ? WHERE user_id = ? AND status = 'active'").run(t, u.id);
         db.prepare("UPDATE auth_identities SET last_used_at = ? WHERE provider = 'google' AND subject_hash = ?").run(t, subjectHash);
         audit(req, 'student', u.id, created ? 'student.signup.google' : 'student.login.google');
@@ -874,6 +891,8 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const out = db.transaction(() => {
             if (liveMember(inv.class_id, u.id)) return { code: 409, error: 'already_member', message: '你已經在這個班級了' };
             if (db.prepare("SELECT 1 FROM join_requests WHERE class_id = ? AND user_id = ? AND status = 'pending'").get(inv.class_id, u.id)) return { code: 200, replay: true };
+            // 老師拒絕過的人，30 天內不能用同一班的邀請碼再申請（不會一直佔用邀請碼的次數和待審名單；P5 審查 #4）
+            if (db.prepare("SELECT 1 FROM join_requests WHERE class_id = ? AND user_id = ? AND status = 'rejected' AND decided_at > ?").get(inv.class_id, u.id, now() - LIMITS.joinKeepDays * DAY)) return { code: 409, error: 'rejected', message: '老師已經拒絕過你加入這個班級的申請；如果弄錯了，請直接找老師' };
             const fresh = db.prepare('SELECT * FROM class_invitations WHERE id = ?').get(inv.id);
             if (!inviteLive(fresh)) return { code: 404, error: 'invalid_code', message: BAD_CODE_MSG };
             if (db.prepare("SELECT COUNT(*) n FROM join_requests WHERE class_id = ? AND status = 'pending'").get(inv.class_id).n >= LIMITS.pendingPerClass) return { code: 409, error: 'too_many_requests', message: '這個班級待確認的申請太多了，請找老師' };
@@ -1180,13 +1199,15 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             const cred = db.prepare('SELECT username FROM password_credentials WHERE user_id = ?').get(m.user_id);
             if (!cred) return { code: 409, error: 'no_password', message: '這位學生沒有帳號密碼' };
             db.prepare('UPDATE password_credentials SET password_hash = ?, must_change = 1, updated_at = ? WHERE user_id = ?').run(hash, now(), m.user_id);
+            // 帳號可能被別人拿走並連結了他自己的 Google：管理員重設時一併解除 Google 連結，學生改好密碼後可以再連結自己的（P5 審查 #1）
+            const googleUnlinked = db.prepare("DELETE FROM auth_identities WHERE provider = 'google' AND user_id = ?").run(m.user_id).changes > 0;
             db.prepare("UPDATE password_reset_requests SET status = 'approved', decided_at = ?, decided_by = ? WHERE id = ?").run(now(), req.adminId, r.id);
-            return { code: 200, userId: m.user_id, username: cred.username, memberId: m.id };
+            return { code: 200, userId: m.user_id, username: cred.username, memberId: m.id, googleUnlinked };
         }).immediate();
         if (out.code !== 200) return fail(reply, out.code, out.error, out.message);
         revokeAllOf('student', out.userId); rlReset(`user:${out.username}`);
-        audit(req, 'admin', req.adminId, 'reset.approve', out.memberId, { request: req.params.requestId });
-        return json(reply, 200, { username: out.username, initialPassword });            // 只顯示這一次；學生登入後必須改密碼
+        audit(req, 'admin', req.adminId, 'reset.approve', out.memberId, { request: req.params.requestId, googleUnlinked: out.googleUnlinked });
+        return json(reply, 200, { username: out.username, initialPassword, googleUnlinked: out.googleUnlinked });            // 只顯示這一次；學生登入後必須改密碼
     });
     app.post('/api/admin/reset-requests/:requestId/reject', { preHandler: requireAdmin, schema: { params: ADMIN_ID_PARAMS('requestId'), body: NO_BODY } }, async (req, reply) => {
         const r = db.prepare("UPDATE password_reset_requests SET status = 'rejected', decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'").run(now(), req.adminId, req.params.requestId);

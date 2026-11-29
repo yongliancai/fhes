@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
+<!-- P5（獨立審查 #6）：管理頁拿著管理員權杖；GitHub Pages 不能設標頭，所以用 meta CSP。只允許自己的檔案、Google 登入元件，
+     以及用 HTTPS 連到學生系統 API（網址在 src/config.js，部署時才決定；改成固定網址時可以把 https: 換成那個網址） -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; connect-src 'self' https: https://accounts.google.com/gsi/; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <title>學生系統管理</title>
 <link rel="stylesheet" href="src/admin/admin.css">

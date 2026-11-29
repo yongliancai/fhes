@@ -29,19 +29,23 @@ const renderResets = async () => {
     const { pending, recent } = await call('GET', '/api/admin/reset-requests');
     const row = (r, actions) => h('tr', { dataset: { request: r.id } },
         h('td', { text: fmt(r.createdAt) }), h('td', { class: 'left', text: r.className ?? '' }), h('td', { class: 'mono', text: r.username ?? '' }),
-        h('td', { text: r.teacherCount > 1 ? `${r.teacherCount} 位老師的班級` : '1 位老師' }), h('td', { text: STATUS_TEXT[r.status] || r.status }), h('td', {}, actions));
+        h('td', {}, h('span', { text: r.teacherCount > 1 ? `${r.teacherCount} 位老師的班級` : '1 位老師' }),
+            r.issuedByThisClass ? null : h('span', { class: 'adm-warn adm-not-issuer', text: '（帳密不是這班發的）' })), h('td', { text: STATUS_TEXT[r.status] || r.status }), h('td', {}, actions));
     fill(box,
         pending.length ? h('table', { class: 'adm-table', id: 'adm-pending' },
             h('thead', {}, h('tr', {}, ['送出時間', '班級', '學生帳號', '這位學生在', '狀態', '操作'].map(t => h('th', { text: t })))),
             h('tbody', {}, pending.map(r => row(r, [
                 h('button', { class: 'adm-btn adm-primary', type: 'button', text: '核准並產生新密碼', onclick: async () => {
-                    const extra = r.teacherCount > 1 ? `\n注意：這位學生也在其他老師的班上；新密碼可以登入他所有的班級。` : '';
+                    const extra = (r.teacherCount > 1 ? `\n注意：這位學生也在其他老師的班上；新密碼可以登入他所有的班級。` : '')
+                        + (r.issuedByThisClass ? '' : '\n注意：這組帳密不是送出申請的這個班發的，請先向老師和學生確認。')
+                        + '\n如果學生連結了 Google，會一併解除連結。';
                     if (!confirm(`核准「${r.className}」的 ${r.username} 重設密碼？學生目前的登入會全部登出。${extra}`)) return;
                     try {
                         const out = await call('POST', `/api/admin/reset-requests/${encodeURIComponent(r.id)}/approve`, {});
                         await renderResets();
                         $('adm-resets').prepend(h('div', { id: 'adm-new-password', class: 'adm-new' },
                             h('p', { class: 'adm-warn', text: '新的初始密碼只會顯示這一次，請交給送出申請的老師；學生登入後必須改成自己的密碼。' }),
+                            out.googleUnlinked ? h('p', { class: 'adm-warn', id: 'adm-google-unlinked', text: '這位學生原本連結的 Google 已經解除；改好密碼後可以再連結自己的 Google。' }) : null,
                             h('p', {}, '帳號：', h('span', { class: 'mono', text: out.username }), '　初始密碼：', h('span', { class: 'mono', id: 'adm-initial-password', text: out.initialPassword }))));
                     } catch (e) { say(e.message, 'error'); }
                 } }),

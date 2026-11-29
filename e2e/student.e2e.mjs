@@ -33,10 +33,12 @@ const startApi = async (teacherOrigin, { google = false } = {}) => {
 after(async () => { for (const a of Object.values(apis)) await a.app.close(); await teardown(); });
 
 /** 用測試金鑰簽一張「老師乙」的 Google ID token，直接呼叫 API 發布含有惡意字串的合成班級（測 XSS 與園區） */
-const seedViaApi = async (A, mutate = (fx) => fx, { name = '合成甲班' } = {}) => {
+/** 另一位合成老師：同一位老師每天最多開 10 個新班（LIMITS.classesPerDay），測試多的話分給不同老師 */
+const TEACHER_C = Object.freeze({ sub: '100000000000000000003', email: 'teacher.c@example.test', name: '測試老師丙' });
+const seedViaApi = async (A, mutate = (fx) => fx, { name = '合成甲班', account = TEACHER_B } = {}) => {
     const priv = await webcrypto.subtle.importKey('jwk', A.keys.goodPrivateJwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
     const nonce = `e2e-nonce-${Date.now()}`;
-    const credential = await signJwt(priv, basePayload({ account: TEACHER_B, clientId: GOOGLE_CLIENT_ID, nonce }));
+    const credential = await signJwt(priv, basePayload({ account, clientId: GOOGLE_CLIENT_ID, nonce }));
     // Node 端直接呼叫測試 API：只信任這次產生的自簽憑證（不關閉憑證檢查）
     const call = (method, path, body, token) => new Promise((ok, bad) => {
         const req = httpsRequest(A.url + path, { method, ca: testTls().cert, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) } }, (res) => {
@@ -47,7 +49,9 @@ const seedViaApi = async (A, mutate = (fx) => fx, { name = '合成甲班' } = {}
     const { json: { token } } = await call('POST', '/api/teacher/session', { credential, nonce });
     const fx = mutate(buildFixture());
     fx.classes.find(c => c.id === 'cls-a').name = name;          // 發布時班名以投影為準
-    const { json: { classKey } } = await call('POST', '/api/teacher/classes', { localClassId: `cls-a-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name }, token);
+    const made = await call('POST', '/api/teacher/classes', { localClassId: `cls-a-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name }, token);
+    assert.equal(made.status, 200, `create class: ${JSON.stringify(made.json)}`);
+    const { classKey } = made.json;
     const projection = buildClassProjection(classData(fx, 'cls-a'), { today: new Intl.DateTimeFormat('sv', { timeZone: 'Asia/Taipei' }).format(new Date()) });
     const created = (await call('POST', `/api/teacher/classes/${classKey}/accounts`, { students: projection.students.map(s => ({ localStudentId: s.studentId })) }, token)).json.created;
     const pub = await call('PUT', `/api/teacher/classes/${classKey}/projection`, { version: Date.now(), hash: await projectionHash(projection), projection }, token);
@@ -375,7 +379,11 @@ test('P2 admin page: only the platform owner gets in; approves a reset request (
     assert.equal((await st.call('GET', '/api/student/me')).status, 401, 'the student was signed out everywhere');
     const again = studentClient(A);
     assert.equal((await again.call('POST', '/api/student/login', { username: acc.username, password: pw })).json.mustChangePassword, true);
-    await shot(page, 'v62-admin');
+    // 管理頁現在有嚴格 CSP（BUG-036）：WebKit 截圖時 Playwright 注入的 <style> 會被擋下並印出一句「Refused to apply a stylesheet」。
+    // 和學生頁一樣，只略過截圖期間、只在 WebKit、只略過這一句（不截圖時這句不會出現，已用探測確認）
+    const before = t.errors.length;
+    await shot(page, 'v62-admin'); await page.waitForTimeout(100);
+    if (ENGINE === 'webkit') t.errors.splice(before, Infinity, ...t.errors.slice(before).filter(e => !/^console: Refused to apply a stylesheet/.test(e)));
     // 停權老師乙：他的工作階段立即失效；恢復
     const tB = A.db.prepare('SELECT teacher_id FROM classes WHERE id = ?').get(B.classKey).teacher_id;
     const tr = page.locator(`#adm-teachers tr[data-teacher="${tB}"]`);
@@ -634,6 +642,56 @@ test('P3 Google (simulated, switch on): new student signs up with Google and joi
     assert.deepEqual(S.errors.filter(e => !/status of (401|404)/.test(e)), []);
     assert.deepEqual(await overflow(S.page), []);
     await S.context.close();
+});
+
+test('P5 student: class names containing HTML stay text in the class switcher, my classes and pending list (even with the CSP off); the multi-class screens pass axe at phone size', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const n1 = '<img src=x onerror="window.__pwn=1">一班';
+    const n2 = '<svg onload="window.__pwn=2"></svg>二班';
+    const n3 = '<script>window.__pwn=3</script>三班';
+    const c1 = await seedViaApi(A, undefined, { name: n1, account: TEACHER_C });
+    const c2 = await seedViaApi(A, undefined, { name: n2, account: TEACHER_C });
+    const c3 = await seedViaApi(A, undefined, { name: n3, account: TEACHER_C });
+    const acc = c1.accounts.get('cls-a-s1');
+    const claim2 = await claimCodeFor(c2, 'cls-a-s2');
+    const inv3 = (await c3.call('POST', `/api/teacher/classes/${c3.classKey}/invitations`, {}, c3.token)).json.code;
+    await c1.call('POST', `/api/teacher/classes/${c1.classKey}/accounts/${acc.accountId}/helper`, { helper: true }, c1.token);
+    // CSP 關掉：如果名字被當成 HTML，腳本會真的執行（證明是畫面本身安全，不是靠 CSP 擋下）；axe 也需要
+    const S = await openStudent(A, { bypassCSP: true });
+    try {
+        await studentLogin(S.page, acc.username, acc.initialPassword);
+        await changePassword(S.page, acc.initialPassword, 'Quiet-Harbor-62');
+        await S.page.waitForSelector('.stu-stats');
+        assert.deepEqual(await axe(S.page), [], 'growth (phone)');
+        await S.page.click('#stu-classes-btn');
+        await S.page.fill('#stu-code', claim2);
+        await S.page.click('#stu-join button[type="submit"]');
+        await S.page.waitForFunction(() => document.querySelectorAll('#stu-class option').length === 2);
+        await S.page.click('#stu-classes-btn');
+        await S.page.fill('#stu-code', inv3);
+        await S.page.fill('#stu-join-name', '合成學生');
+        await S.page.click('#stu-join button[type="submit"]');
+        await S.page.waitForSelector('#stu-pending');
+        assert.deepEqual(await S.page.$$eval('.stu-class strong', xs => xs.map(x => x.textContent)), [n1, n2], 'my classes shows the raw names');
+        assert.ok((await S.page.textContent('#stu-pending')).includes(n3));
+        assert.deepEqual(await axe(S.page), [], 'my classes with two classes and a pending request (phone)');
+        assert.deepEqual(await overflow(S.page), []);
+        await S.page.click(`[data-member="${acc.accountId}"] button[data-action="open"]`);
+        await S.page.waitForSelector('#stu-class');
+        assert.deepEqual(await S.page.$$eval('#stu-class option', os => os.map(o => o.textContent)).then(t => t.map(x => x.includes(n1) || x.includes(n2))), [true, true], 'the switcher shows the raw names');
+        await S.page.waitForSelector('.stu-tab[data-tab="helper"]');
+        await S.page.click('.stu-tab[data-tab="zoo"]');
+        await S.page.waitForSelector('.stu-scene');
+        assert.deepEqual(await axe(S.page), [], 'zoo (phone)');
+        await S.page.click('.stu-tab[data-tab="helper"]');
+        await S.page.waitForSelector('.stu-reg-list .stu-reg');
+        assert.deepEqual(await axe(S.page), [], '小老師 (phone)');
+        assert.equal(await S.page.evaluate(() => window.__pwn), undefined, 'no injected script ran');
+        assert.equal(await S.page.locator('#stu-body img[src="x"], header img[src="x"], #stu-body script, select svg').count(), 0, 'no element was created from a class name');
+        await S.snap('v62-p5-html-class-names');
+        assert.deepEqual(S.errors.filter(e => !/status of 401/.test(e)), []);
+    } finally { await S.context.close(); }
 });
 
 test('student page accessibility (axe) on desktop and login screen', async () => {

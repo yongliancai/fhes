@@ -186,6 +186,26 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - **WebKit**, `SameSite`: Playwright WebKit reports the stored cookie's `SameSite` as `None` even though the server sends `Strict` (seen on Windows). The test now checks the server's `Set-Cookie` header in every browser (`SameSite=Strict`, `HttpOnly`, `Secure`, `Path=/`, no `Domain`). It still checks the stored value in Edge, Chrome and Firefox.
 - **WebKit**, CSP: Playwright screenshots inject a `<style>`, and in WebKit the page's strict CSP blocks it and logs 「Refused to apply a stylesheet」 (confirmed with a probe page). That line is now ignored only while a screenshot is being taken, only in WebKit, and only for that exact text. Any other CSP violation still fails the test.
 
+## BUG-033 (v6.2 多班級 P5 審查 #1) — an admin reset did not remove a Google account linked by someone else; Google sign-in skipped a required password change
+- **DETECT**: independent read-only review. Someone who learned a student's password could link their own Google; after the teacher's reset request and the admin's approval, that Google still signed in with full access. Google sign-in also ignored `must_change`, so the admin-issued initial password could stay valid indefinitely.
+- **FIX**: approving a reset also deletes the student's Google link (the admin page says so; the student can link their own Google again after changing the password). `/api/student/google` gives only a `pwchange` session while `must_change` is set.
+- **PROVE**: `tests/server-p5.test.mjs` `review #1`. Mutations: keeping the link → FAIL; Google login always `full` → FAIL.
+
+## BUG-034 (v6.2 多班級 P5 審查 #2) — parallel account creation passed the 80-per-class limit; no daily caps under open signup
+- **DETECT**: independent review, confirmed by test: three parallel batches of 80 made 240 members in one class (the count was checked once before the Argon2 loop).
+- **FIX**: the class limit is checked again inside each insert transaction; per teacher per day at most 300 issued accounts and 300 claim codes; per class per day at most 20 invitations (429).
+- **PROVE**: `review #2`. Mutations: no in-transaction re-check, no daily account cap, no daily invitation cap → each FAIL.
+
+## BUG-035 (v6.2 多班級 P5 審查 #4) — a rejected student could keep re-requesting and drain the invitation
+- **FIX**: a student the class rejected cannot use that class's invitations for 30 days (409 `rejected`, the use count is not increased).
+- **PROVE**: `review #4`; mutation → FAIL.
+
+## BUG-036 (v6.2 多班級 P5 審查 #5, #6, #7) — smaller review findings
+- The admin page now warns when the reset is requested by a class that did not issue the password, and when a Google link will be removed.
+- `admin.html` has a meta CSP (GitHub Pages cannot send headers): own files, the Google sign-in component and HTTPS connections only.
+- Backup messages call the count "班級成員資格", not "學生帳號".
+- Harness note (P5): a Python heredoc again turned the regex word boundary (backslash + b) into a backspace character inside a test regex; the SQL-guard test caught it (it asserts that it sees the known constants). The file was scanned for U+0008.
+
 ## BUG-032 (OPEN, CI only) — Linux WebKit in GitHub Actions intermittently stalls in v6.1 browser tests
 - **DETECT**: `e2e-compat (webkit)` on every CI run so far, a different v6.1 test each time:
   - c272b9a (v6.1): test 30
@@ -230,7 +250,7 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - (v6.1) The login screen is static HTML (`body.locked`), so it is visible before the module script writes the status text. Tests wait for the text (`waitStatus`) instead of reading it as soon as the screen appears.
 - (v6.1) `page.clock.fastForward()` sometimes did not advance `Date` at all (3 of 4 isolated runs failed). The test now uses `clock.setSystemTime()` plus `clock.runFor(31 s)`, which was stable in 6 of 6 runs and in the full suites.
 - (v6.1) After `context.setOffline(false)` the browser fires its own `online` event, and the app reloads. A test `page.evaluate()` racing that reload must tolerate "execution context destroyed".
-- (v6.1) A Python heredoc turned `` in a JavaScript regex into a literal backspace character, so new guardrail rules silently never matched. The negative unit test caught it. The rules are now written with real ``, and the repo was scanned for U+0008.
+- (v6.1) A Python heredoc turned the word boundary (backslash + b) in a JavaScript regex into a literal backspace character, so new guardrail rules silently never matched. The negative unit test caught it. The rules are now written with a real word boundary, and the repo was scanned for U+0008.
 - (v6.1) Firefox reports the deliberately blocked Google Fonts request as "Cross-Origin Request Blocked … fonts.googleapis.com", not Chromium's "net::ERR_FAILED". The console filter now accepts both, and console errors include their source location.
 - (v6.1) Firefox axe measured `color-contrast` on collection cards during the screen fade-in (12 nodes). Like the overflow test, the axe test now waits 650 ms for the fade to finish; the real colours are about 9:1.
 - (v6.1) The first WebKit CI run had 3 tests whose page closed mid-test ("Target page … has been closed"). It did not recur on the next run, so it is recorded as an unexplained WebKit-on-Linux instability. Pages now record `crash` events to catch it if it returns.
