@@ -65,7 +65,13 @@ export const fakeGisScript = ({ goodPrivateJwk, roguePrivateJwk, clientId = TEST
     id: {
       initialize: (c) => { cfg = c; F.log.push('initialize'); },
       renderButton: (el) => {
-        const b = document.createElement('button'); b.type = 'button'; b.id = 'fake-gsi-btn'; b.textContent = '使用 Google 帳號登入（測試）';
+        // 真的 GIS 會在頁面插入一段 <style> 來排版按鈕（BUG-039）；假的也照做，CSP 擋掉時測試才抓得到
+        if (!document.getElementById('fake-gsi-style')) {
+          const st = document.createElement('style'); st.id = 'fake-gsi-style';
+          st.textContent = '.fake-gsi-btn{display:inline-block;min-width:280px}';
+          document.head.appendChild(st);
+        }
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'fake-gsi-btn'; b.className = 'fake-gsi-btn'; b.textContent = '使用 Google 帳號登入（測試）';
         b.addEventListener('click', async () => {
           F.log.push('click:' + F.mode);
           if (F.mode === 'cancel') return;                       // 使用者關閉視窗：GIS 不會回呼

@@ -218,6 +218,18 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - **FIX**: vhost (both the file and CloudPanel's stored template): `X-Forwarded-For $remote_addr`, one server-level `add_header` to stop inheritance, `limit_req` zones and locations, `client_max_body_size 3m`. Guide §5 lists the edits and the checks.
 - **PROVE**: `curl -sI` shows one `X-Frame-Options: DENY` and one `Referrer-Policy: no-referrer`; six failed logins each with a different forged `X-Forwarded-For` were all audited with the same IP hash.
 
+## BUG-039 (v6.2 P6 正式網域演練) — the real Google button is broken on pages whose CSP allows Google
+- **DETECT**: during the real-Google rehearsal on the production domain, the admin page showed only a huge unstyled Google "G", and the button could not be clicked. The console showed `Applying inline style violates ... style-src 'self' https://accounts.google.com/gsi/style`.
+- **CAUSE**: Google Identity Services injects an inline `<style>` element into the host page when it renders the button. The admin page's meta CSP and the server's `CSP_GOOGLE` (student page with Google sign-in turned on) allowed only Google's stylesheet URL, so that style was blocked and the button's iframe ended up 0x0. The automated tests missed it because the fake GIS in `tests/helpers/fake-google.mjs` did not inject a style.
+- **FIX**: `style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style` on those two pages only. `script-src` stays `'self'` plus Google's client script, and the page without Google keeps `style-src 'self'`. The fake GIS now injects an inline `<style>` just like the real one.
+- **PROVE**: red: with the old CSP and the new fake GIS, `P2 admin page` and `P3 Google` fail on the CSP violation console message. Green: both pass after the fix; the full E2E suite passes on Chromium, Firefox and WebKit. `tests/server-p3.test.mjs` now checks that `'unsafe-inline'` appears only in `style-src` and that `script-src` is exactly `'self'` plus Google's client script. Before the fix, the admin page with `'unsafe-inline'` added by hand logged in with a real Google account on the production domain.
+- **RESIDUAL RISK**: inline styles are allowed on the Google pages (see the threat model). Scripts are still blocked, and the pages build DOM only with `textContent`.
+
+## BUG-040 (OPEN, local Edge only) — the local Edge browser process exits partway through `e2e/legacy-v51.e2e.mjs`
+- **DETECT**: 2026-11-30, `npm run test:e2e` on Windows with the default Edge channel: one test fails with `browser.newContext: Target page, context or browser has been closed`, and every later test in that file fails the same way.
+- **NOT CAUSED BY BUG-039**: the same file on HEAD without the BUG-039 change failed in 2 of 3 runs. The crash point moves (after test 3 in one run, after test 9 in another). Firefox and WebKit pass all 51 tests.
+- **ROOT CAUSE**: NOT_VERIFIED. Edge has just updated (both 158.0.4370.33 and 158.0.4370.45 are installed). A control run with Playwright's bundled Chromium hung at launch and was stopped, so it gave no result. No timeouts, retries or test changes were made for this.
+
 ## BUG-032 (OPEN, CI only) — Linux WebKit in GitHub Actions intermittently stalls in v6.1 browser tests
 - **DETECT**: `e2e-compat (webkit)` on every CI run so far, a different v6.1 test each time:
   - c272b9a (v6.1): test 30

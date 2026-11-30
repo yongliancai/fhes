@@ -43,7 +43,7 @@ const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascr
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** P3：學生 Google 登入打開時，學生頁面（不含 API）只多允許 Google 登入元件需要的網址（Google 官方 CSP 說明列出的四項） */
 const GSI = 'https://accounts.google.com/gsi/';
-const CSP_GOOGLE = `default-src 'self'; script-src 'self' ${GSI}client; style-src 'self' ${GSI}style; frame-src ${GSI}; img-src 'self' data:; connect-src 'self' ${GSI}; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+const CSP_GOOGLE = `default-src 'self'; script-src 'self' ${GSI}client; style-src 'self' 'unsafe-inline' ${GSI}style; frame-src ${GSI}; img-src 'self' data:; connect-src 'self' ${GSI}; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 
 /** 沒有參數的 querystring：多帶任何欄位（例如 ?studentId=）都回 400 */
 const NO_QUERY = { type: 'object', additionalProperties: false, properties: {} };

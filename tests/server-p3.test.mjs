@@ -42,8 +42,12 @@ test('switch: off by default (no button, 404, strict CSP); on: the student page 
     assert.match(csp, /script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client;/);
     assert.match(csp, /frame-src https:\/\/accounts\.google\.com\/gsi\/;/);
     assert.match(csp, /connect-src 'self' https:\/\/accounts\.google\.com\/gsi\/;/);
-    assert.match(csp, /style-src 'self' https:\/\/accounts\.google\.com\/gsi\/style;/);
-    assert.doesNotMatch(csp, /unsafe|\*/, 'no wildcards, no unsafe-inline');
+    // BUG-039: Google 的按鈕會插入 inline <style>，只有 style-src 放寬 'unsafe-inline'
+    assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/accounts\.google\.com\/gsi\/style;/);
+    assert.doesNotMatch(csp, /\*/, 'no wildcards');
+    const dirs = Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+    for (const [k, v] of Object.entries(dirs)) if (k !== 'style-src') assert.ok(!v.some((x) => /unsafe/.test(x)), `${k} must not contain unsafe-*`);
+    assert.deepEqual(dirs['script-src'], ["'self'", 'https://accounts.google.com/gsi/client'], 'script-src stays strict');
     assert.equal(p['cross-origin-opener-policy'], 'same-origin-allow-popups');
     const a = (await H.app.inject({ method: 'GET', url: '/api/student/config' })).headers;
     assert.doesNotMatch(a['content-security-policy'], /google/); assert.equal(a['cross-origin-opener-policy'], 'same-origin');
