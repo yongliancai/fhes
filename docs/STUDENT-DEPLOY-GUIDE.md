@@ -59,13 +59,21 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 
 只跑一個程序（SQLite）；不要用 cluster 模式。
 
+- 指令要在 `/srv/fhes-student` 底下執行（`cd /srv/fhes-student`）；在 `/root` 底下用 `sudo -u fhes pm2 …` 會出現 `spawn node EACCES`。
+- 範本用 `interpreter: 'none'` 直接執行 node（BUG-037）。`pm2 ls` 顯示 online 不代表有在監聽：一定要用上面的 `curl` 確認 200。
+- 主機上其他網站用的 Node 比 22 舊時，不要升級系統 Node：把 Node 22 解壓到 `/srv/fhes-student/node`，`script` 指向 `/srv/fhes-student/node/bin/node`。
+
 ## 5. nginx（或 CloudPanel）
 
 1. 參考 `deploy/nginx-fhes-student.conf.example`：只建立這個子網域的 `server` 區塊，**不改其他網站**。
 2. 另存 `/etc/nginx/fhes-student-proxy.conf`（範本最下面的註解內容）。`X-Forwarded-For` 必須是 `$remote_addr`（覆寫），學生才不能偽造 IP 繞過限流。
 3. `sudo nginx -t` 通過才 `sudo systemctl reload nginx`。修改前先備份原本的設定檔。
-4. CloudPanel：新增「Reverse Proxy」網站，目標 `http://127.0.0.1:8790`，到 Vhost 編輯器加上 `limit_req` 與 `proxy_set_header X-Forwarded-For $remote_addr;`。
-5. 檢查標頭：`curl -sI https://fhes.school.edu.tw/student.html` 要看到 `strict-transport-security`、`content-security-policy`、`x-frame-options: DENY`。
+4. CloudPanel：新增「Reverse Proxy」網站（`clpctl site:add:reverse-proxy`），目標 `http://127.0.0.1:8790`，再用 `clpctl lets-encrypt:install:certificate` 申請憑證。CloudPanel 產生的 vhost **一定要改**（BUG-038），改在 Vhost 編輯器（或它資料庫裡的範本），否則之後在面板上存檔會蓋回去：
+   - `X-Forwarded-For $proxy_add_x_forwarded_for` → `$remote_addr`（否則學生可以偽造 IP）。
+   - server 區塊放一個 `add_header`（例如 `add_header X-Permitted-Cross-Domain-Policies master-only;`），擋掉 `nginx.conf` 全域的 `X-Frame-Options SAMEORIGIN`、`Referrer-Policy same-origin`，不然會和學生系統送出的 `DENY`、`no-referrer` 重複又衝突。
+   - 刪掉 `add_header Cache-Control no-transform;`（會和服務自己的 `Cache-Control` 重複）。
+   - 在 vhost 檔最上面（server 外）放 `limit_req_zone`，加上 `/api/student/login`、`/api/` 兩個 location（`limit_req` + `include /etc/nginx/fhes-student-proxy.conf`）與 `client_max_body_size 3m;`、`limit_req_status 429;`。
+5. 檢查標頭：`curl -sI https://fhes.school.edu.tw/student.html` 要看到 `strict-transport-security`、`content-security-policy`、`x-frame-options: DENY`，而且**沒有**第二個 `X-Frame-Options` 或 `Referrer-Policy`。偽造 IP 檢查：帶不同的 `X-Forwarded-For` 登入失敗幾次，`audit_events` 的 IP 雜湊應該全部相同。
 
 ## 6. 加密備份
 

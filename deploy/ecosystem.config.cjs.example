@@ -5,8 +5,11 @@ module.exports = {
     apps: [{
         name: 'fhes-student',
         cwd: '/srv/fhes-student/app',
-        script: 'server/main.mjs',
-        node_args: '--env-file=/srv/fhes-student/fhes-student.env',
+        // PM2 直接執行 node（interpreter: 'none'）。server/main.mjs 只在 process.argv[1] 是它自己時才會監聽；
+        // PM2 預設的 fork 包裝會讓它啟動後什麼都不做（BUG-037）。node 路徑換成實際位置（`which node`）。
+        script: '/usr/bin/node',
+        args: '--env-file=/srv/fhes-student/fhes-student.env server/main.mjs',
+        interpreter: 'none',
         instances: 1,                 // SQLite：只能一個程序
         exec_mode: 'fork',
         max_memory_restart: '400M',

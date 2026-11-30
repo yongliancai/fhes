@@ -206,6 +206,18 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - Backup messages call the count "班級成員資格", not "學生帳號".
 - Harness note (P5): a Python heredoc again turned the regex word boundary (backslash + b) into a backspace character inside a test regex; the SQL-guard test caught it (it asserts that it sees the known constants). The file was scanned for U+0008.
 
+## BUG-037 (v6.2 P6 部署) — the PM2 example started a process that never listened
+- **DETECT**: first start on the real VPS: `pm2 ls` showed `online` with 0 restarts, but nothing listened on 8790 and both logs were empty.
+- **CAUSE**: `server/main.mjs` only calls `listen` when `process.argv[1]` is itself. PM2's fork mode runs scripts through its own `ProcessContainerFork.js`, so `argv[1]` was PM2's file and the module just loaded and idled. No test ran the server under PM2.
+- **FIX**: `deploy/ecosystem.config.cjs.example` runs node directly (`script` = node, `args` = `--env-file=… server/main.mjs`, `interpreter: 'none'`); the guide says to confirm with `curl` (200), not with `pm2 ls`. Separately, `sudo -u fhes pm2 …` from `/root` fails with `spawn node EACCES` (cwd not readable) → run it from `/srv/fhes-student`.
+- **PROVE**: on the VPS: log line `FHES student API listening on http://127.0.0.1:8790`, `/student.html` 200 through 127.0.0.1 and through HTTPS.
+
+## BUG-038 (v6.2 P6 部署) — CloudPanel's reverse-proxy vhost allows IP spoofing and adds conflicting headers
+- **DETECT**: reading the vhost `clpctl site:add:reverse-proxy` generated, and `curl -sI` on the new site.
+- **CAUSE**: CloudPanel's template uses `X-Forwarded-For $proxy_add_x_forwarded_for` (appends the client's own header; with `FHES_TRUST_PROXY=1` a student could pick their IP and dodge IP limits). Its server block had no `add_header` except `Cache-Control no-transform`; after removing that, the global `nginx.conf` headers were inherited, so responses carried both `x-frame-options: DENY` and `X-Frame-Options: SAMEORIGIN`, and `referrer-policy: no-referrer` plus `Referrer-Policy: same-origin`.
+- **FIX**: vhost (both the file and CloudPanel's stored template): `X-Forwarded-For $remote_addr`, one server-level `add_header` to stop inheritance, `limit_req` zones and locations, `client_max_body_size 3m`. Guide §5 lists the edits and the checks.
+- **PROVE**: `curl -sI` shows one `X-Frame-Options: DENY` and one `Referrer-Policy: no-referrer`; six failed logins each with a different forged `X-Forwarded-For` were all audited with the same IP hash.
+
 ## BUG-032 (OPEN, CI only) — Linux WebKit in GitHub Actions intermittently stalls in v6.1 browser tests
 - **DETECT**: `e2e-compat (webkit)` on every CI run so far, a different v6.1 test each time:
   - c272b9a (v6.1): test 30
