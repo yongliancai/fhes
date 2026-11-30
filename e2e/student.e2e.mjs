@@ -721,7 +721,7 @@ test('student page accessibility (axe) on desktop and login screen', async () =>
 });
 
 test('rollback A: with STUDENT_API_BASE empty the teacher app shows no student system (v6.1 behaviour)', async () => {
-    const t = await openApp();                        // repo config：STUDENT_API_BASE = ''
+    const t = await openApp();                        // 沒給 studentApi：config 的 STUDENT_API_BASE 換成 ''（回滾 A 的設定）
     await createClass(t.page, '合成回滾班', 2);
     assert.equal(await t.page.isVisible('#student-system-btn'), false);
     assert.equal(await t.page.locator('#student-modal').count(), 0);

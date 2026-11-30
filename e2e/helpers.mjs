@@ -62,7 +62,14 @@ let shared = null;
 /** 一個測試檔共用一個瀏覽器與伺服器；每個測試用全新 context（全新 IndexedDB） */
 export const setup = async () => {
     if (shared) return shared;
-    const { server, url } = await startServer(0);
+    // admin.html?testApi=https://127.0.0.1:<port>：把 CSP 裡的正式 API 來源換成這個測試用的學生系統 API（只接受本機 https）
+    const prodApi = (readFileSync(join(ROOT, 'src', 'config.js'), 'utf8').match(/export const STUDENT_API_BASE = '([^']*)';/) || [])[1] || '';
+    const transform = (p, q, body) => {
+        const api = q.get('testApi') || '';
+        if (p !== '/admin.html' || !prodApi || !/^https:\/\/127\.0\.0\.1:\d+$/.test(api)) return body;
+        return Buffer.from(body.toString('utf8').split(prodApi).join(api), 'utf8');
+    };
+    const { server, url } = await startServer(0, { transform });
     const headless = process.env.E2E_HEADED !== '1';
     const logger = DIAG ? { isEnabled: (name) => name === 'browser', log: (name, sev, msg) => appendFileSync(join(OUT, `diag-browser-${ENGINE}.log`), `${new Date().toISOString()} [${sev}] ${msg}
 `) } : undefined;
@@ -139,11 +146,12 @@ export const openApp = async (opts = {}) => {
     const clientId = opts.clientId === undefined ? TEST_CLIENT_ID : opts.clientId;
     // clientId: null = 模擬「部署時沒有設定 Client ID」：這個 context 拿到的 src/config.js 是空的 Client ID（來源清單照舊）。
     // 其他測試使用 repo 裡的 config：假 GIS 會用 App 設定的 Client ID 簽 aud，所以真正的 Client ID 不影響測試。
-    // studentApi（v6.2）：這個 context 的 src/config.js 指向測試用的學生系統 API
-    if (opts.clientId === null || opts.studentApi) {
+    // studentApi（v6.2）：這個 context 的 src/config.js 指向測試用的學生系統 API；沒給就是 ''（測試永遠不連正式 API）。
+    //   admin.html 的 meta CSP connect-src 也同步換成測試 API（setup() 的 transform；正式設定兩者一致，tests/deploy-config.test.mjs 檢查）。
+    {
         let cfg = readFileSync(join(ROOT, 'src', 'config.js'), 'utf8');
         if (opts.clientId === null) cfg = cfg.replace(/export const GOOGLE_CLIENT_ID = '[^']*';/, "export const GOOGLE_CLIENT_ID = '';");
-        if (opts.studentApi) cfg = cfg.replace(/export const STUDENT_API_BASE = '[^']*';/, `export const STUDENT_API_BASE = '${opts.studentApi}';`);
+        cfg = cfg.replace(/export const STUDENT_API_BASE = '[^']*';/, `export const STUDENT_API_BASE = '${opts.studentApi || ''}';`);
         await context.route(/\/src\/config\.js$/, r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: cfg }));
     }
     if (clientId) await context.addInitScript((cid) => { try { if (!localStorage.getItem('fhes_google_client_id')) localStorage.setItem('fhes_google_client_id', cid); } catch { /* ignore */ } }, clientId);
@@ -182,7 +190,9 @@ export const openApp = async (opts = {}) => {
         if (d.type() === 'prompt') { const v = prompts.shift(); if (v === null) await d.dismiss(); else await d.accept(v ?? ''); }
         else await d.accept();
     });
-    await page.goto(url + (opts.query || ''));
+    let query = opts.query || '';
+    if (opts.studentApi && /^admin\.html/.test(query)) query += (query.includes('?') ? '&' : '?') + 'testApi=' + encodeURIComponent(new URL(opts.studentApi).origin);
+    await page.goto(url + query);
     if (opts.signIn !== false) {
         // 等到 App 真的跑起來（「新增班級」卡片由模組腳本產生）；腳本壞掉時立即失敗並附上錯誤
         try { await signIn(page, opts.account || TEACHER_A); }

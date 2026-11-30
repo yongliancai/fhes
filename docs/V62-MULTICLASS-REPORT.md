@@ -79,8 +79,8 @@
   - `FHES_TEACHER_SIGNUP`：決定是否開放註冊（D5 選擇開放；開放時每日上限已生效）。
   - `FHES_ADMIN_EMAIL`、`FHES_ADMIN_ORIGINS`：只有使用者本人（D3a）。
   - `FHES_CODE_PEPPER`：32 字元以上亂數、不進 Git、不可遺失（遺失後所有邀請碼與綁定碼失效）。
-  - `FHES_STUDENT_GOOGLE`：預設關閉；打開前先做第 7 節的真實 Google 驗收。
-- [ ] `admin.html` 的 meta CSP：知道 API 網址後，把 `connect-src` 的 `https:` 換成那個網址。
+  - `FHES_STUDENT_GOOGLE`：預設關閉；打開前先做第 7 節的真實 Google 驗收。2026-11-30：OAuth 用戶端已加入 `https://fhes.haobantech.com`（經批准），但同意畫面仍是「測試」（只有測試使用者能登入），學校也還沒把 App 設成信任，所以維持 `off`。
+- [x] `admin.html` 的 meta CSP：`connect-src` 的 `https:` 換成 `https://fhes.haobantech.com`，另外只允許 Google 登入元件和驗證 ID token 用的公開金鑰 `https://www.googleapis.com/oauth2/v3/certs`（2026-11-30；`tests/deploy-config.test.mjs` 檢查和 `STUDENT_API_BASE` 一致）。
 - [ ] nginx `limit_req`（Argon2 沒有全域並行上限）。
 - [ ] 正式網域上的合成資料演練：兩位測試老師、各一班；邀請 → 申請 → 核准；綁定碼；同一位學生在兩班切換；退出；管理員核准重設；停權老師。
 - [ ] 稽核紀錄裡沒有密碼、代碼或 token。

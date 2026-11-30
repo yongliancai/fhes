@@ -13,7 +13,7 @@
 | A5 | 設定 PM2（或 systemd）啟動 `node server/main.mjs` | 常駐、自動重啟 | 新增一個程序 | 記憶體用量（Argon2 每次 19 MiB） | 使用者 |
 | A6 | 設定環境變數：`FHES_TEACHER_ALLOW`（允許的老師 email 或 `@學校網域`）、`FHES_DB_PATH`、`FHES_IP_SALT`（32 字元以上亂數，不進 Git）、`FHES_TEACHER_ORIGINS=https://yongliancai.github.io`、`FHES_STUDENT_ORIGINS=https://<子網域>`、`FHES_TRUST_PROXY=1` | 正式設定 | 無 | 亂數外洩只影響 IP 雜湊 | 使用者 |
 | A7 | 每日加密備份（`server/backup.mjs`：SQLite 線上快照 → AES-256-GCM → 保留 30 天）＋每學期還原演練。**程式與測試已完成**；在 VPS 設定排程與保存金鑰需要批准 | 資料遺失可復原 | 新增 cron 排程與金鑰檔 | 金鑰遺失就無法還原；金鑰不可和備份放一起 | 使用者批准後執行 |
-| A8 | 把 `src/config.js` 的 `STUDENT_API_BASE` 設成正式網址並發布 GitHub Pages | 教師端出現「學生系統」 | 所有老師都會看到功能 | 需搭配 A9 | 使用者批准 commit＋合併＋發布 |
+| A8 | 把 `src/config.js` 的 `STUDENT_API_BASE` 設成正式網址並發布 GitHub Pages | 教師端出現「學生系統」 | 所有老師都會看到功能 | 需搭配 A9 | 使用者批准 commit＋合併＋發布（2026-11-30 批准：`https://fhes.haobantech.com`） |
 | A9 | 學校同意：學生姓名、分數、作業狀態存放在 VPS；家長告知 | 個資合規 | 流程 | 未同意前可用「只顯示座號」 | **使用者 2026-11-25 表示學校已同意**（家長告知是否完成未確認） |
 | A10 | 合併 `feat/v6.2-student` 到 `main` | 上線 | GitHub Pages 會更新教師端 | 見 C 回滾 | 使用者 |
 | A11 | 真實 Google 帳號驗收（教師登入 → 換學生系統工作階段），在本機 `http://localhost:8765`＋本機 API | 確認真實 Google ID token 在後端驗證成功 | 不需要改 Google Cloud（`http://localhost:8765` 已是授權來源） | 需要使用者在 Google 畫面登入測試帳號，並提供要列入 `FHES_TEACHER_ALLOW` 的測試帳號 email | 等使用者登入 |

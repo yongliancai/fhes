@@ -211,8 +211,8 @@ test('authorized origins: exact origin string match like Google (localhost ≠ 1
     assert.equal(originAllowed('https://localhost:8765', list), false, 'scheme must match');
     assert.equal(originAllowed('https://yongliancai.github.io.evil.test', list), false);
     assert.equal(originAllowed('http://anything', []), true);
-    // 設定檔與 Google Cloud 上的設定一致（使用者 2026-11-25 提供）
-    assert.deepEqual([...GOOGLE_AUTHORIZED_ORIGINS].sort(), [...list].sort());
+    // 設定檔與 Google Cloud 上的設定一致（使用者 2026-11-25 提供；2026-11-30 經批准加入學生網站）
+    assert.deepEqual([...GOOGLE_AUTHORIZED_ORIGINS].sort(), [...list, 'https://fhes.haobantech.com'].sort());
 });
 
 test('BUG-013: Google error page inside the popup (403 access_denied, not a test user) reaches the app only as popup_closed → message explains it', async () => {
