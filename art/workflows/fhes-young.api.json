@@ -1,0 +1,193 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "flux-2-klein-4b-fp8.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+      "type": "flux2",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-klein-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "text": "FHES style-reference instruction:\nTransform the referenced adult into its BABY form, preserving identity but changing proportions and pose. Requested subject: A 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Make a clearly different pose: the little puppy SITS on its haunches with one front paw playfully lifted and its other front paw on the ground. Keep four anatomically correct limbs, a rounded small torso, very short legs, a head about half total height and a SHORT tail. Do not reproduce the adult standing pose or mature body silhouette. Use the adult reference only to preserve this same individual species, colors, markings and facial identity as described above. Rebuild the silhouette as a visibly younger, smaller, rounder baby with a head near half its total height and age-appropriate proportions for that species. Choose a different natural pose. Do not trace, shrink, or copy the adult pose. Retain the requested left-facing three-quarter camera and flat key background.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Strong baby chibi proportions: head about HALF of the total body height, short stubby legs, very round soft body, oversized eyes. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, no accessories. This is the BABY version of the character. It must look clearly younger and smaller than the adult: change the body proportions and pose; keep only the colors, markings and face features. Do not copy the pose or proportions of any reference image. Any rarity accessory is smaller and simpler. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image.",
+      "clip": [
+        "2",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "ConditioningZeroOut",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ]
+    }
+  },
+  "6": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": 1024,
+      "height": 1024,
+      "batch_size": 1
+    }
+  },
+  "7": {
+    "class_type": "Flux2Scheduler",
+    "inputs": {
+      "steps": 4,
+      "width": 1024,
+      "height": 1024
+    }
+  },
+  "8": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "9": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 6202601
+    }
+  },
+  "10": {
+    "class_type": "CFGGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "positive": [
+        "23",
+        0
+      ],
+      "negative": [
+        "24",
+        0
+      ],
+      "cfg": 1
+    }
+  },
+  "11": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "9",
+        0
+      ],
+      "guider": [
+        "10",
+        0
+      ],
+      "sampler": [
+        "8",
+        0
+      ],
+      "sigmas": [
+        "7",
+        0
+      ],
+      "latent_image": [
+        "6",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "11",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "13": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "12",
+        0
+      ],
+      "filename_prefix": "fhes/candidate"
+    }
+  },
+  "20": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png"
+    }
+  },
+  "21": {
+    "class_type": "ImageScaleToTotalPixels",
+    "inputs": {
+      "image": [
+        "20",
+        0
+      ],
+      "upscale_method": "lanczos",
+      "megapixels": 0.25,
+      "resolution_steps": 16
+    }
+  },
+  "22": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "21",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "23": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "4",
+        0
+      ],
+      "latent": [
+        "22",
+        0
+      ]
+    }
+  },
+  "24": {
+    "class_type": "ReferenceLatent",
+    "inputs": {
+      "conditioning": [
+        "5",
+        0
+      ],
+      "latent": [
+        "22",
+        0
+      ]
+    }
+  }
+}

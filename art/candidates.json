@@ -1,5 +1,167 @@
 {
   "_note": "機器品質檢查（scripts/art-qc.py）通過但等待人工審核的候選素材；禁止自動寫入 art/approved.json 或 src/data/art-manifest.js。",
-  "updatedAt": "2026-11-25T22:18:00+08:00",
-  "candidates": []
+  "updatedAt": "2026-12-01T09:33:14.212Z",
+  "candidates": [
+    {
+      "key": "bg-land",
+      "itemId": "bg-land",
+      "variant": "backdrop",
+      "status": "review_pending",
+      "webp": "assets/candidates/bg-land.webp",
+      "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+      "webpBytes": 43910,
+      "manualReviewRequired": true,
+      "updatedAt": "2026-12-01T09:31:07.448Z",
+      "experimental": false,
+      "useRestriction": "human_review_required",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-reference-v2",
+        "seed": 212290256541784,
+        "generatedAt": "2026-12-01T09:30:37.572Z",
+        "seconds": 18.58,
+        "width": 2048,
+        "height": 1152,
+        "promptSha256": "f7658d285d6d4ecef5f040ef65bec8248d15ebafe82a769eea3ac5fd8405a2f9",
+        "workflowSha256": "15f674fff7e65f5899f6ca3be9e7cc0280b8d84d6dd10cecd160758835d30d42",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+            "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+            "source": "art/raw/style-references/land-01_adult.png",
+            "approvedSource": "assets/creatures/land-01_adult.webp",
+            "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+          },
+          {
+            "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+            "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+            "source": "art/raw/style-references/ocean-07_adult.png",
+            "approvedSource": "assets/creatures/ocean-07_adult.webp",
+            "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+          },
+          {
+            "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+            "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+            "source": "art/raw/style-references/tech-10_adult.png",
+            "approvedSource": "assets/creatures/tech-10_adult.webp",
+            "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+          }
+        ],
+        "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+        "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+        "sampledPeakVramMiB": 7176
+      },
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      }
+    },
+    {
+      "key": "land-02_adult",
+      "itemId": "land-02",
+      "variant": "adult",
+      "status": "review_pending",
+      "webp": "assets/candidates/land-02_adult.webp",
+      "rawSha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+      "webpBytes": 121236,
+      "manualReviewRequired": true,
+      "updatedAt": "2026-12-01T09:32:51.262Z",
+      "experimental": false,
+      "useRestriction": "human_review_required",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-reference-v3",
+        "seed": 15976822842341,
+        "generatedAt": "2026-12-01T09:32:26.268Z",
+        "seconds": 13.23,
+        "width": 1024,
+        "height": 1024,
+        "promptSha256": "846e4789ff1470b85beb8a760542bbae72c3424bfddf0616848601d58ea2d919",
+        "workflowSha256": "c3362ce666991699b5fb1e695393b207ba178bc402c21ba31173264708ee2cb6",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+            "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+            "source": "art/raw/style-references/land-01_adult.png",
+            "approvedSource": "assets/creatures/land-01_adult.webp",
+            "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+          },
+          {
+            "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+            "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+            "source": "art/raw/style-references/ocean-07_adult.png",
+            "approvedSource": "assets/creatures/ocean-07_adult.webp",
+            "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+          },
+          {
+            "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+            "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+            "source": "art/raw/style-references/tech-10_adult.png",
+            "approvedSource": "assets/creatures/tech-10_adult.webp",
+            "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+          }
+        ],
+        "rawSha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+        "webpSha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+        "sampledPeakVramMiB": 7398
+      },
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      }
+    },
+    {
+      "key": "land-02_young",
+      "itemId": "land-02",
+      "variant": "young",
+      "status": "review_pending",
+      "webp": "assets/candidates/land-02_young.webp",
+      "rawSha256": "edb9d4b5a394946d8a00b1f8bb992f52483ef237e7aa23448e2e52c8e774bd93",
+      "webpBytes": 132792,
+      "manualReviewRequired": true,
+      "updatedAt": "2026-12-01T09:33:14.212Z",
+      "experimental": true,
+      "useRestriction": "paired_test_only_not_production",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-reference-v3",
+        "seed": 94291775605057,
+        "generatedAt": "2026-12-01T09:32:51.385Z",
+        "seconds": 10.21,
+        "width": 1024,
+        "height": 1024,
+        "promptSha256": "51e74822a073dea21e96f6d25022e65df22150b694d753f6648abe94e43a1e70",
+        "workflowSha256": "174d98bd3c8419580c895f1cfb5bf1edc11325e518dfe5778034bb6c80ab6255",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "image": "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png",
+            "sha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+            "source": "art/raw/land-02_adult.png"
+          }
+        ],
+        "rawSha256": "edb9d4b5a394946d8a00b1f8bb992f52483ef237e7aa23448e2e52c8e774bd93",
+        "webpSha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+        "sampledPeakVramMiB": 7240
+      },
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      }
+    }
+  ]
 }

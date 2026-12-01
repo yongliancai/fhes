@@ -1,0 +1,393 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "catalog": {
+    "total": 185,
+    "adults": 72,
+    "young": 72,
+    "backdrops": 6,
+    "props": 35,
+    "approvedUnchanged": 3,
+    "pilotReviewPending": 3,
+    "experimentalPairOnly": 1,
+    "unapprovedTotal": 182,
+    "otherUntouchedSlots": 179,
+    "canonicalPromptsJsonSha256": "57d989520c4e9a21f584df0c434f797c5b88a97eb0d7a72ded581f8f729ecb47"
+  },
+  "environment": {
+    "os": "Windows 11",
+    "gpu": "cuda:0 NVIDIA GeForce RTX 5070 Laptop GPU : cudaMallocAsync",
+    "vramBytes": 8546484224,
+    "ramBytes": 16869744640,
+    "freeDiskBytesAfterInstall": 129278386176,
+    "python": "3.12.13",
+    "pytorch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "driver": "591.44",
+    "node": "v22.23.1",
+    "git": "git version 2.51.0.windows.2",
+    "comfyui": "0.46.4",
+    "frontend": "1.59.6",
+    "server": "http://127.0.0.1:8189",
+    "offline": true,
+    "pinnedMemory": false,
+    "reserveVramGiB": 0.6
+  },
+  "models": [
+    {
+      "repo": "black-forest-labs/FLUX.2-klein-4b-fp8",
+      "revision": "5b4408e59397a4a37ccb46afe426d8ed86379441",
+      "path": "flux-2-klein-4b-fp8.safetensors",
+      "destination": "diffusion_models/flux-2-klein-4b-fp8.safetensors",
+      "size": 4070624520,
+      "sha256": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/blob/5b4408e59397a4a37ccb46afe426d8ed86379441/LICENSE.md"
+    },
+    {
+      "repo": "Comfy-Org/z_image",
+      "revision": "94d47a468ec820d29a5dc09d4642539d76d49542",
+      "path": "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "destination": "text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "size": 5631994051,
+      "sha256": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Comfy-Org/z_image/blob/94d47a468ec820d29a5dc09d4642539d76d49542/README.md"
+    },
+    {
+      "repo": "black-forest-labs/FLUX.2-klein-4B",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "path": "vae/diffusion_pytorch_model.safetensors",
+      "destination": "vae/flux2-klein-vae.safetensors",
+      "size": 168120878,
+      "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/blob/e7b7dc27f91deacad38e78976d1f2b499d76a294/LICENSE.md"
+    }
+  ],
+  "generation": {
+    "actualInferenceJobs": 6,
+    "maximumPerRound": 6,
+    "simultaneousJobs": 1,
+    "steps": 4,
+    "sampler": "euler",
+    "cfg": 1,
+    "vramMeasurement": "maximum of approximately 1-second nvidia-smi samples; includes other GPU consumers, not exact CUDA high-water mark"
+  },
+  "pilot": [
+    {
+      "key": "land-02_adult",
+      "status": "review_pending",
+      "experimental": false,
+      "attempt": 3,
+      "model": "flux2-klein-4b-fp8-reference",
+      "workflowVersion": "fhes-flux2-klein-reference-v3",
+      "workflowSha256": "c3362ce666991699b5fb1e695393b207ba178bc402c21ba31173264708ee2cb6",
+      "promptSha256": "846e4789ff1470b85beb8a760542bbae72c3424bfddf0616848601d58ea2d919",
+      "seed": 15976822842341,
+      "generatedAt": "2026-12-01T09:32:26.268Z",
+      "submitToPngSeconds": 13.23,
+      "sampledPeakVramMiB": 7398,
+      "resolution": [
+        1024,
+        1024
+      ],
+      "rawBytes": 1024083,
+      "rawSha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+      "webp": "assets/candidates/land-02_adult.webp",
+      "webpSha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+      "webpBytes": 121236,
+      "qc": {
+        "width": 1024,
+        "height": 1024,
+        "square_only": false,
+        "converted_from_jpg": false,
+        "cutout_method": "chroma",
+        "bg_rgb": [
+          59,
+          208,
+          46
+        ],
+        "bg_corner_deviation": 22.83,
+        "bbox": [
+          207,
+          96,
+          753,
+          971
+        ],
+        "webp_size": [
+          512,
+          512
+        ],
+        "webp_mode": "RGBA"
+      },
+      "inspection": {
+        "size": [
+          512,
+          512
+        ],
+        "mode": "RGBA",
+        "bytes": 121236,
+        "sha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+        "bbox": [
+          107,
+          18,
+          404,
+          492
+        ],
+        "transparentFraction": 0.6194,
+        "greenFringePixels": 0
+      },
+      "references": [
+        {
+          "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+          "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+          "source": "art/raw/style-references/land-01_adult.png",
+          "approvedSource": "assets/creatures/land-01_adult.webp",
+          "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+        },
+        {
+          "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+          "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+          "source": "art/raw/style-references/ocean-07_adult.png",
+          "approvedSource": "assets/creatures/ocean-07_adult.webp",
+          "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+        },
+        {
+          "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+          "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+          "source": "art/raw/style-references/tech-10_adult.png",
+          "approvedSource": "assets/creatures/tech-10_adult.webp",
+          "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+        }
+      ],
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      },
+      "humanApproval": false
+    },
+    {
+      "key": "land-02_young",
+      "status": "review_pending",
+      "experimental": true,
+      "attempt": 2,
+      "model": "flux2-klein-4b-fp8-reference",
+      "workflowVersion": "fhes-flux2-klein-reference-v3",
+      "workflowSha256": "174d98bd3c8419580c895f1cfb5bf1edc11325e518dfe5778034bb6c80ab6255",
+      "promptSha256": "51e74822a073dea21e96f6d25022e65df22150b694d753f6648abe94e43a1e70",
+      "seed": 94291775605057,
+      "generatedAt": "2026-12-01T09:32:51.385Z",
+      "submitToPngSeconds": 10.21,
+      "sampledPeakVramMiB": 7240,
+      "resolution": [
+        1024,
+        1024
+      ],
+      "rawBytes": 1069345,
+      "rawSha256": "edb9d4b5a394946d8a00b1f8bb992f52483ef237e7aa23448e2e52c8e774bd93",
+      "webp": "assets/candidates/land-02_young.webp",
+      "webpSha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+      "webpBytes": 132792,
+      "qc": {
+        "width": 1024,
+        "height": 1024,
+        "square_only": false,
+        "converted_from_jpg": false,
+        "cutout_method": "chroma",
+        "bg_rgb": [
+          94,
+          199,
+          89
+        ],
+        "bg_corner_deviation": 12.57,
+        "bbox": [
+          231,
+          109,
+          836,
+          942
+        ],
+        "webp_size": [
+          512,
+          512
+        ],
+        "webp_mode": "RGBA"
+      },
+      "inspection": {
+        "size": [
+          512,
+          512
+        ],
+        "mode": "RGBA",
+        "bytes": 132792,
+        "sha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+        "bbox": [
+          84,
+          17,
+          429,
+          492
+        ],
+        "transparentFraction": 0.5831,
+        "greenFringePixels": 0
+      },
+      "references": [
+        {
+          "image": "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png",
+          "sha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+          "source": "art/raw/land-02_adult.png"
+        }
+      ],
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      },
+      "humanApproval": false
+    },
+    {
+      "key": "bg-land",
+      "status": "review_pending",
+      "experimental": false,
+      "attempt": 1,
+      "model": "flux2-klein-4b-fp8-reference",
+      "workflowVersion": "fhes-flux2-klein-reference-v2",
+      "workflowSha256": "15f674fff7e65f5899f6ca3be9e7cc0280b8d84d6dd10cecd160758835d30d42",
+      "promptSha256": "f7658d285d6d4ecef5f040ef65bec8248d15ebafe82a769eea3ac5fd8405a2f9",
+      "seed": 212290256541784,
+      "generatedAt": "2026-12-01T09:30:37.572Z",
+      "submitToPngSeconds": 18.58,
+      "sampledPeakVramMiB": 7176,
+      "resolution": [
+        2048,
+        1152
+      ],
+      "rawBytes": 2780507,
+      "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+      "webp": "assets/candidates/bg-land.webp",
+      "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+      "webpBytes": 43910,
+      "qc": {
+        "width": 2048,
+        "height": 1152,
+        "square_only": false,
+        "converted_from_jpg": false,
+        "cutout_method": "chroma",
+        "crop_box": [
+          0,
+          161,
+          2048,
+          1083
+        ],
+        "crop_removed_top_ratio": 0.14,
+        "crop_removed_bottom_ratio": 0.06,
+        "webp_size": [
+          1920,
+          864
+        ],
+        "webp_mode": "RGB"
+      },
+      "inspection": {
+        "size": [
+          1920,
+          864
+        ],
+        "mode": "RGB",
+        "bytes": 43910,
+        "sha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+        "bbox": [
+          0,
+          0,
+          1920,
+          864
+        ],
+        "transparentFraction": 0,
+        "greenFringePixels": 0
+      },
+      "references": [
+        {
+          "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+          "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+          "source": "art/raw/style-references/land-01_adult.png",
+          "approvedSource": "assets/creatures/land-01_adult.webp",
+          "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+        },
+        {
+          "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+          "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+          "source": "art/raw/style-references/ocean-07_adult.png",
+          "approvedSource": "assets/creatures/ocean-07_adult.webp",
+          "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+        },
+        {
+          "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+          "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+          "source": "art/raw/style-references/tech-10_adult.png",
+          "approvedSource": "assets/creatures/tech-10_adult.webp",
+          "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+        }
+      ],
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      },
+      "humanApproval": false
+    }
+  ],
+  "rejectedEarlierAttempts": [
+    {
+      "key": "land-02_adult",
+      "runId": "5c5da0c3-d5c5-41e4-b1d7-671446eb46a7",
+      "workflowVersion": "fhes-flux2-klein-reference-v2",
+      "seed": 248579309716347,
+      "failure": {
+        "kind": "VISUAL_QC_FAIL",
+        "message": "Calibration: adult head too large and tail too long/upright for the immutable dog specification",
+        "at": "2026-12-01T09:32:15.923Z"
+      },
+      "rawSha256": "7333361d215bc85f65ed40f2669cde1cc902ffb4092baf868d6ecd1a25ae4794"
+    },
+    {
+      "key": "land-02_adult",
+      "runId": "7b711fdf-2b36-4bfb-b515-aafc857da304",
+      "workflowVersion": "fhes-flux2-klein-reference-v1",
+      "seed": 159206366574856,
+      "failure": {
+        "kind": "VISUAL_QC_FAIL",
+        "message": "Wrong species: copied tabby cat reference instead of brown floppy-eared dog; cutout contains interior holes",
+        "at": "2026-12-01T09:23:52.005Z"
+      },
+      "rawSha256": "04d8adc567b35db3d79585df630d9f02c291c1d8a877b59f6d2ec14701359054"
+    },
+    {
+      "key": "land-02_young",
+      "runId": "3a1b9993-c730-4cbc-b6c4-998ffad6459a",
+      "workflowVersion": "fhes-flux2-klein-reference-v2",
+      "seed": 155604060817898,
+      "failure": {
+        "kind": "VISUAL_QC_FAIL",
+        "message": "Pair trial copied the adult standing pose; requires a distinct seated puppy silhouette",
+        "at": "2026-12-01T09:32:16.036Z"
+      },
+      "rawSha256": "44614ce304ce865c5f7d96430a30554eaddcc23a9723c96b79ccf1e024c67700"
+    }
+  ],
+  "tests": {
+    "localVerify": "PASS 147/147",
+    "checkDiff": "PASS",
+    "noPillowRegression": "FAIL 2/6 without Pillow; PASS 6/6 after installing declared dependency",
+    "idempotentPilotRerun": "PASS: no new ComfyUI history entry, six total",
+    "ciRepairRun": "https://github.com/yongliancai/fhes/actions/runs/46617952827",
+    "ciRepairVerifyWindows": "PASS",
+    "ciRepairVerifyLinux": "PASS",
+    "realReceiptRecoveryLookup": "PASS: actual runId lookup matched all six real ComfyUI history entries",
+    "localBrowserSuiteBeforePreviewHarnessFix": "39/40; only the new preview harness failed due to its document base path",
+    "localCandidatePreview": "PASS 1/1 after root base, CSS load, decode and real image box assertions; laptop and phone screenshots reviewed"
+  },
+  "limitations": [
+    "All three outputs require human review; technical QC is not approval.",
+    "The puppy is an experimental adult/young pair only; production young generation still requires adult approval.",
+    "Adult head proportion and internal green spill on cream areas still warrant human art review.",
+    "No macOS/MPS/ROCm GPU run; Linux/Windows CPU orchestration is covered by CI.",
+    "No induced real CUDA OOM; OOM, interruption and partial checkpoints are tested with controlled faults.",
+    "PR has a pre-existing add/add conflict in the protected src/data/art-manifest.js; it was not resolved or merged."
+  ]
+}

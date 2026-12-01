@@ -9,3 +9,7 @@ test-results/
 
 # AI 生圖原始檔（體積大，只提交處理後的素材）
 art/raw/
+
+# Local Python bytecode from art QC imports; not source or candidate assets.
+__pycache__/
+*.py[cod]

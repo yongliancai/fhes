@@ -13,6 +13,21 @@ Every visual asset shipped by the app is listed here with its origin and licence
 | Fonts Orbitron, Rajdhani, Share Tech Mono | loaded from Google Fonts (existing v5.1 behaviour) | Google Fonts | SIL Open Font License 1.1 |
 | Sound effects | Web Audio synthesis in `index.html` (existing v5.1) | Generated at runtime | No audio files |
 
+## ComfyUI local pilot — 2026-12-01
+
+`assets/candidates/land-02_adult.webp`, `land-02_young.webp` and `bg-land.webp` are **review_pending, not cleared for publication**. The puppy is a pairing experiment only. No candidate has entered the approval list or production manifest.
+
+| Component | Official source | Licence / use |
+|---|---|---|
+| FLUX.2 Klein 4B distilled FP8 | [BFL model/licence](https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8) | Apache-2.0; local inference. The 9B/non-commercial model is not used. |
+| Qwen3 4B mixed FP8 encoder | [Comfy-Org repack](https://huggingface.co/Comfy-Org/z_image) | Repository declares Apache-2.0; verified with the native Flux2 loader. |
+| Klein VAE | [BFL VAE](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/tree/main/vae), [licence](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/blob/main/LICENSE.md) | Apache-2.0. Downloaded from the Klein repository itself. |
+| Style references | Three existing approved WebP files | Existing Antigravity trial provenance remains applicable; derivative reference use does not clear pending publication/IP review. |
+
+Repositories, revisions, sizes and SHA-256 are pinned in `art/workflows/models.lock.json`. Seeds, prompts, workflow/reference/output hashes and times are recorded in `pilot-evidence.json` and local per-attempt records. No weights, raw images or API keys are committed.
+
+Apache-2.0 permits commercial model use subject to its terms; it does not prove a particular output is free of third-party IP claims. Human output/IP review and the reference-image licence review remain required. No franchise names were added to prompts. SDXL and Qwen-Image-Edit-2511 were researched but not downloaded or used.
+
 ## Character content provenance
 - Land-world roster and rarities: confirmed by the user (see `src/data/catalog.js`, `confirm: 'U'`/`'UE'`).
 - Ocean / Sky / Tech / Prehistoric / Fantasy rosters: expert proposals from the 3.0 design document (`confirm: 'E'`), **not** individually approved by the user; teacher can review and adjust.

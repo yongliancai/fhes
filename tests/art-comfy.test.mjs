@@ -1,0 +1,279 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { resolve } from 'node:path';
+import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { CATALOG } from '../src/data/catalog.js';
+import { assertWithinDir, buildBatchPlan, keyOf, reconcileState, releaseLock, ROOT, sha256File } from '../scripts/art-pipeline.mjs';
+import { acquireGenerationLock, apiRequest, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
+import { makeWorkflow, sha256, toUIWorkflow, validateWorkflow } from '../scripts/art-comfy-workflow.mjs';
+import { artUrl } from '../src/art/sprites.js';
+
+const prompts = JSON.parse(readFileSync(resolve(ROOT, 'art/prompts/prompts.json'), 'utf8')).items;
+const schemas = JSON.parse(readFileSync(resolve(ROOT, 'tests/fixtures/comfy-node-schema.json'), 'utf8')).schemas;
+const styleRefs = ['style-cat.png', 'style-turtle.png', 'style-robot.png'];
+const approved = ['land-01_adult', 'ocean-07_adult', 'tech-10_adult'];
+
+function ctx() {
+    const plan = buildBatchPlan(CATALOG, prompts, approved, []);
+    const { state } = reconcileState({}, plan, resolve(ROOT, 'art/raw/_nonexistent-comfy-test'), approved, []);
+    return { prompts, plan, state, approved, candidates: [] };
+}
+
+function sandbox() {
+    const base = resolve(ROOT, 'art/raw');
+    mkdirSync(base, { recursive: true });
+    const root = mkdtempSync(resolve(base, '_comfy-test-'));
+    for (const dir of ['art/prompts', 'art/raw', 'assets/candidates', 'src/data']) mkdirSync(resolve(root, dir), { recursive: true });
+    for (const file of ['art/prompts/prompts.json', 'art/approved.json', 'src/data/art-manifest.js']) copyFileSync(resolve(ROOT, file), resolve(root, file));
+    writeFileSync(resolve(root, 'art/candidates.json'), JSON.stringify({ candidates: [] }));
+    return root;
+}
+
+test('all 185 original prompts and identities survive workflow compilation byte-for-byte', () => {
+    assert.equal(prompts.length, 185);
+    // Compare all JSON content, including every original prompt, independently of Git CRLF/LF conversion.
+    assert.equal(sha256(JSON.stringify(JSON.parse(readFileSync(resolve(ROOT, 'art/prompts/prompts.json'), 'utf8')))), '57d989520c4e9a21f584df0c434f797c5b88a97eb0d7a72ded581f8f729ecb47');
+    assert.deepEqual(prompts.reduce((totals, p) => { const key = `${p.type}${p.stage || ''}`; totals[key] = (totals[key] || 0) + 1; return totals; }, {}), { characteradult: 72, characteryoung: 72, backdrop: 6, prop: 35 });
+    for (const p of prompts) {
+        const original = JSON.stringify(p);
+        const graph = makeWorkflow(p, p.stage === 'young' ? ['adult-dog.png'] : styleRefs, 42);
+        validateWorkflow(graph.api, schemas);
+        assert.equal(graph.originalPrompt, p.prompt);
+        assert.ok(graph.api['4'].inputs.text.endsWith(`Original FHES prompt (unchanged):\n${p.prompt}`));
+        assert.equal(JSON.stringify(p), original);
+        assert.equal(graph.api['6'].inputs.batch_size, 1);
+        assert.equal(graph.api['7'].inputs.steps, 4);
+        assert.equal(Object.values(graph.api).filter(n => n.class_type === 'LoadImage').length, p.stage === 'young' ? 1 : 3);
+        assert.ok(graph.width >= 1024 && graph.height >= 1024);
+        if (p.type === 'backdrop') assert.equal(graph.width / graph.height, 16 / 9);
+        else assert.equal(graph.width, graph.height);
+    }
+});
+
+test('real node schema rejects missing nodes, broken connections, wrong inputs and unavailable models', () => {
+    const graph = () => makeWorkflow(prompts[0], styleRefs, 3).api;
+    let api = graph(); api['1'].class_type = 'ImaginaryFluxLoader';
+    assert.throws(() => validateWorkflow(api, schemas), /Missing ComfyUI node/);
+    api = graph(); api['1'].inputs.unet_name = 'made-up-model.safetensors';
+    assert.throws(() => validateWorkflow(api, schemas), /Unavailable/);
+    api = graph(); api['4'].inputs.temperature = 0.8;
+    assert.throws(() => validateWorkflow(api, schemas), /Unknown/);
+    api = graph(); delete api['9'];
+    assert.throws(() => validateWorkflow(api, schemas), /Broken connection/);
+    api = graph(); api['4'].inputs.clip = ['1', 0];
+    assert.throws(() => validateWorkflow(api, schemas), /type mismatch/);
+    api = graph(); delete api['13'];
+    assert.throws(() => validateWorkflow(api, schemas), /No output/);
+    assert.throws(() => makeWorkflow(prompts[0], [], 3), /reference/);
+    assert.throws(() => makeWorkflow(prompts[0], styleRefs, 3, { width: 512 }), /1024/);
+});
+
+test('human UI graph retains every API connection, sampler seed, widgets and output', () => {
+    const api = makeWorkflow(prompts[0], styleRefs, 62026).api;
+    const ui = toUIWorkflow(api, schemas);
+    assert.equal(ui.nodes.length, Object.keys(api).length);
+    const nodes = new Map(ui.nodes.map(n => [n.id, n]));
+    assert.deepEqual(nodes.get(9).widgets_values, [62026, 'randomize']);
+    for (const [linkId, origin, outputSlot, target, inputSlot, type] of ui.links) {
+        const input = nodes.get(target).inputs[inputSlot];
+        assert.equal(input.link, linkId);
+        assert.equal(nodes.get(origin).outputs[outputSlot].type, type);
+        assert.deepEqual(api[String(target)].inputs[input.name], [String(origin), outputSlot]);
+    }
+});
+
+test('round cap, adult approval, approved originals, duplicate keys and trial-only young boundaries', () => {
+    const c = ctx();
+    assert.equal(selectKeys(c, undefined).length, 6);
+    for (const budget of [0, -1, 7, 100, 1.5, NaN]) assert.throws(() => selectKeys(c, undefined, { budget }), /Budget/);
+    assert.throws(() => selectKeys(c, undefined, { reprocess: true, retryFailed: true }), /not both/);
+    assert.throws(() => selectKeys(c, ['land-02_young']), /Adult approval/);
+    assert.deepEqual(selectKeys(c, PILOT_KEYS, { pairedTest: true }), PILOT_KEYS);
+    assert.throws(() => selectKeys(c, ['land-03_young'], { pairedTest: true }), /Adult approval/);
+    assert.throws(() => selectKeys(c, ['land-01_adult']), /protected/);
+    assert.throws(() => selectKeys(c, ['bg-land', 'bg-land']), /Duplicate/);
+    assert.throws(() => selectKeys(c, ['invented-dog']), /Unknown/);
+    c.approved = [...approved, 'land-02_adult'];
+    assert.deepEqual(selectKeys(c, ['land-02_young']), ['land-02_young']);
+    c.state.items['bg-land'].attempt = 3;
+    assert.deepEqual(selectKeys(c, ['bg-land']), []);
+    assert.deepEqual(selectKeys(c, ['bg-land'], { reprocess: true }), ['bg-land']);
+});
+
+test('interrupted jobs are resumed before any retry and failures require explicit retry', () => {
+    const c = ctx();
+    c.state.items['bg-land'].comfy = { phase: 'submitted', promptId: 'receipt' };
+    c.state.items['bg-land'].failureKind = 'API_INTERRUPTED';
+    assert.deepEqual(selectKeys(c, ['bg-land']), ['bg-land']);
+    assert.throws(() => selectKeys(c, ['bg-land'], { retryFailed: true }), /Reconcile/);
+    c.state.items['bg-land'].comfy.phase = 'failed';
+    c.state.items['bg-land'].comfy.promptId = null;
+    assert.deepEqual(selectKeys(c, ['bg-land']), []);
+    assert.deepEqual(selectKeys(c, ['bg-land'], { retryFailed: true }), ['bg-land']);
+});
+
+test('checkpoint intent replays after partial legacy writes; CSV deduplicates and protected files remain identical', () => {
+    const root = sandbox();
+    try {
+        const hashes = ['art/approved.json', 'src/data/art-manifest.js'].map(f => sha256File(resolve(root, f)));
+        const opts = { key: 'bg-land', status: 'pending', attempt: 1, model: 'flux2-klein', failureKind: 'CUDA_OOM' };
+        const metadata = { phase: 'failed', seed: 42, workflowVersion: 'v1', originalPrompt: prompts.find(p => keyOf(p) === 'bg-land').prompt };
+        assert.throws(() => commitOutcome(root, opts, metadata, { afterRecord: () => { throw new Error('simulated power loss'); } }), /power loss/);
+        assert.equal(existsSync(resolve(root, 'art/raw/comfy-transaction.json')), true);
+        writeFileSync(resolve(root, 'art/raw/pipeline-state.json'), '{interrupted JSON');
+        assert.equal(recoverTransaction(root), true);
+        assert.equal(recoverTransaction(root), false);
+        const state = JSON.parse(readFileSync(resolve(root, 'art/raw/pipeline-state.json')));
+        assert.equal(state.items['bg-land'].failureKind, 'CUDA_OOM');
+        assert.deepEqual(state.items['bg-land'].comfy, metadata);
+        assert.equal(readFileSync(resolve(root, 'art/raw/generation-log.csv'), 'utf8').trim().split('\n').filter(l => l.startsWith('bg-land,')).length, 1);
+        assert.deepEqual(['art/approved.json', 'src/data/art-manifest.js'].map(f => sha256File(resolve(root, f))), hashes);
+        assert.throws(() => commitOutcome(root, { key: 'land-01_adult', status: 'pending' }, {}), /approved.json/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('generation lock never expires while its owning process is alive', () => {
+    const root = sandbox();
+    try {
+        const lock = resolve(root, 'art/raw/generation.lock');
+        acquireGenerationLock(lock);
+        const past = new Date(Date.now() - 3 * 60 * 60_000);
+        utimesSync(lock, past, past);
+        assert.throws(() => acquireGenerationLock(lock), /Another generation/);
+        releaseLock(lock);
+        acquireGenerationLock(lock);
+        releaseLock(lock);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('lost submit receipt is found in running queue or history; absent receipt is not invented', () => {
+    const entry = [0, 'real-prompt-id', {}, { extra_pnginfo: { fhes: { runId: 'run-1' } } }, []];
+    assert.equal(findSubmission({ queue_running: [entry], queue_pending: [] }, {}, 'run-1'), 'real-prompt-id');
+    assert.equal(findSubmission({}, { 'history-id': { prompt: entry } }, 'run-1'), 'history-id');
+    assert.equal(findSubmission({}, {}, 'run-1'), null);
+});
+
+test('local-only API transport and error classes work without GPU or external requests', async () => {
+    assert.equal(localServer('http://127.0.0.1:8189'), 'http://127.0.0.1:8189');
+    for (const url of ['https://cloud.example', 'http://user:secret@127.0.0.1', 'file:///tmp/a', 'http://127.0.0.1/path']) assert.throws(() => localServer(url), /local ComfyUI/);
+    assert.equal(classifyError(new Error('CUDA out of memory')), 'CUDA_OOM');
+    assert.equal(classifyError(new Error('load model: size mismatch')), 'MODEL_LOAD_ERROR');
+    assert.equal(classifyError(new Error('fetch failed ECONNRESET')), 'API_INTERRUPTED');
+    const server = createServer((req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        if (req.url === '/queue') res.end(JSON.stringify({ queue_running: [], queue_pending: [] }));
+        else { res.statusCode = 400; res.end(JSON.stringify({ error: 'invalid workflow' })); }
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    try {
+        assert.deepEqual(await apiRequest(origin, '/queue'), { queue_running: [], queue_pending: [] });
+        await assert.rejects(apiRequest(origin, '/prompt'), e => e.kind === 'VALIDATION_ERROR');
+    } finally { await new Promise(resolveClose => server.close(resolveClose)); }
+});
+
+test('opt-in chroma matte preserves dark neutral body regions; default distance algorithm stays available', () => {
+    const code = `
+import importlib.util
+from PIL import Image
+spec=importlib.util.spec_from_file_location('qc','scripts/art-qc.py')
+qc=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(qc)
+image=Image.new('RGB',(128,128),(0,200,0))
+for y in range(30,98):
+    for x in range(30,98): image.putpixel((x,y),(90,120,20))
+old=qc.remove_bg(image,(0,200,0))
+new=qc.remove_bg_chroma(image,(0,200,0))
+assert old.getpixel((64,64))[3] < 255
+assert new.getpixel((64,64))[3] == 255
+assert new.getpixel((0,0))[3] == 0
+out,box=qc.fit_square_alpha(new)
+assert out.size == (512,512)
+assert out.getpixel((256,256))[3] == 255
+assert not any(0<a<255 and g>max(r,b)+40 and g>100 for r,g,b,a in out.get_flattened_data())
+print('PASS: original body preserved, transparent edge despilled')
+`;
+    const output = execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } });
+    assert.match(output, /PASS/);
+});
+
+test('candidate files never activate production art or replace SVG fallback', () => {
+    assert.equal(artUrl('land-02', 0), null);
+    assert.equal(artUrl('land-02', 3), null);
+    assert.equal(artUrl('land-01', 3), 'assets/creatures/land-01_adult.webp');
+});
+
+test('registered ComfyUI candidates have matching bytes, provenance and successful admission checks', () => {
+    const candidates = JSON.parse(readFileSync(resolve(ROOT, 'art/candidates.json'), 'utf8')).candidates;
+    for (const candidate of candidates.filter(c => c.provenance?.model === 'flux2-klein-4b-fp8-reference')) {
+        assert.equal(candidate.status, 'review_pending');
+        assert.equal(candidate.manualReviewRequired, true);
+        assert.equal(candidate.validation.verify, 'PASS');
+        assert.equal(candidate.validation['check-diff'], 'PASS');
+        assert.equal(sha256File(resolve(ROOT, candidate.webp)), candidate.provenance.webpSha256);
+        assert.match(candidate.rawSha256, /^[a-f0-9]{64}$/);
+        assert.equal(candidate.experimental, candidate.key === 'land-02_young');
+        if (candidate.experimental) {
+            assert.equal(candidate.useRestriction, 'paired_test_only_not_production');
+            const adult = candidates.find(c => c.key === 'land-02_adult');
+            if (adult) assert.equal(candidate.provenance.referenceHashes[0].sha256, adult.rawSha256);
+        }
+    }
+});
+
+test('a failed ComfyUI history entry is detected even when completed is false', async () => {
+    const server = createServer((req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ receipt: { status: { completed: false, status_str: 'error', messages: [['execution_error', { exception_type: 'torch.cuda.OutOfMemoryError', exception_message: 'CUDA out of memory' }]] } } }));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    try { await assert.rejects(waitForJob(origin, 'receipt', 1000, () => {}), e => classifyError(e) === 'CUDA_OOM'); }
+    finally { await new Promise(resolveClose => server.close(resolveClose)); }
+    await assert.rejects(apiRequest(origin, '/queue'), e => e.kind === 'API_INTERRUPTED');
+});
+
+test('a new output beneath an existing junction cannot escape the allowed workspace', () => {
+    const root = sandbox();
+    const outside = sandbox();
+    try {
+        const link = resolve(root, 'art/raw/junction');
+        symlinkSync(outside, link, 'junction');
+        assert.throws(() => assertWithinDir('art/raw/junction/new.png', root), /超出允許/);
+        assert.equal(assertWithinDir('art/raw/inside/new.png', root), resolve(root, 'art/raw/inside/new.png'));
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(outside, { recursive: true, force: true });
+    }
+});
+
+test('a complete model .part file survives a crash before rename without another download', () => {
+    const code = `
+import hashlib, importlib.util, tempfile
+from pathlib import Path
+from unittest.mock import patch
+spec=importlib.util.spec_from_file_location('models','scripts/art-models.py')
+models=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(models)
+data=b'synthetic model artifact'
+item={'destination':'vae/test.safetensors','repo':'synthetic/test','revision':'test','path':'test.safetensors','size':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+with tempfile.TemporaryDirectory(dir='art/raw') as folder:
+    base=Path(folder).resolve()
+    target=base/item['destination']
+    target.parent.mkdir(parents=True)
+    target.with_suffix('.safetensors.part').write_bytes(data)
+    with patch('urllib.request.urlopen',side_effect=AssertionError('network must not be used')):
+        models.download(item,base)
+        models.download(item,base)
+    assert target.read_bytes()==data
+    assert not target.with_suffix('.safetensors.part').exists()
+print('PASS complete partial recovery')
+`;
+    const output = execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } });
+    assert.match(output, /PASS complete partial recovery/);
+});

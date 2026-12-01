@@ -3,7 +3,7 @@
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
 ## BUG-001 — `npm run verify` crashes on Windows (guardrails)
-- **DETECT**: 2026-11-24, first `npm run verify` on the Windows checkout: `ENOENT: scandir 'C:\C:\Users\…\fhes'`. CI (Linux) was green, so the bug was invisible there.
+- **DETECT**: 2026-11-24, first `npm run verify` on the Windows checkout: `ENOENT: scandir` with a duplicated drive prefix before the workspace path. CI (Linux) was green, so the bug was invisible there.
 - **REPRODUCE**: `node scripts/guardrails.mjs` on Windows.
 - **ROOT_CAUSE**: the project root was computed with `resolve(new URL('..', import.meta.url).pathname)`. On Windows `pathname` is `/C:/…`; `resolve` turns it into `C:\C:\…`.
 - **FIX**: `projectRoot()` uses `fileURLToPath` (scripts/guardrails.mjs). The same pattern was avoided in every new script (`serve.mjs`, `lint.mjs`, `check-inline-js.mjs`, e2e helpers).

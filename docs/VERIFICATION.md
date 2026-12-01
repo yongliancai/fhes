@@ -2,6 +2,12 @@
 
 ## Art CI repair — 2026-12-01
 
+### ComfyUI integration
+
+Local verification: **PASS 147/147**, plus `check-diff` PASS. Six real GPU inference jobs produced three review-pending images. The puppy is explicitly experimental, not a production young asset. Repeating the pilot submitted no further jobs. Detail and measured limitations: `docs/COMFYUI-ART-PIPELINE.md`, `docs/ART-QA-REPORT.md`, `art/workflows/pilot-evidence.json`.
+
+The CI-repair commit's Windows and Ubuntu verify jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). The integration version also configures macOS CPU validation. Browser and final CI results are recorded below after completion; MPS/ROCm inference is NOT_VERIFIED.
+
 | Check | Result | Evidence |
 |---|---|---|
 | Original branch local baseline | PASS, 132/132 | Existing Python already contained Pillow |

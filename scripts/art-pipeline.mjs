@@ -6,8 +6,8 @@
 // - 單輪上限 6 張；遇 HTTP 429 / RESOURCE_EXHAUSTED 立刻中止並保存 checkpoint；CLI 嚴格限制於專案工作目錄內。
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, openSync, closeSync, fsyncSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CATALOG, WORLDS } from '../src/data/catalog.js';
 
@@ -33,7 +33,13 @@ const readJson = (p, fallback) => (existsSync(p) ? JSON.parse(readFileSync(p, 'u
 export const assertWithinDir = (targetPath, baseDir) => {
     const base = existsSync(baseDir) ? realpathSync(baseDir) : resolve(baseDir);
     const candidate = resolve(base, targetPath);
-    const actual = existsSync(candidate) ? realpathSync(candidate) : candidate;
+    let ancestor = candidate;
+    const tail = [];
+    while (!existsSync(ancestor) && dirname(ancestor) !== ancestor) {
+        tail.unshift(basename(ancestor));
+        ancestor = dirname(ancestor);
+    }
+    const actual = resolve(realpathSync(ancestor), ...tail);
     const rel = relative(base, actual);
     if (rel === '' || (!rel.startsWith('..') && !rel.startsWith(`..${sep}`) && !/^[A-Za-z]:/.test(rel) && !rel.startsWith('/'))) {
         return actual;
@@ -122,7 +128,11 @@ export const writeTextAtomic = (absPath, text) => {
     mkdirSync(dirname(absPath), { recursive: true });
     const tmp = `${absPath}.${process.pid}.${Date.now()}.tmp`;
     try {
-        writeFileSync(tmp, text, 'utf8');
+        const fd = openSync(tmp, 'wx');
+        try {
+            writeFileSync(fd, text, 'utf8');
+            fsyncSync(fd);
+        } finally { closeSync(fd); }
         renameSync(tmp, absPath);
     } catch (err) {
         if (existsSync(tmp)) unlinkSync(tmp);
@@ -439,7 +449,7 @@ export const executeRecord = (rootDir, opts, nowIso = new Date().toISOString()) 
             model: model || cur.model || 'gemini-3.1-flash-image',
             referenceHashes: Object.keys(refHashes).length ? refHashes : cur.referenceHashes,
             sha256: rawSha,
-            failureKind: failureKind ?? (['qc_pass', 'processed', 'review_pending', 'pushed'].includes(status) ? null : cur.failureKind),
+            failureKind: failureKind !== undefined ? failureKind : (['qc_pass', 'processed', 'review_pending', 'pushed'].includes(status) ? null : cur.failureKind),
             retryAfter: retryAfter ?? (failureKind === 'RESOURCE_EXHAUSTED' || failureKind === 'HTTP_429' ? null : cur.retryAfter),
         };
         if (error !== undefined) patch.error = sanitizeNote(error);
@@ -515,6 +525,30 @@ const ALLOWED_DIFF_EXACT = new Set([
     'scripts/art-pipeline.mjs',
     'scripts/art-qc.py',
     'tests/art-pipeline.test.mjs',
+    '.github/workflows/quality.yml',
+    '.gitignore',
+    'package-lock.json',
+    'scripts/requirements-art.txt',
+    'scripts/art-models.py',
+    'scripts/art-comfy.mjs',
+    'scripts/art-comfy-workflow.mjs',
+    'scripts/art-comfy-images.py',
+    'scripts/start-art-comfy.ps1',
+    'tests/art-comfy.test.mjs',
+    'tests/fixtures/comfy-node-schema.json',
+    'e2e/art-candidates.e2e.mjs',
+    'docs/BUG-LOG.md',
+    'docs/VERIFICATION.md',
+    'docs/ASSET-LICENSES.md',
+    'docs/COMFYUI-ART-PIPELINE.md',
+    'art/workflows/models.lock.json',
+    'art/workflows/fhes-character.json',
+    'art/workflows/fhes-character.api.json',
+    'art/workflows/fhes-young.json',
+    'art/workflows/fhes-young.api.json',
+    'art/workflows/fhes-background.json',
+    'art/workflows/fhes-background.api.json',
+    'art/workflows/pilot-evidence.json',
 ]);
 const ALLOWED_DIFF_PREFIXES = ['assets/candidates/'];
 const FORBIDDEN_DIFF_EXACT = new Set([
@@ -548,16 +582,15 @@ export const checkDiffWhitelist = (changedFiles, textByFile = {}) => {
 };
 
 const runCheckDiff = (rootDir) => {
-    const out = execFileSync('git', ['status', '--porcelain'], { cwd: rootDir, encoding: 'utf8' });
+    const out = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames'], { cwd: rootDir, encoding: 'utf8' });
     const files = out
-        .split(/\r?\n/)
+        .split('\0')
         .filter((l) => l.trim().length > 0)
-        .map((l) => l.slice(3).trim().replace(/^"(.*)"$/, '$1'))
-        .map((f) => (f.includes(' -> ') ? f.split(' -> ').pop() : f));
+        .map((l) => l.slice(3));
     const texts = {};
     for (const f of files) {
         const abs = resolve(rootDir, f);
-        if (existsSync(abs) && /\.(?:json|md|mjs|js|py|csv|txt)$/i.test(f)) {
+        if (existsSync(abs) && /\.(?:json|md|mjs|js|py|ps1|ya?ml|csv|txt)$/i.test(f)) {
             texts[f] = readFileSync(abs, 'utf8');
         }
     }

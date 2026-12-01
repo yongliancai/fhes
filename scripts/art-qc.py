@@ -174,6 +174,47 @@ def fit_square(img: Image.Image):
     return canvas.resize((SIZE, SIZE), Image.LANCZOS), box
 
 
+def remove_bg_chroma(img: Image.Image, key):
+    """Opt-in chroma matte: preserve dark neutral subject regions near a green key."""
+    rgba = img.convert('RGBA')
+    pixels = rgba.load()
+    green = key[1] > max(key[0], key[2])
+    for y in range(rgba.height):
+        for x in range(rgba.width):
+            r, g, b, _ = pixels[x, y]
+            dominance = g - max(r, b) if green else min(r, b) - g
+            alpha = max(0, min(255, round(255 * (80 - dominance) / 40)))
+            if alpha == 0:
+                pixels[x, y] = (0, 0, 0, 0)
+            else:
+                if 0 < alpha < 255:
+                    if green:
+                        g = min(g, max(r, b))
+                    else:
+                        r, b = min(r, g), min(b, g)
+                pixels[x, y] = (r, g, b, alpha)
+    rgba.putalpha(rgba.getchannel('A').filter(ImageFilter.MinFilter(3)))
+    return rgba
+
+
+def fit_square_alpha(img: Image.Image):
+    box = img.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
+    if not box:
+        raise ValueError('empty_cutout')
+    cropped = img.crop(box)
+    side = int(max(cropped.size) * (1 + PAD * 2))
+    canvas = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    canvas.alpha_composite(cropped, ((side - cropped.width) // 2, side - cropped.height - int(side * PAD)))
+    result = canvas.resize((SIZE, SIZE), Image.LANCZOS)
+    pixels = result.load()
+    for y in range(result.height):
+        for x in range(result.width):
+            r, g, b, a = pixels[x, y]
+            if 0 < a < 255 and g > max(r, b):
+                pixels[x, y] = (r, max(r, b), b, a)
+    return result, box
+
+
 def fit_prop(img: Image.Image):
     box = img.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox()
     if not box:
@@ -193,7 +234,7 @@ def fit_backdrop(img: Image.Image):
     return cropped.resize((BG_W, round(BG_W * 9 / 20)), Image.LANCZOS), (left, top, left + tw, top + th)
 
 
-def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str | None = None):
+def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str | None = None, cutout_method: str = 'distance'):
     kind = kind_of(key)
     issues = []
     warnings = []
@@ -222,6 +263,7 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         'height': h,
         'square_only': (kind == 'backdrop' and abs(w - h) <= 4),
         **conversion_meta,
+        'cutout_method': cutout_method,
     }
 
     if kind in ('character', 'prop'):
@@ -234,9 +276,10 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         meta['bg_corner_deviation'] = max_dev
         if max_dev > 45:
             issues.append(f'uneven_background_or_gradient:dev={max_dev}')
-        cut = remove_bg(img, bg_rgb)
+        cut = remove_bg_chroma(img, bg_rgb) if cutout_method == 'chroma' else remove_bg(img, bg_rgb)
         try:
-            out_img, box = fit_square(cut) if kind == 'character' else fit_prop(cut)
+            fit = fit_square_alpha if cutout_method == 'chroma' else fit_square
+            out_img, box = fit(cut) if kind == 'character' else fit_prop(cut)
         except ValueError as exc:
             webp_path.unlink(missing_ok=True)
             return {'key': key, 'kind': kind, 'technical_status': 'qc_fail', 'issues': [str(exc)], 'meta': meta, 'manual_review_required': True}
@@ -244,7 +287,10 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         if box[0] <= 2 or box[1] <= 2 or box[2] >= w - 3 or box[3] >= h - 3:
             issues.append(f'subject_touches_frame_edge:{list(box)}')
         if not issues:
-            atomic_save_image(out_img, webp_path, 'WEBP', quality=86, method=6)
+            if cutout_method == 'chroma':
+                atomic_save_image(out_img, webp_path, 'WEBP', lossless=True, exact=True, method=6)
+            else:
+                atomic_save_image(out_img, webp_path, 'WEBP', quality=86, method=6)
     else:
         if w < 1024:
             issues.append(f'low_width:{w}')
@@ -322,7 +368,10 @@ def main():
         raw_path = resolve_writable_raw(parse_flag(args, '--raw'), key)
         out_dir = resolve_writable_out_dir(parse_flag(args, '--out-dir'))
         from_jpg = parse_flag(args, '--from-jpg')
-        report = inspect_and_process(key, raw_path, out_dir, from_jpg=from_jpg)
+        cutout_method = parse_flag(args, '--cutout-method') or 'distance'
+        if cutout_method not in ('distance', 'chroma'):
+            raise ValueError('invalid_cutout_method')
+        report = inspect_and_process(key, raw_path, out_dir, from_jpg=from_jpg, cutout_method=cutout_method)
     except ValueError as exc:
         print(json.dumps({
             'key': sys.argv[1] if len(sys.argv) > 1 else '',
