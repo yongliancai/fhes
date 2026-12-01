@@ -380,13 +380,22 @@
     "ciRepairVerifyLinux": "PASS",
     "realReceiptRecoveryLookup": "PASS: actual runId lookup matched all six real ComfyUI history entries",
     "localBrowserSuiteBeforePreviewHarnessFix": "39/40; only the new preview harness failed due to its document base path",
-    "localCandidatePreview": "PASS 1/1 after root base, CSS load, decode and real image box assertions; laptop and phone screenshots reviewed"
+    "localCandidatePreview": "PASS 1/1 after root base, CSS load, decode and real image box assertions; laptop and phone screenshots reviewed",
+    "localFullBrowserSuite": "PASS 40/40, Chrome, sequential run, exit 0; final-e2e.log",
+    "localBrowserAfterPlaywrightUpgrade": "PASS 40/40, Chrome with pinned Playwright 1.65.1, 178.35 seconds, zero skipped; local verify PASS 147/147",
+    "integratedCiRun": "https://github.com/yongliancai/fhes/actions/runs/46622070566",
+    "integratedVerify": "PASS 147/147 on each of Windows, Linux and macOS",
+    "integratedChrome": "PASS 40/40",
+    "integratedFirefox": "PASS 40/40",
+    "integratedWebKit": "FAIL 39/40; candidate preview passed; legacy account test hit a confirmed PAGE CRASH in diagnostic artifact 15474635540",
+    "webKitSoftwareRendererExperiment": "https://github.com/yongliancai/fhes/actions/runs/46624723404; FAIL 38/40. Zink errors removed but reload crash and collection contrast failure remained. Override removed; not treated as a pass.",
+    "comfyFrontendManualOpen": "NOT_VERIFIED: browser automation navigation received HTTP 403; native UI control then stopped because the tool could not confidently determine the current browser URL. Local HTTP root returns 200, stored workflows list all three files, API graphs and UI graph serialization are validated. No security controls disabled and no extra generation submitted."
   },
   "limitations": [
     "All three outputs require human review; technical QC is not approval.",
     "The puppy is an experimental adult/young pair only; production young generation still requires adult approval.",
     "Adult head proportion and internal green spill on cream areas still warrant human art review.",
-    "No macOS/MPS/ROCm GPU run; Linux/Windows CPU orchestration is covered by CI.",
+    "No macOS/MPS/ROCm GPU run; Windows/Linux/macOS CPU orchestration is covered by CI.",
     "No induced real CUDA OOM; OOM, interruption and partial checkpoints are tested with controlled faults.",
     "PR has a pre-existing add/add conflict in the protected src/data/art-manifest.js; it was not resolved or merged."
   ]

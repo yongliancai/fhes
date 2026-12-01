@@ -32,6 +32,8 @@
 
 介面圖為平面 LiteGraph，不依賴子圖版本。使用實際存在的 `UNETLoader`、`CLIPLoader(type=flux2)`、`VAELoader`、`ReferenceLatent`、`Flux2Scheduler`、`SamplerCustomAdvanced`、`SaveImage` 等原生節點。執行前檢查 live `/object_info` 的輸入、接線及模型選項。
 
+三份 UI 圖已放入隔離伺服器的工作流目錄，`/userdata` 可列出；JSON 接線與 widgets 通過測試，API 圖已實際推論。**UI 直接開檔尚未驗證**：瀏覽器自動導覽被本機來源檢查拒絕（HTTP 403），電腦操作工具接著因無法可靠辨識瀏覽器網址而中止。一般本機 HTTP 首頁回應為 200，未關閉來源／安全檢查來繞過。可由人員使用本機啟動器進入介面後檢查。
+
 - 成年／道具用三張核准風格圖，幼年用同角色成年圖。
 - 英文原 prompt 完整保留，額外替換主體／風格／dog pilot 校準指令另外記錄。
 - 角色 1024×1024 PNG → 512×512 透明 WebP；道具沿用保留比例的後製，但本輪未生成道具。

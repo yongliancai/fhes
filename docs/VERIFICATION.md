@@ -6,7 +6,7 @@
 
 Local verification: **PASS 147/147**, plus `check-diff` PASS. Six real GPU inference jobs produced three review-pending images. The puppy is explicitly experimental, not a production young asset. Repeating the pilot submitted no further jobs. Detail and measured limitations: `docs/COMFYUI-ART-PIPELINE.md`, `docs/ART-QA-REPORT.md`, `art/workflows/pilot-evidence.json`.
 
-The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). Integrated [run 46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) passed Windows/Linux/macOS verify (147/147 each), Chrome and Firefox (40/40 each). WebKit passed 39/40: the candidate preview passed, but an existing account test lost its page (ART-002). A documented Mesa software-renderer experiment is awaiting validation; the failure is not treated as a pass. MPS/ROCm inference is NOT_VERIFIED.
+The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). Integrated [run 46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) passed Windows/Linux/macOS verify (147/147 each), Chrome and Firefox (40/40 each). WebKit passed 39/40: the candidate preview passed, but an existing account test lost its page (ART-002). The Mesa software-renderer experiment [46624723404](https://github.com/yongliancai/fhes/actions/runs/46624723404) failed WebKit 38/40, although Zink errors disappeared. Its override was removed. The pinned Playwright update from 1.56.1 to stable 1.65.1 now awaits full acceptance; neither failure is treated as a pass. MPS/ROCm inference is NOT_VERIFIED.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -19,6 +19,8 @@ The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs
 | Local full Chrome E2E | PASS, 40/40 | Final sequential suite after preview harness correction; exit 0 |
 | Integrated Chrome / Firefox E2E | PASS, 40/40 each | Run 46622070566 |
 | Integrated WebKit E2E | FAIL, 39/40 | Run 46622070566; ART-002; no tests skipped |
+| Software-only WebKit experiment | FAIL, 38/40 | Run 46624723404; graphics warning removed, crash and contrast failure remained; override removed |
+| Local pinned Playwright 1.65.1 | PASS, verify 147/147 and Chrome 40/40 | 178.35s full browser suite, zero skipped; unchanged tests and contrast thresholds |
 
 The ComfyUI integration and pilot evidence are recorded separately in `docs/COMFYUI-ART-PIPELINE.md` and `docs/ART-QA-REPORT.md`. No real student data or Google resources were used.
 

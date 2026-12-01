@@ -30,3 +30,9 @@
 5. **測試工程**：鎖、六張上限、成年依賴、失敗分類、receipt 查找、損毀 checkpoint、CSV 去重及候選 hash 已測；跨平台 CI 結果見 VERIFICATION。MPS/ROCm 推論未測。
 
 正式升格需人員另行審查授權。本次不執行正式資產寫入、不合併、不部署。
+
+## 驗收執行紀錄
+
+- 本機完整 Chrome E2E 40/40 通過；桌機與手機截圖均確認圖像載入、實際顯示，沒有僅驗證空容器。
+- 整合 CI `46622070566`：Windows/Linux/macOS verify 各 147/147，Chrome/Firefox 各 40/40。WebKit 為 39/40，新增美術預覽通過，既有帳號測試發生 renderer crash。失敗 artifact `15474635540` 的時間線明確記錄 `PAGE CRASH`，未見該頁應用程式 JS 例外。
+- Linux WebKit 的 Mesa llvmpipe 實驗與最後結果見 `docs/VERIFICATION.md`／ART-002。尚未把偶發崩潰視為已完全解決；未略過任何測試或降低 QC。

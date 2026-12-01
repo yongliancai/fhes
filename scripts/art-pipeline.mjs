@@ -528,6 +528,7 @@ const ALLOWED_DIFF_EXACT = new Set([
     '.github/workflows/quality.yml',
     '.gitignore',
     'package-lock.json',
+    'package.json', // Pinned browser test dependency; no production dependency changes.
     'scripts/requirements-art.txt',
     'scripts/art-models.py',
     'scripts/art-comfy.mjs',
