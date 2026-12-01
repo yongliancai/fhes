@@ -6,7 +6,7 @@
 
 Local verification: **PASS 147/147**, plus `check-diff` PASS. Six real GPU inference jobs produced three review-pending images. The puppy is explicitly experimental, not a production young asset. Repeating the pilot submitted no further jobs. Detail and measured limitations: `docs/COMFYUI-ART-PIPELINE.md`, `docs/ART-QA-REPORT.md`, `art/workflows/pilot-evidence.json`.
 
-The CI-repair commit's Windows and Ubuntu verify jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). The integration version also configures macOS CPU validation. Browser and final CI results are recorded below after completion; MPS/ROCm inference is NOT_VERIFIED.
+The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). Integrated [run 46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) passed Windows/Linux/macOS verify (147/147 each), Chrome and Firefox (40/40 each). WebKit passed 39/40: the candidate preview passed, but an existing account test lost its page (ART-002). A documented Mesa software-renderer experiment is awaiting validation; the failure is not treated as a pass. MPS/ROCm inference is NOT_VERIFIED.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -15,7 +15,10 @@ The CI-repair commit's Windows and Ubuntu verify jobs passed in [run 46617952827
 | Same clean venv with declared Pillow 13.0.0 | PASS, 6/6 art tests | Both positive conversion and negative safety cases retained |
 | Fixed baseline `npm run verify` | PASS, 132/132 | Syntax, guardrails, lint and original unit tests |
 | Dependency audit after compatible transitive patch | PASS | Zero vulnerabilities reported |
-| Windows/Linux CI | PENDING | Verify matrix now installs Python and explicitly checks WebP support |
+| Windows/Linux/macOS integrated CI | PASS, 147/147 each | Run 46622070566; Python and WebP support checked explicitly |
+| Local full Chrome E2E | PASS, 40/40 | Final sequential suite after preview harness correction; exit 0 |
+| Integrated Chrome / Firefox E2E | PASS, 40/40 each | Run 46622070566 |
+| Integrated WebKit E2E | FAIL, 39/40 | Run 46622070566; ART-002; no tests skipped |
 
 The ComfyUI integration and pilot evidence are recorded separately in `docs/COMFYUI-ART-PIPELINE.md` and `docs/ART-QA-REPORT.md`. No real student data or Google resources were used.
 

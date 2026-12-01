@@ -70,6 +70,10 @@ jobs:
       - run: npm run test:e2e
         env:
           E2E_BROWSER: ${{ matrix.browser }}
+          # Hosted runners have no usable GPU. Select Mesa's documented CPU renderer
+          # for WebKit, retaining compositing, screenshots and every test assertion.
+          LIBGL_ALWAYS_SOFTWARE: ${{ matrix.browser == 'webkit' && 'true' || '' }}
+          GALLIUM_DRIVER: ${{ matrix.browser == 'webkit' && 'llvmpipe' || '' }}
           # 只蒐集證據（trace、主控台時間線、瀏覽器 stderr），不改變任何斷言或門檻
           E2E_DIAG: '1'
           # 瀏覽器程序的 stderr（WebKit 頁面崩潰的原因）印到這個步驟的紀錄裡

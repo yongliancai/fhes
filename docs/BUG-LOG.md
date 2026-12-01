@@ -155,3 +155,10 @@ Each entry names the regression test that fails on the buggy version and passes 
 - **FIX**: declare `scripts/requirements-art.txt`, set up Python 3.12, install Pillow 13.0.0 and assert WebP support in CI. Run verify on Windows and Linux. Tests accept `FHES_PYTHON` and include Python stderr in fixture failures.
 - **PROVE**: the clean venv changed from 4/6 to 6/6 art tests after installing the declared requirement. Full local baseline verification passed 132/132. Existing assertions and QC thresholds were retained.
 - **RELATED**: refreshed the compatible transitive `cross-spawn` dependency from vulnerable 7.0.6; `npm audit` then reported zero vulnerabilities.
+
+## ART-002 — Linux WebKit page closure during integrated acceptance (2026-12-01)
+
+- **DETECT**: integration run `46622070566`: Windows/Linux/macOS verify passed 147/147; Chrome and Firefox passed 40/40. WebKit passed 39/40, including the new candidate preview, but the existing account-wipe test lost its page while scrolling the account button into view. Local full Chrome passed 40/40.
+- **EVIDENCE**: WebKit stderr reported `ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)` and EGL driver initialization failures. Similar random WebKit closures predate this work; these messages alone do not prove the closure's cause.
+- **BOUNDED EXPERIMENT**: explicitly select `LIBGL_ALWAYS_SOFTWARE=true` and `GALLIUM_DRIVER=llvmpipe` only for Linux WebKit CI. These are [documented Mesa options](https://docs.mesa3d.org/envvars.html). Compositing, traces, screenshots, all tests and all assertions remain enabled. No retry loop or test exclusion was added.
+- **STATUS**: validation pending; root cause remains unproven. Keep the failed run as evidence and compare the next complete run before drawing conclusions.
