@@ -6,7 +6,9 @@
 
 Local verification: **PASS 147/147**, plus `check-diff` PASS. Six real GPU inference jobs produced three review-pending images. The puppy is explicitly experimental, not a production young asset. Repeating the pilot submitted no further jobs. Detail and measured limitations: `docs/COMFYUI-ART-PIPELINE.md`, `docs/ART-QA-REPORT.md`, `art/workflows/pilot-evidence.json`.
 
-The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs passed in [run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827). Integrated [run 46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) passed Windows/Linux/macOS verify (147/147 each), Chrome and Firefox (40/40 each). WebKit passed 39/40: the candidate preview passed, but an existing account test lost its page (ART-002). The Mesa software-renderer experiment [46624723404](https://github.com/yongliancai/fhes/actions/runs/46624723404) failed WebKit 38/40, although Zink errors disappeared. Its override was removed. The pinned Playwright update from 1.56.1 to stable 1.65.1 now awaits full acceptance; neither failure is treated as a pass. MPS/ROCm inference is NOT_VERIFIED.
+Accepted code commit **4080305** passed complete [run 46627725801](https://github.com/yongliancai/fhes/actions/runs/46627725801): Windows/Linux/macOS verify **147/147 each**, and Chrome/Firefox/WebKit **40/40 each, zero skipped**. Playwright is pinned to stable 1.65.1; no renderer override, test exclusion or contrast-threshold change is present. Local full Chrome also passed 40/40 after the update.
+
+Retained failed experiments: integrated [46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) had WebKit 39/40; the software-renderer experiment [46624723404](https://github.com/yongliancai/fhes/actions/runs/46624723404) had WebKit 38/40 even after Zink errors disappeared. The ineffective override was removed. ART-002 remains monitoring because the historical internal crash root cause is unproven. The initial missing-Pillow CI root cause was independently reproduced and fixed; its [repair run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827) passed all jobs. MPS/ROCm inference and human ComfyUI UI-file opening are NOT_VERIFIED; see the pipeline report for the UI-tool restriction.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -21,6 +23,7 @@ The CI-repair commit's Windows and Ubuntu verify jobs and all three browser jobs
 | Integrated WebKit E2E | FAIL, 39/40 | Run 46622070566; ART-002; no tests skipped |
 | Software-only WebKit experiment | FAIL, 38/40 | Run 46624723404; graphics warning removed, crash and contrast failure remained; override removed |
 | Local pinned Playwright 1.65.1 | PASS, verify 147/147 and Chrome 40/40 | 178.35s full browser suite, zero skipped; unchanged tests and contrast thresholds |
+| Accepted pinned runtime CI | PASS, 147/147 on three OS and 40/40 on three browsers | Code 4080305, run 46627725801; Chrome 182.76s, Firefox 279.72s, WebKit 241.77s; zero skipped |
 
 The ComfyUI integration and pilot evidence are recorded separately in `docs/COMFYUI-ART-PIPELINE.md` and `docs/ART-QA-REPORT.md`. No real student data or Google resources were used.
 

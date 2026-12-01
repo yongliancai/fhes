@@ -32,7 +32,7 @@
 
 介面圖為平面 LiteGraph，不依賴子圖版本。使用實際存在的 `UNETLoader`、`CLIPLoader(type=flux2)`、`VAELoader`、`ReferenceLatent`、`Flux2Scheduler`、`SamplerCustomAdvanced`、`SaveImage` 等原生節點。執行前檢查 live `/object_info` 的輸入、接線及模型選項。
 
-三份 UI 圖已放入隔離伺服器的工作流目錄，`/userdata` 可列出；JSON 接線與 widgets 通過測試，API 圖已實際推論。**UI 直接開檔尚未驗證**：瀏覽器自動導覽被本機來源檢查拒絕（HTTP 403），電腦操作工具接著因無法可靠辨識瀏覽器網址而中止。一般本機 HTTP 首頁回應為 200，未關閉來源／安全檢查來繞過。可由人員使用本機啟動器進入介面後檢查。
+三份 UI 圖已放入隔離伺服器的工作流目錄，`/userdata` 可列出；JSON 接線與 widgets 通過測試，API 圖已實際推論。**UI 直接開檔尚未驗證**：瀏覽器自動導覽收到 HTTP 403（疑似來源檢查），電腦操作工具接著因無法可靠辨識瀏覽器網址而中止。一般本機 HTTP 首頁回應為 200，未關閉來源／安全檢查來繞過。可由人員使用本機啟動器進入介面後檢查。
 
 - 成年／道具用三張核准風格圖，幼年用同角色成年圖。
 - 英文原 prompt 完整保留，額外替換主體／風格／dog pilot 校準指令另外記錄。
@@ -88,7 +88,7 @@ QC 可另建 venv，只安裝 `scripts/requirements-art.txt`。GPU 套件留在 
 
 本機 verify 通過 147 項：原 132 項，以及原 prompt 不變、schema、成年依賴、鎖、斷線、OOM 錯誤回應、損毀 checkpoint 重播、完整模型 partial 恢復、候選 SHA、去背、junction 越界與 SVG fallback。OOM／部分寫入是受控故障測試，沒有刻意耗盡 GPU。六次真實推論沒有 OOM 或模型載入失敗。
 
-初始修復的 Windows／Ubuntu verify 已通過：[Actions 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827)。整合版本配置 Windows/Linux/macOS CPU 驗證；遠端最終結果與瀏覽器結果見 `docs/VERIFICATION.md`。
+完整程式提交 `4080305` 已通過 [Actions 46627725801](https://github.com/yongliancai/fhes/actions/runs/46627725801)：Windows/Linux/macOS verify 各 147/147，Chrome/Firefox/WebKit 各 40/40，零略過。原 CI 缺 Pillow 已重現並修復；WebKit 舊執行器的失敗、無效的軟體渲染實驗及升級至 Playwright 1.65.1 後的結果均保留於 `docs/VERIFICATION.md`／ART-002。歷史崩潰根因未完全證實，維持追蹤。
 
 真實 zoo 相容性預覽只在隔離測試 context 透過路由顯示候選，不改正式 manifest；一般使用者仍看到 SVG。截圖在 `test-results/art-candidates-*.png`。
 
