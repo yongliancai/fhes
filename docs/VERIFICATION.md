@@ -1,5 +1,18 @@
 # Verification
 
+## Art CI repair — 2026-12-01
+
+| Check | Result | Evidence |
+|---|---|---|
+| Original branch local baseline | PASS, 132/132 | Existing Python already contained Pillow |
+| Clean Python 3.12 without Pillow | FAIL, 2/6 art tests | `ModuleNotFoundError: No module named 'PIL'`; reproduces PR #3's two failures |
+| Same clean venv with declared Pillow 13.0.0 | PASS, 6/6 art tests | Both positive conversion and negative safety cases retained |
+| Fixed baseline `npm run verify` | PASS, 132/132 | Syntax, guardrails, lint and original unit tests |
+| Dependency audit after compatible transitive patch | PASS | Zero vulnerabilities reported |
+| Windows/Linux CI | PENDING | Verify matrix now installs Python and explicitly checks WebP support |
+
+The ComfyUI integration and pilot evidence are recorded separately in `docs/COMFYUI-ART-PIPELINE.md` and `docs/ART-QA-REPORT.md`. No real student data or Google resources were used.
+
 ## How to run
 Node.js 20+ (CI: 22). Microsoft Edge (Windows) or Google Chrome installed for E2E.
 ```sh

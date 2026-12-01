@@ -146,3 +146,12 @@ Each entry names the regression test that fails on the buggy version and passes 
 - **PROVE**: unit test (`rollback: v5.1-compatible export is accepted by a v5.1 parser…`, also asserts a normal v6 file is refused) and E2E download check.
 
 - `node --test tests/` treats the directory as a file on Node 22 → use plain `node --test` (auto-discovery) or a quoted glob.
+
+## ART-001 — art branch CI lacked the Python image dependency (2026-12-01)
+
+- **DETECT**: PR #3, Actions run `45783797745`, job `139785402075`: the two art-QC tests failed before their generated fixtures existed; 130/132 tests passed.
+- **REPRODUCE**: a clean Python 3.12 venv without Pillow produced the same two failures with `ModuleNotFoundError: No module named 'PIL'`. The existing local Python happened to have Pillow, so its baseline passed 132/132.
+- **ROOT_CAUSE**: `npm ci` installs JavaScript dependencies only; the workflow never installed the Python/Pillow dependency used by `tests/art-pipeline.test.mjs`.
+- **FIX**: declare `scripts/requirements-art.txt`, set up Python 3.12, install Pillow 13.0.0 and assert WebP support in CI. Run verify on Windows and Linux. Tests accept `FHES_PYTHON` and include Python stderr in fixture failures.
+- **PROVE**: the clean venv changed from 4/6 to 6/6 art tests after installing the declared requirement. Full local baseline verification passed 132/132. Existing assertions and QC thresholds were retained.
+- **RELATED**: refreshed the compatible transitive `cross-spawn` dependency from vulnerable 7.0.6; `npm audit` then reported zero vulnerabilities.

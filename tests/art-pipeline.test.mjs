@@ -23,7 +23,7 @@ const prompts = JSON.parse(readFileSync(resolve(ROOT, 'art/prompts/prompts.json'
 
 const runPython = (args, cwd = ROOT) => {
     try {
-        const stdout = execFileSync('python', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        const stdout = execFileSync(process.env.FHES_PYTHON || 'python', args, { cwd, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
         return { code: 0, stdout, stderr: '' };
     } catch (err) {
         return { code: err.status ?? 1, stdout: String(err.stdout || ''), stderr: String(err.stderr || '') };
@@ -76,7 +76,8 @@ bd = ImageDraw.Draw(bg)
 bd.rectangle([0, 585, 1600, 900], fill=(115, 185, 95))
 bg.save(r'''${bgJpg}''', format='JPEG', quality=95)
 `;
-        assert.equal(runPython(['-c', pyGen]).code, 0);
+        const fixture = runPython(['-c', pyGen]);
+        assert.equal(fixture.code, 0, fixture.stdout + fixture.stderr);
 
         const r1 = runPython(['scripts/art-qc.py', 'ocean-01_adult', '--from-jpg', charJpg, '--raw', charPng, '--out-dir', work]);
         assert.equal(r1.code, 0, r1.stdout + r1.stderr);
@@ -118,7 +119,8 @@ for x in range(1024):
         g.putpixel((x, y), (int(x / 4), 255 - int(y / 6), 0))
 g.save(r'''${gradPng}''', format='PNG')
 `;
-        assert.equal(runPython(['-c', pyGen]).code, 0);
+        const fixture = runPython(['-c', pyGen]);
+        assert.equal(fixture.code, 0, fixture.stdout + fixture.stderr);
 
         // Low-res JPG fails QC and leaves no WebP behind
         const rLow = runPython(['scripts/art-qc.py', 'ocean-02_adult', '--from-jpg', lowJpg, '--raw', resolve(work, 'ocean-02_adult.png'), '--out-dir', work]);
