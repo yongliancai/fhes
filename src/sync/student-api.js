@@ -70,6 +70,12 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
         async createClaimCodes(cls, studentIds) { return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/claim-codes`, { students: studentIds.map(id => ({ localStudentId: String(id) })) }); },
         /** 學生加入班級的連結（QR 內容）：代碼放在 # 後面，不會出現在伺服器紀錄或 Referer */
         joinLink(code) { return `${root}/student.html#join=${encodeURIComponent(code)}`; },
+        /** 從學生系統刪除這個班級（伺服器上的資料真的刪掉；本機資料不動）。之後再用到這個班會建立一個全新的空班級 */
+        async deleteClass(cls) {
+            const r = await call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/delete`, {});
+            classKeys.delete(cls.id);
+            return r;
+        },
         async careSummary(cls) { return call('GET', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/care-summary`); },
         async setHelper(cls, accountId, helper) { return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accounts/${encodeURIComponent(accountId)}/helper`, { helper: !!helper }); },
         /** 收取小老師登記（after 之後的全部；分頁自動接續）。回傳 { registrations, next } */

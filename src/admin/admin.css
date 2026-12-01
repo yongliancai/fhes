@@ -22,3 +22,7 @@ section { background: var(--card); border: 1px solid var(--line); border-radius:
 .adm-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .adm-new { border: 2px dashed var(--warn); border-radius: 8px; padding: 8px 12px; margin: 12px 0; }
 .adm-audit td { font-size: 0.85rem; }
+.adm-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.adm-input { font: inherit; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); min-width: 0; flex: 1 1 220px; max-width: 360px; }
+.adm-input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.adm-danger { border-color: var(--err); color: var(--err); font-weight: 600; }
