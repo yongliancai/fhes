@@ -9,7 +9,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
     '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.md': 'text/plain; charset=utf-8' };
 
-export const startServer = (port = 0) => new Promise((ok) => {
+// transform（只給 E2E 用）：(路徑, 查詢參數, 內容) → 新內容。用真的 HTTP 回應而不是 Playwright 攔截，
+//   瀏覽器才知道頁面來自本機（Edge 的 Local Network Access 會擋「來源不明」的頁面連本機 API）。
+export const startServer = (port = 0, { transform } = {}) => new Promise((ok) => {
     const server = createServer(async (req, res) => {
         try {
             const url = new URL(req.url, 'http://x');
@@ -19,7 +21,8 @@ export const startServer = (port = 0) => new Promise((ok) => {
             if (!file.startsWith(root + sep) || /[\\/](?:\.git|node_modules)[\\/]/.test(file)) { res.writeHead(403).end(); return; }
             if (!(await stat(file)).isFile()) throw new Error('not file');
             res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-            res.end(await readFile(file));
+            const body = await readFile(file);
+            res.end(transform ? transform(p, url.searchParams, body) : body);
         } catch { res.writeHead(404).end('not found'); }
     });
     server.listen(port, '127.0.0.1', () => ok({ server, url: `http://127.0.0.1:${server.address().port}/` }));
