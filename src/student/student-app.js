@@ -13,6 +13,8 @@ import { sceneSVG, placeInScene } from '../art/scenes.js';
 
 const root = document.getElementById('app');
 const STALE_DAYS = 3;
+/** 隱私權政策（和教師端一起放在 GitHub Pages；學生頁不能帶出其他網址的資料，只是連結） */
+const PRIVACY_URL = 'https://yongliancai.github.io/fhes/privacy.html';
 let csrf = null;
 let tab = 'growth';
 let me = null;                 // /api/student/me：班級清單、待確認的申請、登入方式
@@ -85,7 +87,8 @@ const showLogin = (notice = '') => {
     gcfg ? googleLoginBox(out) : null,
     h('p', { class: 'stu-hint', text: gcfg
         ? '帳號和第一次的密碼由老師發給你。忘記密碼：連結過 Google 的同學可以用 Google 登入後自己設新密碼，其他同學請找老師。用共用的電腦時，用完記得按「登出」。'
-        : '帳號和第一次的密碼由老師發給你。忘記密碼請找老師重設。用學校或家裡共用的電腦時，用完記得按「登出」。' }));
+        : '帳號和第一次的密碼由老師發給你。忘記密碼請找老師重設。用學校或家裡共用的電腦時，用完記得按「登出」。' }),
+    h('p', { class: 'stu-hint' }, h('a', { id: 'stu-privacy', href: PRIVACY_URL, target: '_blank', rel: 'noopener noreferrer', text: '隱私權政策' })));
     screen(form);
     user.focus();
 };

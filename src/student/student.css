@@ -87,3 +87,6 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .stu-google { display: grid; gap: 8px; justify-items: center; margin-top: 8px; }
 .stu-or { color: var(--muted); margin: 0; }
 .stu-gsi { display: flex; justify-content: center; min-height: 48px; }
+/* 一般連結（例如隱私權政策）：預設藍色在深色背景上看不清楚 */
+.stu-hint a { color: var(--accent); }
+.stu-hint a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

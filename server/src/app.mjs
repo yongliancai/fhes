@@ -27,6 +27,8 @@ export const LIMITS = Object.freeze({
     googleNewPerIp: 60,
     // P5（獨立審查）：開放註冊時，一位老師一天能產生的帳號、綁定碼，以及一個班一天能開的邀請碼都有上限（Argon2 和資料列不會被灌爆）
     accountsPerTeacherDay: 300, claimCodesPerTeacherDay: 300, invitesPerClassDay: 20,
+    // 隱私（上線前）：稽核紀錄保存 365 天，之後自動刪除（寫入新紀錄時順便清，最多每小時一次）
+    auditKeepDays: 365,
 });
 const DAY = 86400_000;
 const STALE_SEEN_MS = 60_000;      // last_seen 最多每分鐘更新一次
@@ -79,9 +81,13 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
 
     // ------------------------------------------------------------ 共用：稽核、限流、session
     const ipHash = (req) => sha256(`${config.ipSalt}|${req.ip}`).slice(0, 24);
-    const audit = (req, actorKind, actorId, action, target = null, detail = null) =>
+    let auditPrunedAt = -Infinity;
+    const audit = (req, actorKind, actorId, action, target = null, detail = null) => {
+        const t = now();
+        if (t - auditPrunedAt >= 3600_000) { auditPrunedAt = t; db.prepare('DELETE FROM audit_events WHERE ts < ?').run(t - LIMITS.auditKeepDays * 86400_000); }
         db.prepare('INSERT INTO audit_events (ts, actor_kind, actor_id, action, target, detail, ip_hash) VALUES (?,?,?,?,?,?,?)')
-            .run(now(), actorKind, actorId, action, target, detail ? JSON.stringify(detail) : null, ipHash(req));
+            .run(t, actorKind, actorId, action, target, detail ? JSON.stringify(detail) : null, ipHash(req));
+    };
 
     const rlGet = (key) => db.prepare('SELECT * FROM rate_limits WHERE key = ?').get(key);
     /** 固定視窗計數（IP） */
@@ -425,6 +431,31 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     /** 除了這一班，這個 user 還有沒有其他有效的成員資格 */
     const otherLiveMemberships = (userId, memberId) => db.prepare(`SELECT COUNT(*) AS n FROM student_accounts m JOIN classes c ON c.id = m.class_id
         WHERE m.user_id = ? AND m.id <> ? AND m.status = 'active' AND c.status = 'active'`).get(userId, memberId).n;
+    // ------------------------------------------------------------ 隱私：真的刪除（不是標記）。兩個都要在交易內呼叫
+    /** 刪掉一筆班級成員資格和只屬於它的資料（照顧紀錄、小老師登記、重設申請）；有效成員的每生資料也一起刪 */
+    const purgeMember = (m) => {
+        db.prepare('DELETE FROM group_care_events WHERE account_id = ?').run(m.id);
+        db.prepare('DELETE FROM hw_registrations WHERE helper_account_id = ?').run(m.id);
+        db.prepare('DELETE FROM password_reset_requests WHERE member_id = ?').run(m.id);
+        db.prepare('UPDATE join_requests SET member_id = NULL WHERE member_id = ?').run(m.id);
+        if (m.status === 'active' || m.status === 'disabled') db.prepare('DELETE FROM student_projections WHERE class_id = ? AND local_student_id = ?').run(m.class_id, m.local_student_id);
+        db.prepare('DELETE FROM student_accounts WHERE id = ?').run(m.id);
+    };
+    /** 完整刪除一位學生（所有班級的成員資格、帳密、Google 連結、加入申請、登入狀態、user 本身）。只能刪 kind＝student */
+    const purgeStudentUser = (userId) => {
+        const u = db.prepare('SELECT id, kind FROM users WHERE id = ?').get(userId);
+        if (!u || u.kind !== 'student') return null;
+        for (const m of db.prepare('SELECT * FROM student_accounts WHERE user_id = ?').all(userId)) purgeMember(m);
+        const cred = db.prepare('SELECT username FROM password_credentials WHERE user_id = ?').get(userId);
+        db.prepare("DELETE FROM sessions WHERE kind = 'student' AND subject_id = ?").run(userId);
+        db.prepare('DELETE FROM join_requests WHERE user_id = ?').run(userId);
+        db.prepare('UPDATE claim_codes SET used_by_user_id = NULL WHERE used_by_user_id = ?').run(userId);
+        db.prepare('DELETE FROM auth_identities WHERE user_id = ?').run(userId);
+        db.prepare('DELETE FROM password_credentials WHERE user_id = ?').run(userId);
+        db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+        if (cred) rlReset(`user:${cred.username}`);
+        return { username: cred?.username ?? null };
+    };
     const NO_BODY = { type: 'object', additionalProperties: false, properties: {} };
     app.post('/api/teacher/classes/:classKey/accounts/:accountId/reset', { preHandler: requireTeacher, schema: { body: NO_BODY } }, async (req, reply) => {
         const a = teacherAccount(req, reply); if (!a) return;
@@ -463,6 +494,33 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         })();
         audit(req, 'teacher', req.teacherId, 'account.remove', a.id);
         return json(reply, 200, { accountId: a.id, status: 'removed' });
+    });
+    // 刪除班級（隱私）：這個班在學生系統的所有資料都真的刪掉；只因為這個班才存在的學生帳號（沒有別的班、沒有待審的加入申請）也一起刪。
+    // 學生在別位老師班上的帳號與資料不受影響。教師端本機的班級資料不受影響（之後再發布會建立一個全新的空班級）。
+    app.post('/api/teacher/classes/:classKey/delete', { preHandler: requireTeacher, schema: { body: NO_BODY } }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        const out = db.transaction(() => {
+            const members = db.prepare('SELECT * FROM student_accounts WHERE class_id = ?').all(c.id);
+            const userIds = [...new Set(members.map(m => m.user_id))];
+            for (const m of members) purgeMember(m);
+            db.prepare('DELETE FROM student_projections WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM group_projections WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM group_care_events WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM hw_registrations WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM join_requests WHERE class_id = ?').run(c.id);          // 先刪申請（參照邀請碼）再刪邀請碼
+            db.prepare('DELETE FROM class_invitations WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM claim_codes WHERE class_id = ?').run(c.id);
+            db.prepare('UPDATE password_credentials SET issued_by_class_id = NULL WHERE issued_by_class_id = ?').run(c.id);
+            db.prepare('DELETE FROM classes WHERE id = ?').run(c.id);
+            let accountsDeleted = 0;
+            for (const uid of userIds) {
+                const busy = db.prepare("SELECT 1 FROM student_accounts WHERE user_id = ? UNION ALL SELECT 1 FROM join_requests WHERE user_id = ? AND status = 'pending'").get(uid, uid);
+                if (!busy && purgeStudentUser(uid)) accountsDeleted++;
+            }
+            return { members: members.length, accountsDeleted };
+        }).immediate();
+        audit(req, 'teacher', req.teacherId, 'class.delete', c.id, out);
+        return json(reply, 200, { deleted: true, ...out });
     });
     for (const [path, status] of [['disable', 'disabled'], ['enable', 'active']]) {
         app.post(`/api/teacher/classes/:classKey/accounts/:accountId/${path}`, { preHandler: requireTeacher, schema: { body: NO_BODY } }, async (req, reply) => {
@@ -1230,6 +1288,28 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             return json(reply, 200, { id: req.params.teacherId, status });
         });
     }
+    // 隱私：依學生或家長的要求完整刪除一位學生。先用帳號名稱或成員 ID（老師的帳號清單上有）查出是誰、在哪些班，確認後才刪
+    const studentView = (userId) => {
+        const cred = db.prepare('SELECT username FROM password_credentials WHERE user_id = ?').get(userId);
+        const classes = db.prepare("SELECT c.name, m.status FROM student_accounts m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ? ORDER BY m.created_at").all(userId);
+        return { userId, username: cred?.username ?? null, google: !!db.prepare('SELECT 1 FROM auth_identities WHERE user_id = ?').get(userId), classes: classes.map(x => ({ name: x.name, status: x.status })) };
+    };
+    app.post('/api/admin/students/lookup', {
+        preHandler: requireAdmin,
+        schema: { body: { type: 'object', additionalProperties: false, required: ['query'], properties: { query: { type: 'string', pattern: '^[A-Za-z0-9_-]{3,64}$' } } } },
+    }, async (req, reply) => {
+        const q = req.body.query;
+        const hit = db.prepare('SELECT user_id FROM password_credentials WHERE username = ?').get(q) || db.prepare('SELECT user_id FROM student_accounts WHERE id = ?').get(q);
+        const u = hit && db.prepare('SELECT id, kind FROM users WHERE id = ?').get(hit.user_id);
+        if (!u || u.kind !== 'student') return fail(reply, 404, 'not_found', '找不到這位學生（請確認帳號名稱或成員 ID）');
+        return json(reply, 200, studentView(u.id));
+    });
+    app.post('/api/admin/students/:userId/delete', { preHandler: requireAdmin, schema: { params: ADMIN_ID_PARAMS('userId'), body: NO_BODY } }, async (req, reply) => {
+        const r = db.transaction(() => purgeStudentUser(req.params.userId)).immediate();
+        if (!r) return fail(reply, 404, 'not_found', '找不到這位學生');
+        audit(req, 'admin', req.adminId, 'student.delete', req.params.userId);
+        return json(reply, 200, { deleted: true });
+    });
     app.get('/api/admin/audit', {
         preHandler: requireAdmin,
         schema: { querystring: { type: 'object', additionalProperties: false, properties: { before: { type: 'string', pattern: '^[0-9]{1,15}$' } } } },

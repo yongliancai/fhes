@@ -73,6 +73,33 @@ const renderTeachers = async () => {
             } })))))));
 };
 
+/** 依學生或家長的要求完整刪除一位學生：先查詢（帳號名稱，或老師帳號清單上的成員 ID），確認是誰之後才刪 */
+const renderDelete = () => {
+    const input = h('input', { id: 'adm-del-query', class: 'adm-input', type: 'text', autocomplete: 'off', spellcheck: 'false', maxlength: '64', 'aria-label': '學生帳號名稱或成員 ID', placeholder: '學生帳號名稱或成員 ID' });
+    const result = h('div', { id: 'adm-del-result' });
+    const lookup = async () => {
+        fill(result);
+        const query = input.value.trim();
+        if (!/^[A-Za-z0-9_-]{3,64}$/.test(query)) { say('請輸入學生帳號名稱或成員 ID（英數字）', 'error'); return; }
+        try {
+            const v = await call('POST', '/api/admin/students/lookup', { query });
+            const classes = v.classes.map(c => `${c.name}${c.status === 'active' ? '' : `（${c.status}）`}`).join('、') || '（沒有班級）';
+            fill(result,
+                h('p', {}, '帳號：', h('span', { class: 'mono', text: v.username ?? '（只用 Google 登入）' }), `　Google 連結：${v.google ? '有' : '沒有'}`),
+                h('p', { text: `所在班級：${classes}` }),
+                h('button', { id: 'adm-del-confirm', class: 'adm-btn adm-danger', type: 'button', text: '永久刪除這位學生', onclick: async () => {
+                    if (!confirm(`永久刪除 ${v.username ?? '這位學生'}？\n他在所有班級的帳號、照顧紀錄、小老師登記、Google 連結都會刪除，無法復原。\n（老師本機的班級名單不受影響；老師如果之後再發布名單上仍有這位學生，學生系統會重新出現他的姓名與分數）`)) return;
+                    try { await call('POST', `/api/admin/students/${encodeURIComponent(v.userId)}/delete`, {}); fill(result, h('p', { id: 'adm-del-done', text: '已刪除。備份檔會在 30 天內輪替掉。' })); input.value = ''; await renderAudit(); }
+                    catch (e) { say(e.message, 'error'); }
+                } }));
+        } catch (e) { say(e.message, 'error'); }
+    };
+    fill($('adm-delete'),
+        h('p', { class: 'adm-muted', text: '學生或家長要求刪除資料時使用。只能刪學生帳號；老師與管理員不能從這裡刪。' }),
+        h('div', { class: 'adm-row' }, input, h('button', { id: 'adm-del-lookup', class: 'adm-btn', type: 'button', text: '查詢', onclick: lookup })),
+        result);
+};
+
 const renderAudit = async () => {
     const { events } = await call('GET', '/api/admin/audit');
     fill($('adm-audit'), h('details', {}, h('summary', { text: `展開（${events.length} 筆）` }),
@@ -84,6 +111,7 @@ const renderAudit = async () => {
 const start = async () => {
     $('auth-gate').hidden = true; $('adm-app').hidden = false;
     $('adm-logout').addEventListener('click', async () => { try { await call('POST', '/api/admin/logout', {}); } catch { /* 已失效也沒關係 */ } token = null; location.replace(location.pathname); });
+    renderDelete();
     try { await renderResets(); await renderTeachers(); await renderAudit(); } catch (e) { say(e.message, 'error'); }
 };
 

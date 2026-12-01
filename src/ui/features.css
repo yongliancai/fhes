@@ -212,6 +212,7 @@ body.locked .app-screen, body.locked .modal, body.locked .record-overlay, body.l
 .auth-help { text-align: left; color: var(--text-secondary); margin-top: 10px; }
 .auth-help summary { cursor: pointer; color: var(--cyan); min-height: 36px; display: flex; align-items: center; }
 .auth-help li { margin: 4px 0; }
+.auth-help a { color: var(--cyan); }
 .auth-credit { margin: 14px 0 0; font-size: 0.8em; color: var(--text-secondary); }
 .account-slot:empty { display: none; }
 .account-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 22px; background: rgba(0,0,0,0.3); border: 1px solid var(--panel-border); color: var(--text-primary); font: inherit; font-size: 0.85em; font-weight: 700; cursor: pointer; min-height: 40px; max-width: 260px; }
@@ -261,3 +262,8 @@ body.locked .app-screen, body.locked .modal, body.locked .record-overlay, body.l
 .stu-invite .big { font-size: 1.4em; }
 .stu-invite-list { margin: 0 0 0 1.2em; }
 .stu-table td .btn { margin: 2px; }
+
+/* 隱私：從學生系統刪除班級（收合在最下面，避免誤按） */
+.stu-danger { margin: 18px 0 4px; border: 1px solid #ff6b6b; border-radius: 8px; padding: 8px 12px; }
+.stu-danger summary { cursor: pointer; color: #ff6b6b; font-weight: 600; }
+.btn.btn-danger { border: 1px solid #ff6b6b; color: #ff6b6b; background: transparent; }

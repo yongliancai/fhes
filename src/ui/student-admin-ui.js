@@ -266,6 +266,20 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             h('button', { class: 'btn btn-secondary', type: 'button', text: claim ? '🖨️ 列印綁定碼' : '🖨️ 列印帳號單', onclick: () => window.print() }));
     };
 
+    /** 隱私：從學生系統刪除這個班級。伺服器上本班的帳號、每生資料、照顧與小老師紀錄都刪掉；這台電腦裡的班級資料不動 */
+    const deleteSection = (cls) => h('details', { class: 'stu-danger' }, h('summary', { text: '從學生系統刪除這個班級' }),
+        h('p', { class: 'muted small', text: '學生系統上這個班的資料會全部刪除：學生帳號（只在這個班的）、姓名與分數、照顧紀錄、小老師登記、邀請碼。學生在其他老師班上的帳號不受影響。這台電腦裡的班級、學生、分數都不會刪除。' }),
+        h('button', { id: 'stu-delete-class', class: 'btn btn-danger btn-sm', type: 'button', text: '🗑️ 刪除學生系統上的這個班級', onclick: async () => {
+            if (!confirm(`確定要從學生系統刪除「${cls.name}」？\n本班學生會立即無法看到這個班級，只在這個班的學生帳號會被刪除，無法復原。\n（這台電腦裡的班級資料不受影響；之後如果再發布，會建立一個全新的班級，學生要重新發帳號）`)) return;
+            try {
+                const r = await api.deleteClass(cls);
+                state.published.delete(cls.id); state.dirty.delete(cls.id); state.stale = null;
+                const inbox = inboxOf(); delete inbox[cls.id]; await app.setMeta(META_INBOX, inbox);
+                close();
+                app.notify(`已從學生系統刪除「${cls.name}」（刪除 ${r.accountsDeleted} 個學生帳號）`);
+            } catch (e) { say(e.message || '刪除失敗', 'error'); }
+        } }));
+
     const render = async () => {
         const cls = app.getCurrentClass?.();
         if (!cls) return;
@@ -296,6 +310,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
                 await accountsSection(cls),
                 await joinSection(cls),
                 await careSection(cls),
+                deleteSection(cls),
                 h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })),
             ]);
     };

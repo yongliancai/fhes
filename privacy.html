@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<!-- 純文字頁：沒有任何程式，只允許這一頁自己的樣式 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>隱私權政策 · 班級經營動力站</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f7f9; --fg: #1d2330; --muted: #5b6475; --line: #d9dde5; --card: #fff; --accent: #1f6feb; }
+@media (prefers-color-scheme: dark) { :root { --bg: #11151c; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2c3340; --card: #191f29; --accent: #6ea2ff; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.75 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.15rem; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+p, li { margin: 6px 0; }
+ul { padding-left: 1.3em; }
+.muted { color: var(--muted); }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+a { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+th { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+<h1>隱私權政策</h1>
+<p class="muted">班級經營動力站（教師端與學生系統）｜經營者：永濂老師（個人）｜生效日期：2026 年 12 月 1 日</p>
+
+<div class="box">
+<p><strong>重點</strong></p>
+<ul>
+<li>這是老師在班上使用的班級經營工具，不放廣告，不販售或出租任何資料，也不把資料拿去做行銷或訓練 AI。</li>
+<li>用 Google 登入時，學生系統只存一個由 Google 帳號編號算出來的雜湊值，<strong>不存 Email、不存 Google 上的姓名或照片</strong>。</li>
+<li>老師刪除班級時，學生系統上這個班的資料會一起刪除；學生或家長也可以來信要求刪除。</li>
+</ul>
+</div>
+
+<h2>1. 這個服務有哪些部分</h2>
+<ul>
+<li><strong>教師端</strong>（https://yongliancai.github.io/fhes/）：老師用自己的 Google 帳號登入後，在瀏覽器裡管理班級、學生、分數與作業。</li>
+<li><strong>學生系統</strong>（https://fhes.haobantech.com/）：老師選擇發布後，學生可以用帳號密碼或 Google 帳號登入，查看自己的分數、作業和小組園區。</li>
+</ul>
+
+<h2>2. 老師使用時，我們取得哪些資料</h2>
+<ul>
+<li><strong>Google 登入</strong>：取得老師的 Google 帳號編號、名稱與 Email，只用來在這台電腦上把不同老師的資料分開，存在老師自己的瀏覽器裡。</li>
+<li><strong>Google 試算表同步</strong>（老師自己開啟才會使用）：只使用「僅限本應用程式建立的檔案」的權限（drive.file），資料存在<strong>老師自己的 Google 雲端硬碟</strong>。我們看不到，也不能讀取老師雲端硬碟裡的其他檔案或 Gmail。</li>
+<li><strong>學生系統</strong>：伺服器只存老師 Google 帳號編號的雜湊值，不存老師的 Email 或姓名。</li>
+<li>教師端的班級資料（學生姓名、分數、作業等）存在老師的瀏覽器和老師自己的 Google 試算表，<strong>不會傳到經營者那裡</strong>；只有老師按下「發布到學生系統」時，下一節列出的內容才會送到學生系統。</li>
+</ul>
+
+<h2>3. 學生系統存了哪些學生資料</h2>
+<table>
+<tr><th>資料</th><th>用途</th><th>保存多久</th></tr>
+<tr><td>老師發布的每位學生資料：姓名（老師可選擇只顯示座號）、座號、小組、分數、作業狀態</td><td>讓學生看到自己的資料</td><td>老師把學生移出名單並重新發布，或刪除班級時刪除</td></tr>
+<tr><td>登入帳號名稱、密碼（只存無法還原的雜湊值）</td><td>登入</td><td>刪除帳號時刪除</td></tr>
+<tr><td>Google 帳號編號的雜湊值（學生自己選擇連結 Google 時才有）</td><td>用 Google 登入</td><td>解除連結或刪除帳號時刪除</td></tr>
+<tr><td>照顧小組動物的紀錄、小老師登記的作業狀態</td><td>園區與作業功能</td><td>小老師登記 120 天後自動刪除；其餘在刪除帳號或班級時刪除</td></tr>
+<tr><td>加入班級時學生自己填的名字</td><td>讓老師確認是誰</td><td>申請處理後 30 天清除</td></tr>
+<tr><td>登入狀態（一個必要的 Cookie）</td><td>保持登入</td><td>最長 12 小時；登出就失效</td></tr>
+<tr><td>安全紀錄（何時登入、做了哪些管理動作；IP 位址只存加鹽雜湊值）</td><td>防止盜用與追查問題</td><td>365 天後自動刪除</td></tr>
+</table>
+<p>學生系統<strong>不存</strong>：學生的 Email、Google 上的姓名或照片、愛心（扣分）紀錄、其他同學的資料。每位學生只看得到自己的資料。</p>
+
+<h2>4. Google 使用者資料</h2>
+<p>本服務使用 Google 登入（openid、email、profile）及 Google 試算表的 drive.file 權限。本服務對 Google API 取得之資訊的使用與傳輸，遵守 <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener noreferrer">Google API 服務使用者資料政策</a>，包括其中的「有限使用」規定：這些資料只用於上面說明的功能，不轉給任何人，不用於廣告，也不由人工閱讀（除非你同意、為了安全，或法律要求）。</p>
+
+<h2>5. 資料放在哪裡、誰看得到</h2>
+<ul>
+<li>學生系統的資料放在經營者租用的雲端主機上，以 HTTPS 加密傳輸；每天備份一次，備份檔加密保存 30 天後輪替刪除。</li>
+<li>看得到資料的只有：班級的老師（自己班上的學生）、學生本人（自己的資料），以及經營者（維護系統、處理重設密碼與刪除要求時）。</li>
+<li>除了法律要求以外，不會提供給任何第三方。</li>
+</ul>
+
+<h2>6. 刪除資料</h2>
+<ul>
+<li><strong>老師</strong>：在教師端「學生系統」視窗最下面，可以「從學生系統刪除這個班級」。這個班在學生系統的資料會立即刪除，只在這個班使用的學生帳號也一起刪除；學生在其他老師班上的帳號不受影響。</li>
+<li><strong>學生或家長</strong>：請寫信到下方信箱，附上學生的登入帳號名稱（或請老師提供），經營者確認後會完整刪除這位學生在學生系統的帳號與資料。</li>
+<li>刪除後，備份檔中的資料會在 30 天內隨備份輪替刪除。</li>
+<li>老師本機與老師 Google 試算表裡的資料由老師自己管理，可以在教師端刪除。</li>
+</ul>
+
+<h2>7. 兒童與學校</h2>
+<p>這個服務設計給老師在班級中使用。老師在班上使用學生系統前，應依學校規定告知學生與家長。學校的 Google Workspace 管理員可以決定是否允許學生用學校 Google 帳號登入；不使用 Google 登入時，學生一樣可以用老師發的帳號密碼登入。</p>
+
+<h2>8. 政策變更</h2>
+<p>內容有變更時，會更新這一頁和上方的生效日期。</p>
+
+<h2>9. 聯絡方式</h2>
+<p>永濂老師：<a href="mailto:w5555k3333@gmail.com">w5555k3333@gmail.com</a></p>
+</main>
+</body>
+</html>

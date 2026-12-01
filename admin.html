@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="no-referrer">
 <!-- P5（獨立審查 #6）：管理頁拿著管理員權杖；GitHub Pages 不能設標頭，所以用 meta CSP。只允許自己的檔案、Google 登入元件，
-     以及用 HTTPS 連到學生系統 API（網址在 src/config.js，部署時才決定；改成固定網址時可以把 https: 換成那個網址） -->
+     以及學生系統 API（必須和 src/config.js 的 STUDENT_API_BASE 相同；tests/deploy-config.test.mjs 檢查）和 Google 驗證登入用的公開金鑰 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; connect-src 'self' https://fhes.haobantech.com https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="robots" content="noindex, nofollow">
 <title>學生系統管理</title>
@@ -31,6 +31,10 @@
     <section aria-labelledby="adm-teachers-title">
         <h2 id="adm-teachers-title">老師</h2>
         <div id="adm-teachers"></div>
+    </section>
+    <section aria-labelledby="adm-delete-title">
+        <h2 id="adm-delete-title">刪除學生資料</h2>
+        <div id="adm-delete"></div>
     </section>
     <section aria-labelledby="adm-audit-title">
         <h2 id="adm-audit-title">稽核紀錄（最近 200 筆）</h2>

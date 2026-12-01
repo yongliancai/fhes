@@ -347,6 +347,17 @@ test('P2 teacher: invitation with QR; a join request is approved by choosing the
     await req.locator('button:text("核准")').click();
     await page.waitForFunction(() => !document.querySelector('.stu-requests') && document.querySelectorAll('.stu-accounts tbody tr')[2]?.textContent.includes('使用中'));
     assert.equal((await s3.call('GET', '/api/student/me')).json.classes.length, 1, 'approved → the student now has this class');
+    // 隱私：從學生系統刪除這個班級（收合在最下面；要確認）。伺服器上這班的資料全部刪掉，只在這班的帳號也刪掉；本機班級不動
+    const classKey = A.db.prepare("SELECT id FROM classes WHERE name = '合成邀請班'").get().id;
+    await page.click('.stu-danger summary');
+    await page.click('#stu-delete-class');
+    await page.waitForFunction(() => !document.querySelector('#student-modal')?.classList.contains('visible'));
+    assert.ok(t.dialogs.some(d => /確定要從學生系統刪除「合成邀請班」/.test(d)), t.dialogs.join(' | '));
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM classes WHERE id = ?').get(classKey).n, 0);
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM student_accounts WHERE class_id = ?').get(classKey).n, 0);
+    for (const s of slips) assert.equal(A.db.prepare('SELECT COUNT(*) n FROM password_credentials WHERE username = ?').get(s[2]).n, 0, `account ${s[2]} deleted`);
+    assert.equal((await s3.call('GET', '/api/student/me')).status, 401, 'the student is signed out');
+    assert.ok(await page.evaluate(() => document.body.textContent.includes('合成邀請班')), 'the local class is still there');
     assert.deepEqual(t.errors, []);
     await t.close();
 });
@@ -392,6 +403,17 @@ test('P2 admin page: only the platform owner gets in; approves a reset request (
     assert.equal((await B.call('GET', `/api/teacher/classes/${B.classKey}/accounts`, undefined, B.token)).status, 401);
     await tr.locator('button:text("恢復")').click();
     await tr.locator('text=使用中').waitFor();
+    // 隱私：依申請完整刪除一位學生（先查詢、看到是誰和在哪個班，確認後才刪）
+    const gone = [...B.accounts.values()][1];
+    await page.fill('#adm-del-query', gone.username);
+    await page.click('#adm-del-lookup');
+    await page.waitForSelector('#adm-del-confirm');
+    assert.match(await page.textContent('#adm-del-result'), new RegExp(gone.username));
+    await page.click('#adm-del-confirm');
+    await page.waitForSelector('#adm-del-done');
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM password_credentials WHERE username = ?').get(gone.username).n, 0);
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM student_accounts WHERE id = ?').get(gone.accountId).n, 0);
+    assert.equal((await studentClient(A).call('POST', '/api/student/login', { username: gone.username, password: gone.initialPassword })).status, 401);
     // 管理工作階段沒有寫進任何儲存空間
     const stored = await page.evaluate(() => JSON.stringify({ ls: { ...localStorage }, ss: { ...sessionStorage }, ck: document.cookie }));
     assert.ok(!/token|Bearer/i.test(stored.replace(/fhes_google_client_id/g, '')), stored);
