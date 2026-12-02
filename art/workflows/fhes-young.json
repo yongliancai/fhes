@@ -1,6 +1,6 @@
 {
-  "last_node_id": 24,
-  "last_link_id": 20,
+  "last_node_id": 29,
+  "last_link_id": 27,
   "nodes": [
     {
       "id": 1,
@@ -90,7 +90,8 @@
           "type": "VAE",
           "links": [
             12,
-            16
+            16,
+            23
           ],
           "slot_index": 0
         }
@@ -138,7 +139,7 @@
         "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-        "FHES style-reference instruction:\nTransform the referenced adult into its BABY form, preserving identity but changing proportions and pose. Requested subject: A 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Make a clearly different pose: the little puppy SITS on its haunches with one front paw playfully lifted and its other front paw on the ground. Keep four anatomically correct limbs, a rounded small torso, very short legs, a head about half total height and a SHORT tail. Do not reproduce the adult standing pose or mature body silhouette. Use the adult reference only to preserve this same individual species, colors, markings and facial identity as described above. Rebuild the silhouette as a visibly younger, smaller, rounder baby with a head near half its total height and age-appropriate proportions for that species. Choose a different natural pose. Do not trace, shrink, or copy the adult pose. Retain the requested left-facing three-quarter camera and flat key background.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Strong baby chibi proportions: head about HALF of the total body height, short stubby legs, very round soft body, oversized eyes. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, no accessories. This is the BABY version of the character. It must look clearly younger and smaller than the adult: change the body proportions and pose; keep only the colors, markings and face features. Do not copy the pose or proportions of any reference image. Any rarity accessory is smaller and simpler. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image."
+        "FHES style-reference instruction:\nThe FIRST reference is a proportional layout guide for this exact requested dog. Preserve its head SIZE relative to its body, its silhouette and pose. Re-render it seamlessly as one coherent matte vinyl figure, repairing the neck transition. Do NOT enlarge the head. The SECOND reference is the same individual adult dog: preserve that adult identity, brown fur and cream markings, while retaining the FIRST reference BABY proportions and seated pose. Requested subject: A 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Preserve the referenced dog identity but rebuild the baby proportions precisely: crown-to-chin head height about 45-50 percent of total seated crown-to-paws height, compact ROUND torso, short stubby legs, floppy ears and a SHORT stub tail. The head must be clearly larger relative to its body than the new adult head, without consuming more than half the figure height. Different pose: puppy SITS on its haunches with one front paw playfully lifted and the other front paw down. Four anatomically correct limbs. Warm brown fur, warm ivory cream muzzle and chest (#F5E1B8), neutral WHITE studio illumination only. Treat the green background as a separate UNLIT composited key plate: no green bounce, green reflection or lime/yellow-green discoloration anywhere on the dog. Matte vinyl, no floor shadow. Use the adult reference only to preserve this same individual species, colors, markings and facial identity as described above. Rebuild the silhouette as a visibly younger, smaller, rounder baby with a head near half its total height and age-appropriate proportions for that species. Choose a different natural pose. Do not trace, shrink, or copy the adult pose. Retain the requested left-facing three-quarter camera and flat key background.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Strong baby chibi proportions: head about HALF of the total body height, short stubby legs, very round soft body, oversized eyes. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, no accessories. This is the BABY version of the character. It must look clearly younger and smaller than the adult: change the body proportions and pose; keep only the colors, markings and face features. Do not copy the pose or proportions of any reference image. Any rarity accessory is smaller and simpler. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image."
       ]
     },
     {
@@ -532,7 +533,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png",
+        "fhes-802247783d44095fdff4b0c5b372ab3f7475fd4a4a939507bccc4b56a2d6fbfc.png",
         "image"
       ]
     },
@@ -649,7 +650,7 @@
           "name": "CONDITIONING",
           "type": "CONDITIONING",
           "links": [
-            4
+            24
           ],
           "slot_index": 0
         }
@@ -683,6 +684,209 @@
           "name": "latent",
           "type": "LATENT",
           "link": 20
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            26
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ReferenceLatent"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 25,
+      "type": "LoadImage",
+      "pos": [
+        1230,
+        1080
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 18,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            21
+          ],
+          "slot_index": 0
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": [],
+          "slot_index": 1
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "fhes-b61bc251458bb28a0c466b6b7c4f4ce340ee1a87a988f59120608cb5b6dd82ce.png",
+        "image"
+      ]
+    },
+    {
+      "id": 26,
+      "type": "ImageScaleToTotalPixels",
+      "pos": [
+        1230,
+        1440
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 19,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 21
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            22
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ImageScaleToTotalPixels"
+      },
+      "widgets_values": [
+        "lanczos",
+        0.25,
+        16
+      ]
+    },
+    {
+      "id": 27,
+      "type": "VAEEncode",
+      "pos": [
+        1640,
+        0
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 20,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "pixels",
+          "type": "IMAGE",
+          "link": 22
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 23
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            25,
+            27
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "VAEEncode"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 28,
+      "type": "ReferenceLatent",
+      "pos": [
+        1640,
+        360
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 24
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 25
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            4
+          ],
+          "slot_index": 0
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ReferenceLatent"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 29,
+      "type": "ReferenceLatent",
+      "pos": [
+        1640,
+        720
+      ],
+      "size": [
+        380,
+        300
+      ],
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "conditioning",
+          "type": "CONDITIONING",
+          "link": 26
+        },
+        {
+          "name": "latent",
+          "type": "LATENT",
+          "link": 27
         }
       ],
       "outputs": [
@@ -728,7 +932,7 @@
     ],
     [
       4,
-      23,
+      28,
       0,
       10,
       1,
@@ -736,7 +940,7 @@
     ],
     [
       5,
-      24,
+      29,
       0,
       10,
       2,
@@ -861,6 +1065,62 @@
       24,
       1,
       "LATENT"
+    ],
+    [
+      21,
+      25,
+      0,
+      26,
+      0,
+      "IMAGE"
+    ],
+    [
+      22,
+      26,
+      0,
+      27,
+      0,
+      "IMAGE"
+    ],
+    [
+      23,
+      3,
+      0,
+      27,
+      1,
+      "VAE"
+    ],
+    [
+      24,
+      23,
+      0,
+      28,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      25,
+      27,
+      0,
+      28,
+      1,
+      "LATENT"
+    ],
+    [
+      26,
+      24,
+      0,
+      29,
+      0,
+      "CONDITIONING"
+    ],
+    [
+      27,
+      27,
+      0,
+      29,
+      1,
+      "LATENT"
     ]
   ],
   "groups": [],
@@ -868,7 +1128,7 @@
   "version": 0.4,
   "extra": {
     "fhes": {
-      "workflowVersion": "fhes-flux2-klein-reference-v3",
+      "workflowVersion": "fhes-flux2-klein-reference-v5",
       "review": "technical QC is not human approval",
       "postprocessing": "scripts/art-qc.py; background crop requires before/after visual review"
     }

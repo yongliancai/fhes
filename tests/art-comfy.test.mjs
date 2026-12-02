@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { CATALOG } from '../src/data/catalog.js';
 import { assertWithinDir, buildBatchPlan, keyOf, reconcileState, releaseLock, ROOT, sha256File } from '../scripts/art-pipeline.mjs';
-import { acquireGenerationLock, apiRequest, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
+import { acquireGenerationLock, apiRequest, beginCalibration, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
 import { makeWorkflow, sha256, toUIWorkflow, validateWorkflow } from '../scripts/art-comfy-workflow.mjs';
 import { artUrl } from '../src/art/sprites.js';
 
@@ -101,6 +101,29 @@ test('round cap, adult approval, approved originals, duplicate keys and trial-on
     c.state.items['bg-land'].attempt = 3;
     assert.deepEqual(selectKeys(c, ['bg-land']), []);
     assert.deepEqual(selectKeys(c, ['bg-land'], { reprocess: true }), ['bg-land']);
+});
+
+test('explicit pilot calibration preserves lifetime attempts and cannot silently renew its two-shot quota', () => {
+    const root = sandbox();
+    try {
+        commitOutcome(root, { key: 'land-02_adult', status: 'pending', attempt: 3, failureKind: 'VISUAL_QC_FAIL' }, { phase: 'failed', runId: 'original-run' });
+        beginCalibration(root, ['land-02_adult'], 'dog-revision-20261202', 'User requests adult proportions and spill correction');
+        let state = JSON.parse(readFileSync(resolve(root, 'art/raw/pipeline-state.json')));
+        assert.equal(state.items['land-02_adult'].attempt, 3);
+        assert.equal(state.items['land-02_adult'].comfy.calibrationBudget, 2);
+        assert.equal(JSON.parse(readFileSync(resolve(root, 'art/raw/comfy-calibrations/dog-revision-20261202/initial.json'))).state.items['land-02_adult'].comfy.runId, 'original-run');
+        const c = ctx(); c.state = state;
+        assert.deepEqual(selectKeys(c, ['land-02_adult']), ['land-02_adult']);
+        commitOutcome(root, { key: 'land-02_adult', status: 'pending', attempt: 5 }, { ...state.items['land-02_adult'].comfy, phase: 'failed' });
+        beginCalibration(root, ['land-02_adult'], 'dog-revision-20261202', 'Same command must not reset quota');
+        state = JSON.parse(readFileSync(resolve(root, 'art/raw/pipeline-state.json'))); c.state = state;
+        assert.equal(state.items['land-02_adult'].attempt, 5);
+        assert.deepEqual(selectKeys(c, ['land-02_adult']), []);
+        beginCalibration(root, ['land-02_adult'], 'dog-revision-new', 'Another explicitly authorized revision');
+        assert.throws(() => beginCalibration(root, ['land-02_adult'], 'dog-revision-20261202', 'Re-use old revision'), /cannot renew/);
+        assert.throws(() => beginCalibration(root, ['bg-land'], 'wrong-keys', 'Not a dog revision'), /two dog/);
+        assert.throws(() => beginCalibration(root, ['land-02_young'], '../escape', 'Invalid revision'), /unique revision/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('interrupted jobs are resumed before any retry and failures require explicit retry', () => {
@@ -201,6 +224,52 @@ print('PASS: original body preserved, transparent edge despilled')
     assert.match(output, /PASS/);
 });
 
+test('adaptive key matte removes muted green without cutting neutral fur; warm calibration preserves alpha, browns and blue hues', () => {
+    const code = `
+import importlib.util
+from PIL import Image
+spec=importlib.util.spec_from_file_location('qc','scripts/art-qc.py')
+qc=importlib.util.module_from_spec(spec);spec.loader.exec_module(qc)
+im=Image.new('RGB',(128,128),(103,183,102))
+for y in range(30,98):
+    for x in range(30,98): im.putpixel((x,y),(90,85,65))
+matte=qc.remove_bg_chroma(im,(103,183,102))
+assert matte.getpixel((0,0))[3] == 0
+assert matte.getpixel((64,64))[3] == 255
+assert matte.getchannel('A').getbbox() == (31,31,97,97)
+for y in range(30,98):
+    for x in range(30,98): im.putpixel((x,y),(120,145,105))
+guarded=qc.remove_bg_chroma(im,(54,161,80),protect_warm=True)
+assert guarded.getpixel((64,64))[3] == 255, 'green-lit cream muzzle must stay opaque'
+assert guarded.getpixel((0,0))[3] == 0, 'background must still be transparent'
+original=Image.new('RGBA',(32,32),(150,170,120,255))
+mask=Image.new('RGBA',(32,32),(0,0,0,0))
+for y in range(5,27):
+    for x in range(5,27): mask.putpixel((x,y),(180,120,70,255))
+mask.putpixel((16,16),(0,0,0,0))
+fixed,filled=qc.restore_enclosed_foreground(original,mask)
+assert filled == 1 and fixed.getpixel((16,16)) == (150,170,120,255)
+assert fixed.getpixel((0,0))[3] == 0
+colors=Image.new('RGBA',(4,1))
+original=[(190,205,130,255),(180,110,60,255),(40,90,160,128),(220,220,220,255)]
+for x,c in enumerate(original): colors.putpixel((x,0),c)
+warm,count=qc.neutral_warm_despill(colors)
+assert count == 1
+assert warm.getpixel((0,0)) == (190,171,130,255)
+for x in range(1,4): assert warm.getpixel((x,0)) == original[x]
+assert warm.getchannel('A').tobytes() == colors.getchannel('A').tobytes()
+print('PASS')
+`;
+    assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8' }), /PASS/);
+    const dog = prompts.find(p => p.id === 'land-02' && p.stage === 'adult');
+    const guided = makeWorkflow(dog, ['adult-dog.png', ...styleRefs], 123);
+    validateWorkflow(guided.api, schemas);
+    assert.equal(guided.api['21'].inputs.megapixels, 0.25);
+    assert.equal(guided.api['26'].inputs.megapixels, 0.125);
+    assert.match(guided.instruction, /FIRST reference is a proportional layout guide/);
+    assert.equal(guided.originalPrompt, dog.prompt);
+});
+
 test('candidate files never activate production art or replace SVG fallback', () => {
     assert.equal(artUrl('land-02', 0), null);
     assert.equal(artUrl('land-02', 3), null);
@@ -220,7 +289,11 @@ test('registered ComfyUI candidates have matching bytes, provenance and successf
         if (candidate.experimental) {
             assert.equal(candidate.useRestriction, 'paired_test_only_not_production');
             const adult = candidates.find(c => c.key === 'land-02_adult');
-            if (adult) assert.equal(candidate.provenance.referenceHashes[0].sha256, adult.rawSha256);
+            if (adult) {
+                const neutral = candidate.provenance.referenceHashes.find(r => r.pairedTestSource);
+                if (neutral) assert.equal(neutral.pairedTestSourceSha256, adult.provenance.webpSha256);
+                else assert.equal(candidate.provenance.referenceHashes[0].sha256, adult.rawSha256);
+            }
         }
     }
 });

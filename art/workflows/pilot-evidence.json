@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "date": "2026-12-01",
+  "date": "2026-12-02",
   "catalog": {
     "total": 185,
     "adults": 72,
@@ -66,54 +66,61 @@
     }
   ],
   "generation": {
-    "actualInferenceJobs": 6,
+    "actualInferenceJobs": 9,
     "maximumPerRound": 6,
     "simultaneousJobs": 1,
     "steps": 4,
     "sampler": "euler",
     "cfg": 1,
-    "vramMeasurement": "maximum of approximately 1-second nvidia-smi samples; includes other GPU consumers, not exact CUDA high-water mark"
+    "vramMeasurement": "maximum of approximately 1-second nvidia-smi samples; includes other GPU consumers, not exact CUDA high-water mark",
+    "currentRevisionJobs": 3,
+    "currentRevisionAcceptedForReview": 2,
+    "currentRevisionRejectedGeneration": 1
   },
   "pilot": [
     {
       "key": "land-02_adult",
       "status": "review_pending",
       "experimental": false,
-      "attempt": 3,
+      "attempt": 5,
+      "calibrationId": "dog-proportions-20261202",
       "model": "flux2-klein-4b-fp8-reference",
-      "workflowVersion": "fhes-flux2-klein-reference-v3",
-      "workflowSha256": "c3362ce666991699b5fb1e695393b207ba178bc402c21ba31173264708ee2cb6",
+      "workflowVersion": "fhes-flux2-klein-reference-v5",
+      "workflowSha256": "c9d4dbd686a4594acdbf1f8f59aeb66ef7d14b23723b1fd1b855482eef6c48fb",
       "promptSha256": "846e4789ff1470b85beb8a760542bbae72c3424bfddf0616848601d58ea2d919",
-      "seed": 15976822842341,
-      "generatedAt": "2026-12-01T09:32:26.268Z",
-      "submitToPngSeconds": 13.23,
-      "sampledPeakVramMiB": 7398,
+      "seed": 118000631621917,
+      "generatedAt": "2026-12-02T04:06:58.073Z",
+      "submitToPngSeconds": 12.35,
+      "sampledPeakVramMiB": 7391,
       "resolution": [
         1024,
         1024
       ],
-      "rawBytes": 1024083,
-      "rawSha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+      "rawBytes": 1068950,
+      "rawSha256": "3ada4e4875c65f1e2d949f9a18f1c700d05ed151bc7e9089df2e6f36e03c9f46",
       "webp": "assets/candidates/land-02_adult.webp",
-      "webpSha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
-      "webpBytes": 121236,
+      "webpSha256": "63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb",
+      "webpBytes": 113726,
       "qc": {
         "width": 1024,
         "height": 1024,
         "square_only": false,
         "converted_from_jpg": false,
-        "cutout_method": "chroma",
+        "cutout_method": "chroma-warm",
         "bg_rgb": [
-          59,
-          208,
-          46
+          64,
+          171,
+          92
         ],
-        "bg_corner_deviation": 22.83,
+        "bg_corner_deviation": 10.05,
+        "matte_version": "adaptive-key-warm-foreground-v3",
+        "enclosed_foreground_pixels_restored": 1174,
+        "warm_despill_pixels": 60355,
         "bbox": [
-          207,
-          96,
-          753,
-          971
+          258,
+          125,
+          793,
+          947
         ],
         "webp_size": [
           512,
@@ -121,44 +128,65 @@
         ],
         "webp_mode": "RGBA"
       },
+      "qcScriptSha256": "38774cacefe823596258d043206a61f9278cb72185c6a6b08ba319c63f547dd1",
       "inspection": {
         "size": [
           512,
           512
         ],
         "mode": "RGBA",
-        "bytes": 121236,
-        "sha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+        "bytes": 113726,
+        "sha256": "63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb",
         "bbox": [
-          107,
-          18,
-          404,
-          492
+          101,
+          17,
+          411,
+          491
         ],
-        "transparentFraction": 0.6194,
+        "transparentFraction": 0.6268,
         "greenFringePixels": 0
       },
       "references": [
         {
-          "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
-          "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+          "image": "fhes-14447596a3204bc787d75867f38066d0752e64bd3ca5094ee3d3953715abba02.png",
+          "sha256": "14447596a3204bc787d75867f38066d0752e64bd3ca5094ee3d3953715abba02",
+          "source": "art/raw/style-references/land-02_adult-proportion-guide.png",
+          "guideSource": "art/raw/comfy-runs/land-02_adult/4ea8db48-f9ff-4d49-a557-98ec54731136/visual-rejected.webp",
+          "guideSourceSha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+          "transform": {
+            "headScale": 0.55,
+            "bodyHeight": 300,
+            "headXY": [
+              104,
+              50
+            ],
+            "warmDespillPixels": 37638
+          },
+          "guideOnly": true
+        },
+        {
+          "image": "fhes-510df6fdf8cfdb1cf12f23dc5e7502fe529ba19067e426a8926a833d24adcd70.png",
+          "sha256": "510df6fdf8cfdb1cf12f23dc5e7502fe529ba19067e426a8926a833d24adcd70",
           "source": "art/raw/style-references/land-01_adult.png",
           "approvedSource": "assets/creatures/land-01_adult.webp",
-          "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+          "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd",
+          "referenceMatte": "#D9D9D9"
         },
         {
-          "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
-          "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+          "image": "fhes-b0f3bd788b05c7aeee38a88535bf5e4b2e46157183464d11be05b339bf67ae5c.png",
+          "sha256": "b0f3bd788b05c7aeee38a88535bf5e4b2e46157183464d11be05b339bf67ae5c",
           "source": "art/raw/style-references/ocean-07_adult.png",
           "approvedSource": "assets/creatures/ocean-07_adult.webp",
-          "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+          "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452",
+          "referenceMatte": "#D9D9D9"
         },
         {
-          "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
-          "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+          "image": "fhes-04409a29abdfb34ed3c7eeac11f97ba2d24447b38789b3fe5b22e60c45047537.png",
+          "sha256": "04409a29abdfb34ed3c7eeac11f97ba2d24447b38789b3fe5b22e60c45047537",
           "source": "art/raw/style-references/tech-10_adult.png",
           "approvedSource": "assets/creatures/tech-10_adult.webp",
-          "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+          "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591",
+          "referenceMatte": "#D9D9D9"
         }
       ],
       "validation": {
@@ -171,41 +199,45 @@
       "key": "land-02_young",
       "status": "review_pending",
       "experimental": true,
-      "attempt": 2,
+      "attempt": 3,
+      "calibrationId": "dog-proportions-20261202",
       "model": "flux2-klein-4b-fp8-reference",
-      "workflowVersion": "fhes-flux2-klein-reference-v3",
-      "workflowSha256": "174d98bd3c8419580c895f1cfb5bf1edc11325e518dfe5778034bb6c80ab6255",
+      "workflowVersion": "fhes-flux2-klein-reference-v5",
+      "workflowSha256": "c80efc887422ee009712b3c7a1775eb4d26303ae9d461fbd67695ea8c3e8af42",
       "promptSha256": "51e74822a073dea21e96f6d25022e65df22150b694d753f6648abe94e43a1e70",
-      "seed": 94291775605057,
-      "generatedAt": "2026-12-01T09:32:51.385Z",
-      "submitToPngSeconds": 10.21,
-      "sampledPeakVramMiB": 7240,
+      "seed": 113799944808562,
+      "generatedAt": "2026-12-02T04:11:47.867Z",
+      "submitToPngSeconds": 10.99,
+      "sampledPeakVramMiB": 7359,
       "resolution": [
         1024,
         1024
       ],
-      "rawBytes": 1069345,
-      "rawSha256": "edb9d4b5a394946d8a00b1f8bb992f52483ef237e7aa23448e2e52c8e774bd93",
+      "rawBytes": 819621,
+      "rawSha256": "dce3c3a22b6edb73cdff60a947140a9433090623d308af0380f364f06ce455f0",
       "webp": "assets/candidates/land-02_young.webp",
-      "webpSha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
-      "webpBytes": 132792,
+      "webpSha256": "b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525",
+      "webpBytes": 112152,
       "qc": {
         "width": 1024,
         "height": 1024,
         "square_only": false,
         "converted_from_jpg": false,
-        "cutout_method": "chroma",
+        "cutout_method": "chroma-warm",
         "bg_rgb": [
           94,
-          199,
-          89
+          185,
+          104
         ],
-        "bg_corner_deviation": 12.57,
+        "bg_corner_deviation": 15,
+        "matte_version": "adaptive-key-warm-foreground-v3",
+        "enclosed_foreground_pixels_restored": 2339,
+        "warm_despill_pixels": 104599,
         "bbox": [
-          231,
-          109,
-          836,
-          942
+          188,
+          121,
+          839,
+          916
         ],
         "webp_size": [
           512,
@@ -213,28 +245,50 @@
         ],
         "webp_mode": "RGBA"
       },
+      "qcScriptSha256": "38774cacefe823596258d043206a61f9278cb72185c6a6b08ba319c63f547dd1",
       "inspection": {
         "size": [
           512,
           512
         ],
         "mode": "RGBA",
-        "bytes": 132792,
-        "sha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+        "bytes": 112152,
+        "sha256": "b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525",
         "bbox": [
-          84,
+          61,
           17,
-          429,
+          450,
           492
         ],
-        "transparentFraction": 0.5831,
+        "transparentFraction": 0.5771,
         "greenFringePixels": 0
       },
       "references": [
         {
-          "image": "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png",
-          "sha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
-          "source": "art/raw/land-02_adult.png"
+          "image": "fhes-802247783d44095fdff4b0c5b372ab3f7475fd4a4a939507bccc4b56a2d6fbfc.png",
+          "sha256": "802247783d44095fdff4b0c5b372ab3f7475fd4a4a939507bccc4b56a2d6fbfc",
+          "source": "art/raw/style-references/land-02_young-proportion-guide.png",
+          "guideSource": "art/raw/comfy-runs/land-02_young/5d05fe1d-0b0c-4063-94ec-60f8a29c3307/visual-rejected.webp",
+          "guideSourceSha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+          "transform": {
+            "headScale": 0.8,
+            "bodyHeight": 254,
+            "headXY": [
+              46,
+              40
+            ],
+            "warmDespillPixels": 36261
+          },
+          "guideOnly": true
+        },
+        {
+          "image": "fhes-b61bc251458bb28a0c466b6b7c4f4ce340ee1a87a988f59120608cb5b6dd82ce.png",
+          "sha256": "b61bc251458bb28a0c466b6b7c4f4ce340ee1a87a988f59120608cb5b6dd82ce",
+          "source": "art/raw/style-references/land-02_adult-paired-neutral.png",
+          "pairedTestSource": "assets/candidates/land-02_adult.webp",
+          "pairedTestSourceSha256": "63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb",
+          "referenceMatte": "#D9D9D9",
+          "experimental": true
         }
       ],
       "validation": {
@@ -395,14 +449,356 @@
     "integratedFirefox": "PASS 40/40",
     "integratedWebKit": "FAIL 39/40; candidate preview passed; legacy account test hit a confirmed PAGE CRASH in diagnostic artifact 15474635540",
     "webKitSoftwareRendererExperiment": "https://github.com/yongliancai/fhes/actions/runs/46624723404; FAIL 38/40. Zink errors removed but reload crash and collection contrast failure remained. Override removed; not treated as a pass.",
-    "comfyFrontendManualOpen": "NOT_VERIFIED: browser automation navigation received HTTP 403; native UI control then stopped because the tool could not confidently determine the current browser URL. Local HTTP root returns 200, stored workflows list all three files, API graphs and UI graph serialization are validated. No security controls disabled and no extra generation submitted."
+    "comfyFrontendManualOpen": "NOT_VERIFIED: browser automation navigation received HTTP 403; native UI control then stopped because the tool could not confidently determine the current browser URL. Local HTTP root returns 200, stored workflows list all three files, API graphs and UI graph serialization are validated. No security controls disabled and no extra generation submitted.",
+    "dogRevisionLocalVerify": "PASS 149/149",
+    "dogRevisionCheckDiff": "PASS",
+    "dogRevisionBrowser": "PASS 40/40, Chrome, 171.50s, zero skipped",
+    "dogRevisionCI": "Current revision tracked in Draft PR #3 checks: https://github.com/yongliancai/fhes/pull/3/checks",
+    "dogRevisionIdempotentSelection": "PASS: same pilot pair selects no additional jobs"
   },
   "limitations": [
     "All three outputs require human review; technical QC is not approval.",
     "The puppy is an experimental adult/young pair only; production young generation still requires adult approval.",
-    "Adult head proportion and internal green spill on cream areas still warrant human art review.",
     "No macOS/MPS/ROCm GPU run; Windows/Linux/macOS CPU orchestration is covered by CI.",
     "No induced real CUDA OOM; OOM, interruption and partial checkpoints are tested with controlled faults.",
-    "PR has a pre-existing add/add conflict in the protected src/data/art-manifest.js; it was not resolved or merged."
-  ]
+    "PR has a pre-existing add/add conflict in the protected src/data/art-manifest.js; it was not resolved or merged.",
+    "Adult head ratio is visually estimated near 35%, puppy near 48%, excluding ear tips. Human judgement is still required; neither is approved.",
+    "Source PNGs retain some green illumination; final transparent WebP uses explicitly logged warm despill. This is a processing correction, not perfect neutral lighting in raw model output."
+  ],
+  "previousPilotSnapshots": [
+    {
+      "date": "2026-12-01",
+      "generation": {
+        "actualInferenceJobs": 6,
+        "maximumPerRound": 6,
+        "simultaneousJobs": 1,
+        "steps": 4,
+        "sampler": "euler",
+        "cfg": 1,
+        "vramMeasurement": "maximum of approximately 1-second nvidia-smi samples; includes other GPU consumers, not exact CUDA high-water mark"
+      },
+      "pilot": [
+        {
+          "key": "land-02_adult",
+          "status": "review_pending",
+          "experimental": false,
+          "attempt": 3,
+          "model": "flux2-klein-4b-fp8-reference",
+          "workflowVersion": "fhes-flux2-klein-reference-v3",
+          "workflowSha256": "c3362ce666991699b5fb1e695393b207ba178bc402c21ba31173264708ee2cb6",
+          "promptSha256": "846e4789ff1470b85beb8a760542bbae72c3424bfddf0616848601d58ea2d919",
+          "seed": 15976822842341,
+          "generatedAt": "2026-12-01T09:32:26.268Z",
+          "submitToPngSeconds": 13.23,
+          "sampledPeakVramMiB": 7398,
+          "resolution": [
+            1024,
+            1024
+          ],
+          "rawBytes": 1024083,
+          "rawSha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+          "webp": "assets/candidates/land-02_adult.webp",
+          "webpSha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+          "webpBytes": 121236,
+          "qc": {
+            "width": 1024,
+            "height": 1024,
+            "square_only": false,
+            "converted_from_jpg": false,
+            "cutout_method": "chroma",
+            "bg_rgb": [
+              59,
+              208,
+              46
+            ],
+            "bg_corner_deviation": 22.83,
+            "bbox": [
+              207,
+              96,
+              753,
+              971
+            ],
+            "webp_size": [
+              512,
+              512
+            ],
+            "webp_mode": "RGBA"
+          },
+          "inspection": {
+            "size": [
+              512,
+              512
+            ],
+            "mode": "RGBA",
+            "bytes": 121236,
+            "sha256": "0011ba0c18df66d6606f5cd4d9d430b385a4c81a0add08f43f3bb4e275710c90",
+            "bbox": [
+              107,
+              18,
+              404,
+              492
+            ],
+            "transparentFraction": 0.6194,
+            "greenFringePixels": 0
+          },
+          "references": [
+            {
+              "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+              "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+              "source": "art/raw/style-references/land-01_adult.png",
+              "approvedSource": "assets/creatures/land-01_adult.webp",
+              "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+            },
+            {
+              "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+              "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+              "source": "art/raw/style-references/ocean-07_adult.png",
+              "approvedSource": "assets/creatures/ocean-07_adult.webp",
+              "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+            },
+            {
+              "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+              "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+              "source": "art/raw/style-references/tech-10_adult.png",
+              "approvedSource": "assets/creatures/tech-10_adult.webp",
+              "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+            }
+          ],
+          "validation": {
+            "verify": "PASS",
+            "check-diff": "PASS"
+          },
+          "humanApproval": false
+        },
+        {
+          "key": "land-02_young",
+          "status": "review_pending",
+          "experimental": true,
+          "attempt": 2,
+          "model": "flux2-klein-4b-fp8-reference",
+          "workflowVersion": "fhes-flux2-klein-reference-v3",
+          "workflowSha256": "174d98bd3c8419580c895f1cfb5bf1edc11325e518dfe5778034bb6c80ab6255",
+          "promptSha256": "51e74822a073dea21e96f6d25022e65df22150b694d753f6648abe94e43a1e70",
+          "seed": 94291775605057,
+          "generatedAt": "2026-12-01T09:32:51.385Z",
+          "submitToPngSeconds": 10.21,
+          "sampledPeakVramMiB": 7240,
+          "resolution": [
+            1024,
+            1024
+          ],
+          "rawBytes": 1069345,
+          "rawSha256": "edb9d4b5a394946d8a00b1f8bb992f52483ef237e7aa23448e2e52c8e774bd93",
+          "webp": "assets/candidates/land-02_young.webp",
+          "webpSha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+          "webpBytes": 132792,
+          "qc": {
+            "width": 1024,
+            "height": 1024,
+            "square_only": false,
+            "converted_from_jpg": false,
+            "cutout_method": "chroma",
+            "bg_rgb": [
+              94,
+              199,
+              89
+            ],
+            "bg_corner_deviation": 12.57,
+            "bbox": [
+              231,
+              109,
+              836,
+              942
+            ],
+            "webp_size": [
+              512,
+              512
+            ],
+            "webp_mode": "RGBA"
+          },
+          "inspection": {
+            "size": [
+              512,
+              512
+            ],
+            "mode": "RGBA",
+            "bytes": 132792,
+            "sha256": "71afb82bf43c3ef8638f071ab607a95fc18caef4b41451212ca7716453c04b96",
+            "bbox": [
+              84,
+              17,
+              429,
+              492
+            ],
+            "transparentFraction": 0.5831,
+            "greenFringePixels": 0
+          },
+          "references": [
+            {
+              "image": "fhes-3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868.png",
+              "sha256": "3752f804223f585d16da91b022d477807b10ce75804cb604386059f7157d7868",
+              "source": "art/raw/land-02_adult.png"
+            }
+          ],
+          "validation": {
+            "verify": "PASS",
+            "check-diff": "PASS"
+          },
+          "humanApproval": false
+        },
+        {
+          "key": "bg-land",
+          "status": "review_pending",
+          "experimental": false,
+          "attempt": 1,
+          "model": "flux2-klein-4b-fp8-reference",
+          "workflowVersion": "fhes-flux2-klein-reference-v2",
+          "workflowSha256": "15f674fff7e65f5899f6ca3be9e7cc0280b8d84d6dd10cecd160758835d30d42",
+          "promptSha256": "f7658d285d6d4ecef5f040ef65bec8248d15ebafe82a769eea3ac5fd8405a2f9",
+          "seed": 212290256541784,
+          "generatedAt": "2026-12-01T09:30:37.572Z",
+          "submitToPngSeconds": 18.58,
+          "sampledPeakVramMiB": 7176,
+          "resolution": [
+            2048,
+            1152
+          ],
+          "rawBytes": 2780507,
+          "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+          "webp": "assets/candidates/bg-land.webp",
+          "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+          "webpBytes": 43910,
+          "qc": {
+            "width": 2048,
+            "height": 1152,
+            "square_only": false,
+            "converted_from_jpg": false,
+            "cutout_method": "chroma",
+            "crop_box": [
+              0,
+              161,
+              2048,
+              1083
+            ],
+            "crop_removed_top_ratio": 0.14,
+            "crop_removed_bottom_ratio": 0.06,
+            "webp_size": [
+              1920,
+              864
+            ],
+            "webp_mode": "RGB"
+          },
+          "inspection": {
+            "size": [
+              1920,
+              864
+            ],
+            "mode": "RGB",
+            "bytes": 43910,
+            "sha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+            "bbox": [
+              0,
+              0,
+              1920,
+              864
+            ],
+            "transparentFraction": 0,
+            "greenFringePixels": 0
+          },
+          "references": [
+            {
+              "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+              "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+              "source": "art/raw/style-references/land-01_adult.png",
+              "approvedSource": "assets/creatures/land-01_adult.webp",
+              "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+            },
+            {
+              "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+              "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+              "source": "art/raw/style-references/ocean-07_adult.png",
+              "approvedSource": "assets/creatures/ocean-07_adult.webp",
+              "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+            },
+            {
+              "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+              "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+              "source": "art/raw/style-references/tech-10_adult.png",
+              "approvedSource": "assets/creatures/tech-10_adult.webp",
+              "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+            }
+          ],
+          "validation": {
+            "verify": "PASS",
+            "check-diff": "PASS"
+          },
+          "humanApproval": false
+        }
+      ],
+      "tests": {
+        "localVerify": "PASS 147/147",
+        "checkDiff": "PASS",
+        "noPillowRegression": "FAIL 2/6 without Pillow; PASS 6/6 after installing declared dependency",
+        "idempotentPilotRerun": "PASS: no new ComfyUI history entry, six total",
+        "ciRepairRun": "https://github.com/yongliancai/fhes/actions/runs/46617952827",
+        "ciRepairVerifyWindows": "PASS",
+        "ciRepairVerifyLinux": "PASS",
+        "realReceiptRecoveryLookup": "PASS: actual runId lookup matched all six real ComfyUI history entries",
+        "localBrowserSuiteBeforePreviewHarnessFix": "39/40; only the new preview harness failed due to its document base path",
+        "localCandidatePreview": "PASS 1/1 after root base, CSS load, decode and real image box assertions; laptop and phone screenshots reviewed",
+        "localFullBrowserSuite": "PASS 40/40, Chrome, sequential run, exit 0; final-e2e.log",
+        "localBrowserAfterPlaywrightUpgrade": "PASS 40/40, Chrome with pinned Playwright 1.65.1, 178.35 seconds, zero skipped; local verify PASS 147/147",
+        "acceptedCodeCommit": "408030582db936e5024555e857c28435423a43a1",
+        "acceptedCodeCiRun": "https://github.com/yongliancai/fhes/actions/runs/46627725801",
+        "acceptedCodeVerify": "PASS 147/147 on each of Windows, Linux and macOS",
+        "acceptedCodeChrome": "PASS 40/40, zero skipped, 182.76 seconds",
+        "acceptedCodeFirefox": "PASS 40/40, zero skipped, 279.72 seconds",
+        "acceptedCodeWebKit": "PASS 40/40, zero skipped, 241.77 seconds; Playwright 1.65.1, no software-renderer override",
+        "integratedCiRun": "https://github.com/yongliancai/fhes/actions/runs/46622070566",
+        "integratedVerify": "PASS 147/147 on each of Windows, Linux and macOS",
+        "integratedChrome": "PASS 40/40",
+        "integratedFirefox": "PASS 40/40",
+        "integratedWebKit": "FAIL 39/40; candidate preview passed; legacy account test hit a confirmed PAGE CRASH in diagnostic artifact 15474635540",
+        "webKitSoftwareRendererExperiment": "https://github.com/yongliancai/fhes/actions/runs/46624723404; FAIL 38/40. Zink errors removed but reload crash and collection contrast failure remained. Override removed; not treated as a pass.",
+        "comfyFrontendManualOpen": "NOT_VERIFIED: browser automation navigation received HTTP 403; native UI control then stopped because the tool could not confidently determine the current browser URL. Local HTTP root returns 200, stored workflows list all three files, API graphs and UI graph serialization are validated. No security controls disabled and no extra generation submitted."
+      },
+      "limitations": [
+        "All three outputs require human review; technical QC is not approval.",
+        "The puppy is an experimental adult/young pair only; production young generation still requires adult approval.",
+        "Adult head proportion and internal green spill on cream areas still warrant human art review.",
+        "No macOS/MPS/ROCm GPU run; Windows/Linux/macOS CPU orchestration is covered by CI.",
+        "No induced real CUDA OOM; OOM, interruption and partial checkpoints are tested with controlled faults.",
+        "PR has a pre-existing add/add conflict in the protected src/data/art-manifest.js; it was not resolved or merged."
+      ]
+    }
+  ],
+  "dogRevision": {
+    "id": "dog-proportions-20261202",
+    "request": "Correct adult/puppy head proportions and green reflected light; small review-only revision",
+    "newInferenceJobs": 3,
+    "failedGeneration": [
+      {
+        "key": "land-02_adult",
+        "runId": "5aad48ee-d30d-43d6-b9eb-21e7d4043937",
+        "workflowVersion": "fhes-flux2-klein-reference-v4",
+        "seed": 11505905938054,
+        "failure": {
+          "kind": "QC_FAIL",
+          "message": "[\"subject_touches_frame_edge:[208, 0, 1024, 999]\"]",
+          "at": "2026-12-02T04:01:57.690Z"
+        },
+        "rawSha256": "a6a0c0272cbc762a2fa13d9f06265a4b58dce66f2080ca2713a8c2d175a9cb71"
+      }
+    ],
+    "manualProportionEstimates": {
+      "adult": 0.35,
+      "young": 0.48,
+      "definition": "skull crown to chin / crown to paws, excluding ear tips; approximate visual estimates, not automatic anatomical measurements"
+    },
+    "processing": "Neutral-gray reference plates; proportional guide plus three approved style images for adult, guide plus revised adult for paired-test puppy; adaptive key matte, warm foreground protection, enclosed hole restoration and opt-in warm RGB despill. Original PNG and immutable prompts preserved.",
+    "calibrationQuota": "Explicit snapshot preserves lifetime attempts (adult 5, puppy 3); at most two new inferences per dog in this revision. Repeating a revision id cannot reset quota.",
+    "reviewSheet": "assets/candidates/dog-review-20261202.webp",
+    "backgroundUnchanged": true,
+    "humanApproval": false
+  }
 }

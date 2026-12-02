@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 STYLE_REFS = ['land-01_adult', 'ocean-07_adult', 'tech-10_adult']
@@ -30,14 +30,71 @@ def references():
         target = ROOT / f'art/raw/style-references/{key}.png'
         with Image.open(source) as opened:
             figure = opened.convert('RGBA')
-            canvas = Image.new('RGBA', figure.size, (0, 255, 0, 255))
+            # Neutral reference plates avoid teaching green bounce to the generator.
+            # The generated output still follows the immutable green-key prompt.
+            canvas = Image.new('RGBA', figure.size, (217, 217, 217, 255))
             canvas.alpha_composite(figure)
             target.parent.mkdir(parents=True, exist_ok=True)
             temp = target.with_suffix(f'.{os.getpid()}.tmp')
             canvas.convert('RGB').save(temp, format='PNG')
             os.replace(temp, target)
-        result.append({'key': key, 'source': relative(source), 'sourceSha256': digest(source), 'file': relative(target), 'sha256': digest(target), 'derivedFromApprovedWebP': source.suffix == '.webp'})
+        result.append({'key': key, 'source': relative(source), 'sourceSha256': digest(source), 'file': relative(target), 'sha256': digest(target), 'referenceMatte': '#D9D9D9', 'derivedFromApprovedWebP': source.suffix == '.webp'})
     print(json.dumps(result, indent=2))
+
+
+def paired_reference():
+    key = 'land-02_adult'
+    candidates = json.loads((ROOT / 'art/candidates.json').read_text(encoding='utf-8'))['candidates']
+    candidate = next((c for c in candidates if c['key'] == key and c['status'] == 'review_pending'), None)
+    if not candidate:
+        raise ValueError('Paired-test adult must pass technical validation first')
+    source = ROOT / candidate['webp']
+    source.resolve().relative_to((ROOT / 'assets/candidates').resolve())
+    if source.name != 'land-02_adult.webp':
+        raise ValueError('Unexpected paired-test adult source')
+    if digest(source) != candidate['provenance']['webpSha256']:
+        raise ValueError('Paired-test adult hash mismatch')
+    target = ROOT / 'art/raw/style-references/land-02_adult-paired-neutral.png'
+    with Image.open(source) as image:
+        canvas = Image.new('RGBA', image.size, '#D9D9D9')
+        canvas.alpha_composite(image.convert('RGBA'))
+        atomic = target.with_suffix(f'.{os.getpid()}.tmp')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        canvas.convert('RGB').save(atomic, format='PNG')
+        os.replace(atomic, target)
+    print(json.dumps({'file': relative(target), 'source': relative(source), 'sourceSha256': digest(source), 'referenceMatte': '#D9D9D9', 'experimental': True}))
+
+
+def proportion_guide(key):
+    if key not in ('land-02_adult', 'land-02_young'):
+        raise ValueError('Guide is limited to the dog pilot')
+    state = json.loads((ROOT / 'art/raw/pipeline-state.json').read_text(encoding='utf-8'))
+    revision = state['items'][key]['comfy']['calibrationId']
+    initial = json.loads((ROOT / f'art/raw/comfy-calibrations/{revision}/initial.json').read_text(encoding='utf-8'))
+    source = ROOT / initial['state']['items'][key]['comfy']['folder'] / 'visual-rejected.webp'
+    source.resolve().relative_to(ROOT / 'art/raw')
+    spec = importlib.util.spec_from_file_location('art_qc', ROOT / 'scripts/art-qc.py')
+    qc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(qc)
+    with Image.open(source) as im:
+        figure, changed = qc.neutral_warm_despill(im.convert('RGBA'))
+    adult = key.endswith('_adult')
+    head = figure.crop((0, 0, 512, 282))
+    if adult:
+        # Exclude the old tail tip from the head layer; the model re-renders the seam.
+        p = head.load()
+        for y in range(220, head.height):
+            for x in range(350, head.width): p[x, y] = (0, 0, 0, 0)
+    scale, body_y, body_height, head_xy = (0.55, 185, 300, (104, 50)) if adult else (0.80, 230, 254, (46, 40))
+    head = head.resize((round(512 * scale), round(282 * scale)), Image.Resampling.LANCZOS)
+    body = figure.crop((0, 260 if adult else 270, 512, 512)).resize((512, body_height), Image.Resampling.LANCZOS)
+    canvas = Image.new('RGBA', (512, 512), '#D9D9D9')
+    canvas.alpha_composite(body, (0, body_y))
+    canvas.alpha_composite(head, head_xy)
+    target = ROOT / f'art/raw/style-references/{key}-proportion-guide.png'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert('RGB').save(target)
+    print(json.dumps({'file': relative(target), 'source': relative(source), 'sourceSha256': digest(source), 'referenceMatte': '#D9D9D9', 'guideOnly': True, 'transform': {'headScale': scale, 'bodyHeight': body_height, 'headXY': head_xy, 'warmDespillPixels': changed}}))
 
 
 def inspect(path):
@@ -92,13 +149,43 @@ def compare_cutouts(key):
     print(json.dumps(result, indent=2))
 
 
+def review_pair():
+    initial = json.loads((ROOT / 'art/raw/comfy-calibrations/dog-proportions-20261202/initial.json').read_text(encoding='utf-8'))
+    sheet = Image.new('RGB', (1344, 1120), '#edf0f4')
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=22)
+    draw.text((20, 12), 'FHES dog revision - REVIEW ONLY / NOT APPROVED', fill='#20283d', font=font)
+    for row, (key, estimate) in enumerate([('land-02_adult', 'Adult: head ~35%'), ('land-02_young', 'Young: head ~48%')]):
+        old = ROOT / initial['state']['items'][key]['comfy']['folder'] / 'visual-rejected.webp'
+        old.resolve().relative_to((ROOT / 'art/raw').resolve())
+        new = ROOT / f'assets/candidates/{key}.webp'
+        for col, (source, bg, label) in enumerate([(old, '#f5f5f5', 'Previous candidate'), (new, '#f5f5f5', 'Revised candidate'), (new, '#20283d', 'Revised / dark')]):
+            with Image.open(source) as image:
+                tile = Image.new('RGBA', image.size, bg)
+                tile.alpha_composite(image.convert('RGBA'))
+                tile = tile.convert('RGB').resize((432, 432), Image.Resampling.LANCZOS)
+                sheet.paste(tile, (col * 448 + 8, 100 + row * 500))
+            draw.text((col * 448 + 14, 66 + row * 500), label, fill='#20283d', font=font)
+        draw.text((464, 536 + row * 500), estimate + ' of total height', fill='#20283d', font=font)
+    draw.text((20, 1080), 'Manual estimates exclude ear tips. Puppy is a paired test only. Original PNGs are preserved.', fill='#20283d', font=ImageFont.load_default(size=18))
+    target = ROOT / 'assets/candidates/dog-review-20261202.webp'
+    sheet.save(target, 'WEBP', quality=93, method=6)
+    print(relative(target))
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['references', 'inspect', 'gallery', 'compare-cutouts'])
+    parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'inspect', 'gallery', 'compare-cutouts'])
     parser.add_argument('path', nargs='?', type=Path)
     args = parser.parse_args()
     if args.action == 'references':
         references()
+    elif args.action == 'paired-reference':
+        paired_reference()
+    elif args.action == 'proportion-guide':
+        proportion_guide(str(args.path))
+    elif args.action == 'review-pair':
+        review_pair()
     elif args.action == 'inspect':
         inspect(args.path)
     elif args.action == 'compare-cutouts':

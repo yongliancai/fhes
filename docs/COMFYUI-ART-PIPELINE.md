@@ -2,6 +2,10 @@
 
 狀態：三個圖位試作完成，全部待人工審核；沒有量產、核准、合併或部署。分支 `feat/v6.2-art`，沿用 Draft PR #3。
 
+2026-12-02 追加狗狗修版：成年／幼犬兩圖已更換為 v5 候審，背景保留原圖。本輪 3 次推論（1 次遭 QC 擋下），累計 9 次；對照圖、近似頭身比例與去溢色限制見 `docs/ART-QA-REPORT.md` 最新段落，完整參數見 `pilot-evidence.json`。下列 P3 的六次推論表為首輪歷史。
+
+新版 `calibrate --keys land-02_adult,land-02_young --revision <unique-id> --reason <user-request>` 僅供明確要求的狗狗修版：先存 state／候選／CSV 快照，保留生命週期累計 attempt，每圖本修版最多兩次推論；重複同一 revision 不會重置額度，未完成提交不可開新修版。幼犬仍需 `--paired-test`，正式幼年仍須成年已核准。`--cutout-method chroma-warm` 限兩個狗狗圖位，去背與暖色去溢色可 `--reprocess` 重做，不重新生圖；原 QC 門檻保留。
+
 ## P0：現況與硬體
 
 - 原清單共 185 項：72 成年、72 幼年、6 背景、35 道具。每個 prompt 都存在 `PROMPTS.md`；原始清單、物種、收藏 ID、世界與稀有度未修改。

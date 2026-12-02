@@ -147,6 +147,14 @@ Each entry names the regression test that fails on the buggy version and passes 
 
 - `node --test tests/` treats the directory as a file on Node 22 → use plain `node --test` (auto-discovery) or a quoted glob.
 
+## ART-003 — dog proportions and green spill revision (2026-12-02)
+
+- **DETECT**: previous adult looked too young; both dogs had green-lit cream areas. Text-only v4 again produced an oversized head and long tail, and its muted key plate triggered frame-edge QC.
+- **ROOT_CAUSE**: numeric text alone did not reliably replace reference-like geometry in this trial. The optional chroma matte used absolute green dominance rather than the measured key saturation; it also classified green-lit ivory as background. Removing that interior foreground created holes.
+- **FIX**: traceable proportional guide as first reference, neutral gray reference plates, logged model-specific instructions with immutable original prompt retained. Opt-in `chroma-warm` normalizes key dominance, protects warm foreground, restores enclosed key holes and removes excess green from warm colors. Source PNG retained; QC resolution, deviation and frame thresholds unchanged.
+- **PROVE**: 149/149 verification; new negative cases cover muted-green removal, opaque cream preservation, enclosed hole repair, unchanged alpha during despill, brown/blue/highlight retention, calibration quota/idempotence and guided native graph validation. Final pair inspected on light/dark plates; both pass technical QC with zero measured semi-transparent green fringe. Manual head-height estimates: adult about 35%, young 48%, excluding ear tips. No human approval.
+- **RECORD**: three new inferences only; previous outputs and lifetime attempt counters retained in explicit calibration snapshot. Final adult/young remain review_pending, young experimental. Web preview and CI results are recorded in VERIFICATION.
+
 ## ART-001 — art branch CI lacked the Python image dependency (2026-12-01)
 
 - **DETECT**: PR #3, Actions run `45783797745`, job `139785402075`: the two art-QC tests failed before their generated fixtures existed; 130/132 tests passed.

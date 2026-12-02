@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-export const WORKFLOW_VERSION = 'fhes-flux2-klein-reference-v3';
+export const WORKFLOW_VERSION = 'fhes-flux2-klein-reference-v5';
 export const MODEL_NAMES = Object.freeze({
     diffusion: 'flux-2-klein-4b-fp8.safetensors',
     encoder: 'qwen_3_4b_fp8_mixed.safetensors',
@@ -14,8 +14,8 @@ export const STYLE_INSTRUCTIONS = Object.freeze({
 });
 // Pilot calibration is separate from the immutable catalogue prompts.
 export const PILOT_CALIBRATION = Object.freeze({
-    'land-02_adult': 'Mature dog proportions: reduce the oversized reference head to about one third of total standing height, with a taller adult torso and legs. Keep floppy ears. Make its tail genuinely SHORT, a small stub behind the rump, never the long upright cat-like reference tail. Maintain a calm standing pose with all four dog legs visible.',
-    'land-02_young': 'Make a clearly different pose: the little puppy SITS on its haunches with one front paw playfully lifted and its other front paw on the ground. Keep four anatomically correct limbs, a rounded small torso, very short legs, a head about half total height and a SHORT tail. Do not reproduce the adult standing pose or mature body silhouette.',
+    'land-02_adult': 'This is a fully GROWN dog, not a puppy. Deliberately rebuild adult anatomy: a SMALLER head, crown-to-chin about 30-33 percent of the complete crown-to-paws height, a substantial longer torso, deeper adult chest and sturdy longer legs. The body and legs together occupy about TWO THIRDS of total height. Do not use the oversized baby head or enormous baby eyes of the style references. Keep expressive friendly eyes, floppy ears, warm brown fur, a cream muzzle and chest, and a genuinely SHORT stub tail. Calm standing pose with all four anatomically correct dog legs visible. Color and lighting: warm brown fur and warm ivory cream (#F5E1B8), neutral WHITE studio illumination only. The green background is a separately composited UNLIT key plate: absolutely no green bounce light, no green reflections, no lime/yellow-green tint in the muzzle, chest, eyes, paws or shadows. Matte vinyl, no colored floor, no floor shadow.',
+    'land-02_young': 'Preserve the referenced dog identity but rebuild the baby proportions precisely: crown-to-chin head height about 45-50 percent of total seated crown-to-paws height, compact ROUND torso, short stubby legs, floppy ears and a SHORT stub tail. The head must be clearly larger relative to its body than the new adult head, without consuming more than half the figure height. Different pose: puppy SITS on its haunches with one front paw playfully lifted and the other front paw down. Four anatomically correct limbs. Warm brown fur, warm ivory cream muzzle and chest (#F5E1B8), neutral WHITE studio illumination only. Treat the green background as a separate UNLIT composited key plate: no green bounce, green reflection or lime/yellow-green discoloration anywhere on the dog. Matte vinyl, no floor shadow.',
 });
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
@@ -28,7 +28,10 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4 
     if (![w, h].every(n => Number.isInteger(n) && n >= 1024 && n % 16 === 0)) throw new Error('Output must be at least 1024px and divisible by 16');
     if (kind !== 'background' && w !== h) throw new Error('Characters and props require square generation');
     const target = item.prompt.split('. ')[0];
-    const task = kind === 'young'
+    const guided = item.id === 'land-02' && ((kind === 'character' && references.length === 4) || (kind === 'young' && references.length === 2));
+    const task = guided
+        ? `The FIRST reference is a proportional layout guide for this exact requested dog. Preserve its head SIZE relative to its body, its silhouette and pose. Re-render it seamlessly as one coherent matte vinyl figure, repairing the neck transition. Do NOT enlarge the head. ${kind === 'young' ? 'The SECOND reference is the same individual adult dog: preserve that adult identity, brown fur and cream markings, while retaining the FIRST reference BABY proportions and seated pose.' : 'The other three images provide MATERIAL STYLE ONLY, not anatomy, identity or head size.'} Requested subject: ${target}.`
+        : kind === 'young'
         ? `Transform the referenced adult into its BABY form, preserving identity but changing proportions and pose. Requested subject: ${target}.`
         : kind === 'background'
             ? `Create a completely EMPTY environment. Remove and exclude ALL reference figures. Requested environment: ${target}.`
@@ -56,7 +59,7 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4 
             return [id, 0];
         };
         const loaded = add(0, 'LoadImage', { image });
-        const scaled = add(1, 'ImageScaleToTotalPixels', { image: loaded, upscale_method: 'lanczos', megapixels: 0.25, resolution_steps: 16 });
+        const scaled = add(1, 'ImageScaleToTotalPixels', { image: loaded, upscale_method: 'lanczos', megapixels: guided && kind === 'character' && index > 0 ? 0.125 : 0.25, resolution_steps: 16 });
         const latent = add(2, 'VAEEncode', { pixels: scaled, vae: ['3', 0] });
         positive = add(3, 'ReferenceLatent', { conditioning: positive, latent });
         negative = add(4, 'ReferenceLatent', { conditioning: negative, latent });

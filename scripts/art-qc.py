@@ -7,7 +7,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = (ROOT / 'art' / 'raw').resolve()
@@ -174,16 +174,22 @@ def fit_square(img: Image.Image):
     return canvas.resize((SIZE, SIZE), Image.LANCZOS), box
 
 
-def remove_bg_chroma(img: Image.Image, key):
+def remove_bg_chroma(img: Image.Image, key, protect_warm=False):
     """Opt-in chroma matte: preserve dark neutral subject regions near a green key."""
     rgba = img.convert('RGBA')
     pixels = rgba.load()
     green = key[1] > max(key[0], key[2])
+    key_dominance = key[1] - max(key[0], key[2]) if green else min(key[0], key[2]) - key[1]
     for y in range(rgba.height):
         for x in range(rgba.width):
             r, g, b, _ = pixels[x, y]
             dominance = g - max(r, b) if green else min(r, b) - g
+            dominance *= 255 / max(1, key_dominance)
             alpha = max(0, min(255, round(255 * (80 - dominance) / 40)))
+            if protect_warm and r - b > max(5, key[0] - key[2] + 12) and r >= g * 0.65:
+                # Warm fur/ivory with reflected green is foreground, even when
+                # its green dominance resembles a desaturated key background.
+                alpha = 255
             if alpha == 0:
                 pixels[x, y] = (0, 0, 0, 0)
             else:
@@ -195,6 +201,42 @@ def remove_bg_chroma(img: Image.Image, key):
                 pixels[x, y] = (r, g, b, alpha)
     rgba.putalpha(rgba.getchannel('A').filter(ImageFilter.MinFilter(3)))
     return rgba
+
+
+def neutral_warm_despill(image):
+    """Explicit warm-dog color calibration; never alters alpha or source PNG."""
+    result = image.copy()
+    pixels = result.load()
+    changed = 0
+    for y in range(result.height):
+        for x in range(result.width):
+            r, g, b, a = pixels[x, y]
+            # Preserve brown fur, neutral highlights and blue hues. Remove excess
+            # green from warm ivory/brown regions, including opaque interiors.
+            target = round(b + 0.68 * (r - b))
+            if a > 0 and r >= b and g > target:
+                pixels[x, y] = (r, target, b, a)
+                changed += 1
+    return result, changed
+
+
+def restore_enclosed_foreground(original, matte):
+    # Chroma-key reflections inside the dog must not become holes. Exterior
+    # background (including the gaps between legs) remains border-connected.
+    mask = matte.getchannel('A').point(lambda a: 255 if a < 250 else 0)
+    for x, y in [(0, 0), (mask.width - 1, 0), (0, mask.height - 1), (mask.width - 1, mask.height - 1)]:
+        if mask.getpixel((x, y)) == 255:
+            ImageDraw.floodfill(mask, (x, y), 128)
+    result = matte.copy()
+    original = original.convert('RGBA')
+    pixels, m, source = result.load(), mask.load(), original.load()
+    count = 0
+    for y in range(mask.height):
+        for x in range(mask.width):
+            if m[x, y] == 255:
+                pixels[x, y] = (*source[x, y][:3], 255)
+                count += 1
+    return result, count
 
 
 def fit_square_alpha(img: Image.Image):
@@ -276,9 +318,17 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         meta['bg_corner_deviation'] = max_dev
         if max_dev > 45:
             issues.append(f'uneven_background_or_gradient:dev={max_dev}')
-        cut = remove_bg_chroma(img, bg_rgb) if cutout_method == 'chroma' else remove_bg(img, bg_rgb)
+        use_chroma = cutout_method in ('chroma', 'chroma-warm')
+        if cutout_method == 'chroma-warm' and key not in ('land-02_adult', 'land-02_young'):
+            raise ValueError('warm_despill_is_limited_to_dog_pilot')
+        cut = remove_bg_chroma(img, bg_rgb, protect_warm=cutout_method == 'chroma-warm') if use_chroma else remove_bg(img, bg_rgb)
+        if cutout_method == 'chroma-warm':
+            meta['matte_version'] = 'adaptive-key-warm-foreground-v3'
+            cut, meta['enclosed_foreground_pixels_restored'] = restore_enclosed_foreground(img, cut)
+        if cutout_method == 'chroma-warm':
+            cut, meta['warm_despill_pixels'] = neutral_warm_despill(cut)
         try:
-            fit = fit_square_alpha if cutout_method == 'chroma' else fit_square
+            fit = fit_square_alpha if use_chroma else fit_square
             out_img, box = fit(cut) if kind == 'character' else fit_prop(cut)
         except ValueError as exc:
             webp_path.unlink(missing_ok=True)
@@ -287,7 +337,7 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         if box[0] <= 2 or box[1] <= 2 or box[2] >= w - 3 or box[3] >= h - 3:
             issues.append(f'subject_touches_frame_edge:{list(box)}')
         if not issues:
-            if cutout_method == 'chroma':
+            if use_chroma:
                 atomic_save_image(out_img, webp_path, 'WEBP', lossless=True, exact=True, method=6)
             else:
                 atomic_save_image(out_img, webp_path, 'WEBP', quality=86, method=6)
@@ -369,7 +419,7 @@ def main():
         out_dir = resolve_writable_out_dir(parse_flag(args, '--out-dir'))
         from_jpg = parse_flag(args, '--from-jpg')
         cutout_method = parse_flag(args, '--cutout-method') or 'distance'
-        if cutout_method not in ('distance', 'chroma'):
+        if cutout_method not in ('distance', 'chroma', 'chroma-warm'):
             raise ValueError('invalid_cutout_method')
         report = inspect_and_process(key, raw_path, out_dir, from_jpg=from_jpg, cutout_method=cutout_method)
     except ValueError as exc:

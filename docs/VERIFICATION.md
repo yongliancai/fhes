@@ -1,5 +1,13 @@
 # Verification
 
+## Dog revision — 2026-12-02
+
+- Local `npm run verify`: **PASS 149/149**, including two new regression cases for explicit calibration retries and adaptive/warm matting. Existing tests and QC thresholds retained.
+- `check-diff`: **PASS**. Protected approvals, original prompts, catalogue, production assets and manifest unchanged.
+- New inference: **3 jobs**, one rejected adult v4; final adult v5 and experimental puppy v5 pass technical QC. Reprocessing repaired the same archived PNG and did not submit jobs.
+- Full local Chrome browser suite: **PASS 40/40**, zero skipped, 171.50 seconds. Current revision CI is tracked in [Draft PR #3 checks](https://github.com/yongliancai/fhes/pull/3/checks); previous-day run links below remain historical evidence.
+- Visual before/after review: `assets/candidates/dog-review-20261202.webp`. These are pending human review, not approved assets.
+
 ## Art CI repair — 2026-12-01
 
 ### ComfyUI integration

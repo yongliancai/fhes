@@ -78,7 +78,8 @@ export function selectKeys(ctx, requested, { budget = 6, pairedTest = false, ret
         if (candidate && !candidate.experimental) continue;
         if (!entry?.comfy && ['generated', 'qc_pass', 'processed', 'review_pending', 'pushed', 'rejected'].includes(entry?.status) && !retryFailed) continue;
         const resumable = entry?.comfy && ['prepared', 'submitted', 'generated'].includes(entry.comfy.phase);
-        if (entry?.attempt >= 3 && !resumable && !reprocess) continue;
+        const calibrationUsed = entry?.attempt - (entry?.comfy?.calibrationStartAttempt || 0);
+        if (calibrationUsed >= (entry?.comfy?.calibrationBudget || 3) && !resumable && !reprocess) continue;
         if (entry?.failureKind && !retryFailed && !reprocess && !resumable) continue;
         if (item.stage === 'young' && !ctx.approved.includes(`${item.id}_adult`)) {
             if (!(pairedTest && key === 'land-02_young')) {
@@ -112,7 +113,7 @@ export function commitOutcome(root, opts, metadata, { now = new Date().toISOStri
     if (opts.promoteCandidate) {
         const path = resolve(root, 'art/candidates.json');
         const candidate = readJson(path).candidates.find(c => c.key === opts.key);
-        upsertCandidateJson(path, { ...candidate, experimental: Boolean(metadata.experimental), useRestriction: metadata.experimental ? 'paired_test_only_not_production' : 'human_review_required', provenance: { model: metadata.model, workflowVersion: metadata.workflowVersion, seed: metadata.seed, generatedAt: metadata.generatedAt, seconds: metadata.seconds, width: metadata.width, height: metadata.height, promptSha256: metadata.promptSha256, workflowSha256: metadata.workflowSha256, modelHashes: metadata.modelHashes, referenceHashes: metadata.referenceHashes, rawSha256: metadata.rawSha256, webpSha256: metadata.webpSha256, sampledPeakVramMiB: metadata.sampledPeakVramMiB }, validation: metadata.validation }, now);
+        upsertCandidateJson(path, { ...candidate, experimental: Boolean(metadata.experimental), useRestriction: metadata.experimental ? 'paired_test_only_not_production' : 'human_review_required', provenance: { model: metadata.model, workflowVersion: metadata.workflowVersion, seed: metadata.seed, generatedAt: metadata.generatedAt, seconds: metadata.seconds, width: metadata.width, height: metadata.height, promptSha256: metadata.promptSha256, workflowSha256: metadata.workflowSha256, modelHashes: metadata.modelHashes, referenceHashes: metadata.referenceHashes, rawSha256: metadata.rawSha256, webpSha256: metadata.webpSha256, sampledPeakVramMiB: metadata.sampledPeakVramMiB, attempt: metadata.attempt, calibrationId: metadata.calibrationId }, validation: metadata.validation }, now);
     }
     unlinkSync(journal);
     return result;
@@ -169,6 +170,15 @@ async function referencesFor(root, server, item, approved, pairedTest) {
     if (item.stage === 'young') {
         const key = `${item.id}_adult`;
         if (!approved.includes(key) && !(pairedTest && key === 'land-02_adult')) throw new Error(`Adult approval required: ${key}`);
+        if (!approved.includes(key)) {
+            const ref = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'paired-reference']));
+            const adult = { ...await uploadImage(root, server, ref.file), pairedTestSource: ref.source, pairedTestSourceSha256: ref.sourceSha256, referenceMatte: ref.referenceMatte, experimental: true };
+            if (context(root).state.items[`${item.id}_young`]?.comfy?.calibrationId) {
+                const guide = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'proportion-guide', `${item.id}_young`]));
+                return [{ ...await uploadImage(root, server, guide.file), guideSource: guide.source, guideSourceSha256: guide.sourceSha256, transform: guide.transform, guideOnly: true }, adult];
+            }
+            return [adult];
+        }
         const raw = `art/raw/${key}.png`;
         const webp = `assets/creatures/${key}.webp`;
         if (!existsSync(resolve(root, raw))) {
@@ -186,7 +196,11 @@ async function referencesFor(root, server, item, approved, pairedTest) {
     }
     const refs = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'references']));
     const uploaded = [];
-    for (const ref of refs) uploaded.push({ ...await uploadImage(root, server, ref.file), approvedSource: ref.source, approvedSourceSha256: ref.sourceSha256 });
+    if (item.id === 'land-02' && context(root).state.items['land-02_adult']?.comfy?.calibrationId) {
+        const guide = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'proportion-guide', 'land-02_adult']));
+        uploaded.push({ ...await uploadImage(root, server, guide.file), guideSource: guide.source, guideSourceSha256: guide.sourceSha256, transform: guide.transform, guideOnly: true });
+    }
+    for (const ref of refs) uploaded.push({ ...await uploadImage(root, server, ref.file), approvedSource: ref.source, approvedSourceSha256: ref.sourceSha256, referenceMatte: ref.referenceMatte });
     return uploaded;
 }
 
@@ -255,6 +269,9 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
                 referenceHashes: refs, generatedAt: new Date().toISOString(),
                 width: graph.width, height: graph.height, steps: graph.steps, folder,
                 experimental: item.stage === 'young' && !ctx.approved.includes(`${item.id}_adult`),
+                attempt, calibrationId: previous.comfy?.calibrationId,
+                calibrationStartAttempt: previous.comfy?.calibrationStartAttempt,
+                calibrationBudget: previous.comfy?.calibrationBudget,
             };
             writeJsonAtomic(resolve(root, folder, 'workflow.api.json'), graph.api);
             writeJsonAtomic(resolve(root, folder, 'workflow.json'), toUIWorkflow(graph.api, schemas));
@@ -295,6 +312,7 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
         metadata.phase = 'generated';
         commitOutcome(root, { key, status: 'generated', attempt, model: metadata.model, failureKind: null }, metadata);
         let qc;
+        metadata.qcScriptSha256 = sha256File(resolve(root, 'scripts/art-qc.py'));
         metadata.cutoutMethod = cutoutMethod;
         try { qc = JSON.parse(runPython(root, ['scripts/art-qc.py', key, '--cutout-method', cutoutMethod])); }
         catch (error) { qc = JSON.parse(String(error.stdout || '{}')); }
@@ -308,6 +326,10 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
         metadata.inspection = inspection;
         if (item.type !== 'backdrop' && (!inspection.transparentFraction || inspection.greenFringePixels > 0)) throw Object.assign(new Error('Transparent candidate has visible green fringe or no transparency'), { kind: 'CUTOUT_QC_FAIL' });
         metadata.webpSha256 = inspection.sha256;
+        if (metadata.failure) {
+            metadata.recoveredFailures = [...(metadata.recoveredFailures || []), metadata.failure];
+            delete metadata.failure;
+        }
         metadata.phase = 'done';
         writeJsonAtomic(resolve(root, metadata.folder, 'metadata.json'), metadata);
         commitOutcome(root, { key, status: 'review_pending', attempt, model: metadata.model, qcJsonPath: qcPath, promoteCandidate: true }, metadata);
@@ -386,6 +408,35 @@ export function rejectCandidate(root, key, reason) {
     commitOutcome(root, { key, status: 'rejected', attempt: entry.attempt, model: metadata.model, failureKind: 'VISUAL_QC_FAIL', error: reason }, metadata);
 }
 
+// Explicit user-requested revision: preserve lifetime attempts and immutable old runs.
+// Never automatically renew a quota or re-use an old calibration id to obtain retries.
+export function beginCalibration(root, keys, revision, reason) {
+    if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(revision || '') || !reason?.trim()) throw new Error('Calibration requires a unique revision and reason');
+    if (!keys?.length || keys.length > 2 || new Set(keys).size !== keys.length || keys.some(k => !['land-02_adult', 'land-02_young'].includes(k))) throw new Error('Calibration is limited to the two dog pilot keys');
+    recoverTransaction(root);
+    const ctx = context(root);
+    for (const key of keys) {
+        if (ctx.approved.includes(key)) throw new Error('Approved original is protected');
+        if (['prepared', 'submitted', 'generated'].includes(ctx.state.items[key]?.comfy?.phase)) throw new Error(`Reconcile the existing submission before calibration: ${key}`);
+    }
+    const snapshot = resolve(root, `art/raw/comfy-calibrations/${revision}/initial.json`);
+    if (!existsSync(snapshot)) writeJsonAtomic(snapshot, { revision, reason, at: new Date().toISOString(), keys, state: ctx.state, candidates: readJson(resolve(root, 'art/candidates.json')), csv: existsSync(resolve(root, 'art/raw/generation-log.csv')) ? readFileSync(resolve(root, 'art/raw/generation-log.csv'), 'utf8') : '' });
+    const original = readJson(snapshot);
+    if (JSON.stringify(original.keys) !== JSON.stringify(keys)) throw new Error('Calibration id is already bound to a different key list');
+    for (const key of keys) {
+        let current = context(root);
+        if (current.state.items[key].comfy?.calibrationId === revision) continue;
+        if (current.state.items[key].attempt !== original.state.items[key].attempt) throw new Error('Old calibration id cannot renew an attempt quota');
+        if (current.candidates.some(c => c.key === key)) rejectCandidate(root, key, reason);
+        current = context(root);
+        const entry = current.state.items[key];
+        commitOutcome(root, { key, status: 'pending', attempt: entry.attempt, model: entry.comfy?.model, failureKind: null }, {
+            phase: 'calibration_ready', calibrationId: revision, calibrationStartAttempt: entry.attempt,
+            calibrationBudget: 2, previousRunId: entry.comfy?.runId, reason,
+        });
+    }
+}
+
 async function main() {
     const command = process.argv[2] || 'dry-run';
     const args = process.argv.slice(3);
@@ -403,6 +454,11 @@ async function main() {
         const results = await runRound(ROOT, options);
         if (results.some(r => r.status === 'failed')) process.exitCode = 1;
     } else if (command === 'recover') recoverTransaction(ROOT);
+    else if (command === 'calibrate') {
+        const lock = resolve(tmpdir(), `fhes-comfy-generation-${new URL(options.server).port || 80}.lock`);
+        acquireGenerationLock(lock);
+        try { beginCalibration(ROOT, options.keys, flag('--revision'), flag('--reason')); } finally { releaseLock(lock); }
+    }
     else if (command === 'reject') {
         if (!flag('--key') || !flag('--reason')) throw new Error('reject requires --key and --reason');
         const lock = resolve(tmpdir(), `fhes-comfy-generation-${new URL(options.server).port || 80}.lock`);
