@@ -101,9 +101,10 @@ export const wireFakeGoogle = async (context) => {
     });
     return { revoked };
 };
-/** Google 試算表 API → 模擬器（網路層） */
+/** Google 試算表 API（與 Drive files.list）→ 模擬器（網路層） */
 export const wireSheets = async (context, emu) => {
-    await context.route('https://sheets.googleapis.com/**', async (r) => {
+    // v6.3：Drive files.list（自動找回試算表）也由同一個模擬器回應
+    await context.route(/^https:\/\/(sheets\.googleapis\.com\/|www\.googleapis\.com\/drive\/v3\/files)/, async (r) => {
         const req = r.request();
         let res;
         try { res = emu.handle(req.method(), req.url(), req.postData() ? JSON.parse(req.postData()) : undefined, await req.allHeaders()); }

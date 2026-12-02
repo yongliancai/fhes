@@ -3,7 +3,7 @@
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
-import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId } from '../sync/sheets-adapter.js';
+import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
 import { SYNC_TABLES } from '../sync/schema.js';
 
@@ -25,6 +25,8 @@ export const initSyncUI = (app) => {
     /** 老師對衝突的選擇先排隊：若剛好有背景同步在跑，下一輪一定會套用（BUG-005） */
     const queuedResolutions = new Map();
     let status = { kind: 'local', text: '僅存本機', pending: 0 };
+    /** 在 Google 雲端找到、但這台電腦還沒選定的試算表（不只一份時讓老師選） */
+    let candidates = null;
 
     // ------------------------------------------------------------ 本機資料存取（IndexedDB + 記憶體 S）
     const SPECIAL = {
@@ -79,6 +81,25 @@ export const initSyncUI = (app) => {
             if (app.$(b)) app.$(b).dataset.state = kind;
         }
         if (modal.el.classList.contains('visible')) renderModal();
+        renderBanner();
+    };
+    /**
+     * v6.3 總覽上方的雲端提示：登入後還沒有 Google 試算表授權時出現，按一下就連線並自動找回班級。
+     * 瀏覽器只允許在使用者點擊時開 Google 授權視窗，所以這一步必須是老師按的；之後的尋找、載入全部自動。
+     * 老師按「只用這台電腦」或「中斷同步」後不再出現（存在這個帳號自己的資料庫）。
+     */
+    const renderBanner = () => {
+        const el = app.$('cloud-banner');
+        if (!el) return;
+        const c = cfg();
+        const show = !!auth && !stopped && !c.autoOff && !auth.isConnected() && status.kind !== 'syncing';
+        if (auth || stopped) el.dataset.ready = '1';   // 已經依這個帳號的設定決定過要不要顯示（測試用來等待，不是狀態）
+        el.hidden = !show;
+        if (!show) { fill(el); return; }
+        fill(el,
+            h('span', { class: 'cloud-banner-text', text: c.spreadsheetId ? '☁️ 連線 Google 雲端，把這台電腦的修改同步到你的試算表。' : '☁️ 在其他電腦用過雲端同步？按一下，自動從你的 Google 雲端載入已建立的班級。' }),
+            h('button', { class: 'btn btn-primary', id: 'cloud-restore', text: c.spreadsheetId ? '連線雲端' : '從 Google 雲端載入班級', onclick: () => restore() }),
+            c.spreadsheetId ? null : h('button', { class: 'btn btn-secondary', id: 'cloud-local-only', text: '只用這台電腦', onclick: async () => { await saveCfg({ autoOff: true }); renderBanner(); app.notify('好的，資料只存在這台電腦。之後可以在右上角「僅存本機」開啟雲端同步。', 5000); } }));
     };
     const refreshIdle = async () => {
         const c = cfg();
@@ -153,19 +174,71 @@ export const initSyncUI = (app) => {
         try {
             setStatus('syncing', '等待 Google 授權…');
             await auth.connect({ prompt: cfg().consented ? '' : 'consent' });
-            await saveCfg({ consented: true });
+            await saveCfg({ consented: true, autoOff: false });
             buildEngine();
             app.notify('已連接 Google 試算表授權');
             if (cfg().spreadsheetId) await runSync({ manual: true });
         } catch (err) { const e = asSyncError(err); await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() } }); setStatus('error', e.message); alert(e.message); }
         renderModal(); refreshIdle();
     };
+    /** 改用某一份試算表：先確認目前帳號能存取（不能就拒絕、什麼都不寫），再完整同步一次 */
+    const adopt = async (id) => {
+        try { await createSheetsAdapter({ spreadsheetId: id, getToken: () => auth.getToken() }).probe(); }
+        catch (err) { const e = asSyncError(err); const msg = ['permission', 'notfound'].includes(e.kind) ? '目前登入的 Google 帳號無法存取這份試算表（找不到或沒有權限），已拒絕。請確認網址，或用建立它的帳號登入。' : e.message; setStatus('error', msg); alert(msg); renderModal(); return false; }
+        await saveCfg({ spreadsheetId: id, autoOff: false });
+        candidates = null;
+        syncState.clear(); await app.dbWrite({}, {}, ['syncState']);
+        buildEngine();
+        const r = auth?.isConnected() ? await runSync({ manual: true }) : null;
+        renderModal();
+        return !!r;
+    };
+    const liveClasses = () => (S.classes || []).filter(c => !c.deleted).length;
+    /**
+     * v6.3「從 Google 雲端載入班級」：一次點擊完成 授權 → 在雲端找這個 App 建立的試算表 → 載入。
+     * 只找到一份就直接使用；找到好幾份讓老師選；一份都沒有就說明要先在原本的電腦建立。
+     */
+    const restore = async () => {
+        if (!auth) { alert('請先登入 Google 帳號。'); return; }
+        try {
+            if (!auth.isConnected()) { setStatus('syncing', '等待 Google 授權…'); await auth.connect({ prompt: '' }); }
+            await saveCfg({ consented: true, autoOff: false });
+            buildEngine();
+            if (cfg().spreadsheetId) { await runSync({ manual: true }); return; }
+            setStatus('syncing', '在 Google 雲端尋找你的班級資料…');
+            const found = await findAppSpreadsheets({ getToken: () => auth.getToken() });
+            if (found.length === 1) {
+                const before = liveClasses();
+                if (await adopt(found[0].id)) app.notify(`已從 Google 雲端載入班級（現在共有 ${liveClasses()} 個班級${before ? `，其中 ${before} 個原本就在這台電腦` : ''}）`, 6000);
+            } else if (found.length > 1) {
+                candidates = found;
+                openModal();
+            } else {
+                candidates = [];
+                app.notify('你的 Google 雲端還沒有這個 App 的試算表。第一次使用請在「雲端同步」按「建立新的試算表」。', 7000);
+                openModal();
+            }
+        } catch (err) {
+            const e = asSyncError(err);
+            await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() } });
+            setStatus('error', e.message); alert(e.message);
+        }
+        renderModal(); await refreshIdle();
+    };
+    /** 設定視窗裡的「在 Google 雲端尋找」：已授權但這台電腦還沒指定試算表時使用 */
+    const findSheets = async () => {
+        if (!auth?.isConnected()) { await restore(); return; }
+        try { candidates = await findAppSpreadsheets({ getToken: () => auth.getToken() }); }
+        catch (err) { const e = asSyncError(err); setStatus('error', e.message); alert(e.message); }
+        renderModal();
+    };
     const createSheet = async () => {
         if (!auth?.isConnected()) { alert('請先連接 Google 帳號。'); return; }
         try {
             setStatus('syncing', '建立試算表…');
             const id = await createSpreadsheet({ title: `班級經營動力站 雲端紀錄（${app.localDateTime(Date.now()).slice(0, 10)}）`, getToken: () => auth.getToken() });
-            await saveCfg({ spreadsheetId: id });
+            await saveCfg({ spreadsheetId: id, autoOff: false });
+            candidates = null;
             syncState.clear(); await app.dbWrite({}, {}, ['syncState']);
             buildEngine();
             await runSync({ manual: true });
@@ -178,20 +251,16 @@ export const initSyncUI = (app) => {
         if (!auth?.isConnected()) { alert('請先按「連接 Google 試算表授權」。'); return; }
         if (cfg().spreadsheetId && cfg().spreadsheetId !== id && !confirm('改用另一份試算表？\n本機資料不會刪除，會與新試算表合併；有不同的地方會列為衝突讓你決定。')) return;
         // 先確認目前帳號真的能存取這份試算表；沒有權限就拒絕，不改用其他試算表、也不寫入任何東西
-        try { await createSheetsAdapter({ spreadsheetId: id, getToken: () => auth.getToken() }).probe(); }
-        catch (err) { const e = asSyncError(err); const msg = ['permission', 'notfound'].includes(e.kind) ? '目前登入的 Google 帳號無法存取這份試算表（找不到或沒有權限），已拒絕。請確認網址，或用建立它的帳號登入。' : e.message; setStatus('error', msg); alert(msg); renderModal(); return; }
-        await saveCfg({ spreadsheetId: id });
-        syncState.clear(); await app.dbWrite({}, {}, ['syncState']);
-        buildEngine();
-        if (auth?.isConnected()) await runSync({ manual: true });
-        renderModal();
+        await adopt(id);
     };
     const disconnect = async () => {
         if (!confirm('中斷雲端同步？\n本機資料與 Google 試算表的內容都會保留，只是不再同步。')) return;
         clearTimeout(timer);
         await auth?.disconnect().catch(() => {});
         auth = null; engine = null;
-        await saveCfg({ spreadsheetId: null, lastSyncAt: null, lastError: null });
+        // 老師自己中斷：登入後不再出現「從 Google 雲端載入」提示（要再用時從設定視窗重新連線）
+        await saveCfg({ spreadsheetId: null, lastSyncAt: null, lastError: null, autoOff: true });
+        candidates = null;
         syncState.clear(); await app.dbWrite({}, {}, ['syncState']);
         await app.setMeta('syncConflicts', []);
         renderModal(); refreshIdle();
@@ -221,8 +290,15 @@ export const initSyncUI = (app) => {
                 h('button', { class: 'btn btn-primary', id: 'sync-connect', text: connected ? '✅ 已授權（重新授權）' : (c.consented ? '🔄 重新連線 Google' : '🔐 連接 Google 試算表授權'), onclick: connect }),
                 c.spreadsheetId || connected ? h('button', { class: 'btn btn-danger', id: 'sync-disconnect', text: '中斷同步', onclick: disconnect }) : null),
             h('h3', { class: 'hw-sec', text: '2. 試算表' }),
-            c.spreadsheetId ? h('p', {}, '目前：', h('a', { href: sheetUrl, target: '_blank', rel: 'noopener', id: 'sync-sheet-link', text: '開啟 Google 試算表 ↗' }), h('span', { class: 'muted', text: `（${c.spreadsheetId.slice(0, 8)}…）` })) : h('p', { class: 'muted', text: '尚未指定。第一台電腦請按「建立新的試算表」；其他電腦請貼上同一份試算表的網址。' }),
+            c.spreadsheetId ? h('p', {}, '目前：', h('a', { href: sheetUrl, target: '_blank', rel: 'noopener', id: 'sync-sheet-link', text: '開啟 Google 試算表 ↗' }), h('span', { class: 'muted', text: `（${c.spreadsheetId.slice(0, 8)}…）` })) : h('p', { class: 'muted', text: '尚未指定。第一台電腦請按「建立新的試算表」；其他電腦按「在 Google 雲端尋找」就會自動找到（也可以貼上網址）。' }),
+            !c.spreadsheetId && candidates?.length ? h('div', { class: 'sync-found', id: 'sync-found' },
+                h('p', { text: `在你的 Google 雲端找到 ${candidates.length} 份這個 App 建立的試算表，請選要使用哪一份（通常是最近修改的那一份）：` }),
+                h('ul', {}, candidates.map(f => h('li', { dataset: { id: f.id } },
+                    h('span', { text: `${f.name}${f.modifiedTime ? `（最後修改 ${app.localDateTime(f.modifiedTime).slice(0, 16)}）` : ''}` }),
+                    h('button', { class: 'btn btn-secondary', dataset: { pick: f.id }, text: '使用這份', onclick: () => adopt(f.id) }))))) : null,
+            !c.spreadsheetId && candidates && !candidates.length ? h('p', { class: 'muted', id: 'sync-found-none', text: '你的 Google 雲端還沒有這個 App 的試算表。' }) : null,
             h('div', { class: 'modal-actions wrap' },
+                c.spreadsheetId ? null : h('button', { class: 'btn btn-primary', id: 'sync-find', text: '🔎 在 Google 雲端尋找', onclick: findSheets }),
                 h('button', { class: 'btn btn-success', id: 'sync-create', disabled: connected ? null : true, text: '＋ 建立新的試算表', onclick: createSheet }),
                 h('input', { id: 'sync-sheet-id', type: 'text', placeholder: '或貼上試算表網址／ID', style: 'flex:2 1 220px' }),
                 h('button', { class: 'btn btn-secondary', id: 'sync-use', text: '使用這份', onclick: useSheet })),
@@ -264,15 +340,17 @@ export const initSyncUI = (app) => {
             auth = createGoogleAuth({ clientId, expectedSub: identity.sub, loginHint: identity.email });
             buildEngine();
             await refreshIdle();
+            renderBanner();
         },
         /** 登出／切換帳號：停止排程、撤銷記憶體中的 token、不再送出任何資料 */
         async stop() {
             stopped = true; clearTimeout(timer); queuedResolutions.clear();
             const a = auth; auth = null; engine = null;
+            renderBanner();
             await a?.disconnect().catch(() => {});
         },
         /** 待同步筆數；尚未指定試算表（只存本機）時回傳 null：不是「待同步」，而是根本沒有雲端（BUG-012） */
         pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES })).pending(),
-        schedule, runSync, openModal, status: () => status,
+        schedule, runSync, openModal, restore, status: () => status,
     };
 };

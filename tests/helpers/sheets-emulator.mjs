@@ -18,6 +18,8 @@ export const createSheetsEmulator = ({ validTokens = ['test-token'], tokenOwner 
     const writes = [];
     const requests = [];   // 每個通過驗證的請求：{ method, url, owner }   // 每次寫入：{ kind: 'append'|'update'|'header'|'create'|'addSheet', sheet, rows }
     let seq = 0;
+    let clock = Date.parse('2026-12-01T00:00:00Z');   // 修改時間（Drive files.list 依此排序）
+    const touch = (b) => { if (b) b.modified = (clock += 60_000); };
 
     const json = (status, body) => ({ status, body });
     const book = (id) => books.get(id);
@@ -25,17 +27,28 @@ export const createSheetsEmulator = ({ validTokens = ['test-token'], tokenOwner 
 
     const handleInner = (method, url, body, owner) => {
         const u = new URL(url);
+        // Google Drive API files.list（v6.3 自動找回試算表）。drive.file：只列出這個帳號用本 App 建立、未丟進垃圾桶的試算表
+        if (u.hostname === 'www.googleapis.com' && u.pathname === '/drive/v3/files') {
+            if (method !== 'GET') return json(400, { error: { code: 400, message: 'emulator: drive supports GET list only' } });
+            const q = u.searchParams.get('q') || '';
+            if (!/mimeType='application\/vnd\.google-apps\.spreadsheet'/.test(q) || !/trashed=false/.test(q)) return json(400, { error: { code: 400, message: 'emulator: unexpected q' } });
+            const files = [...books.entries()].filter(([, b]) => !b.trashed && (!b.owner || b.owner === owner))
+                .sort((a, b) => b[1].modified - a[1].modified)
+                .map(([id, b]) => ({ id, name: b.title, modifiedTime: new Date(b.modified).toISOString() }));
+            return json(200, { files });
+        }
         const path = decodeURIComponent(u.pathname.replace(/^\/v4\/spreadsheets/, ''));
         if (method === 'POST' && path === '') {
             const id = `emu${String(++seq).padStart(4, '0')}abcdefghijklmnopq`;
             books.set(id, { owner, title: body.properties?.title || 'Untitled', sheets: new Map((body.sheets || []).map(s => [s.properties.title, []])) });
+            touch(books.get(id));
             writes.push({ kind: 'create', sheet: '*', rows: 0 });
             return json(200, { spreadsheetId: id, properties: { title: body.properties?.title } });
         }
         const m = path.match(/^\/([^/:]+)(.*)$/);
         const id = m?.[1]; const rest = m?.[2] || '';
         const b = book(id);
-        if (!b || (b.owner && owner !== b.owner && !(b.shared || []).includes(owner))) return json(404, { error: { code: 404, message: 'Requested entity was not found.' } });
+        if (!b || b.trashed || (b.owner && owner !== b.owner && !(b.shared || []).includes(owner))) return json(404, { error: { code: 404, message: 'Requested entity was not found.' } });
         if (method === 'GET' && rest === '') return json(200, { properties: { title: b.title }, sheets: [...b.sheets.keys()].map(title => ({ properties: { title } })) });
         if (method === 'POST' && rest === ':batchUpdate') {
             for (const r of body.requests || []) if (r.addSheet) { b.sheets.set(r.addSheet.properties.title, []); writes.push({ kind: 'addSheet', sheet: r.addSheet.properties.title, rows: 0 }); }
@@ -58,7 +71,7 @@ export const createSheetsEmulator = ({ validTokens = ['test-token'], tokenOwner 
             let lastRow = rows.length; while (lastRow > 0 && !(rows[lastRow - 1] || []).length) lastRow--;
             const start = lastRow + 1;
             (body.values || []).forEach((v, i) => { rows[start - 1 + i] = [...v]; });
-            writes.push({ kind: 'append', sheet: p.sheet, rows: body.values.length });
+            writes.push({ kind: 'append', sheet: p.sheet, rows: body.values.length }); touch(b);
             const end = start + body.values.length - 1;
             return json(200, { updates: { updatedRange: `${p.sheet}!A${start}:Z${end}`, updatedRows: body.values.length } });
         }
@@ -68,6 +81,7 @@ export const createSheetsEmulator = ({ validTokens = ['test-token'], tokenOwner 
                 d.values.forEach((v, i) => { const r = p.r1 + i; const cur = rows[r - 1] || []; const next = [...cur]; v.forEach((x, j) => { next[p.c1 + j] = x; }); rows[r - 1] = next; });
                 writes.push({ kind: p.r1 === 1 && d.values.length === 1 ? 'header' : 'update', sheet: p.sheet, rows: d.values.length, range: d.range });
             }
+            touch(b);
             return json(200, { totalUpdatedRows: (body.data || []).length });
         }
         if (/clear/i.test(rest)) { writes.push({ kind: 'CLEAR', sheet: rest, rows: -1 }); return json(200, {}); }
@@ -106,6 +120,8 @@ export const createSheetsEmulator = ({ validTokens = ['test-token'], tokenOwner 
         fault: (f) => faults.push({ times: 1, ...f }),
         clearFaults: () => { faults.length = 0; },
         addToken: (t) => tokens.add(t), revokeToken: (t) => { tokens.delete(t); revoked.add(t); },
+        /** 老師把試算表丟進雲端硬碟垃圾桶（Drive 不再列出，Sheets 存取回 404） */
+        trash: (id) => { books.get(id).trashed = true; },
         share: (id, sub) => { const b = books.get(id); b.shared = [...(b.shared || []), sub]; },
         /** 直接讀某工作表的資料列（第 2 列起） */
         rows: (id, sheet) => (books.get(id)?.sheets.get(sheet) || []).slice(1).filter(r => r && r.length),

@@ -2,7 +2,8 @@
 // 兩個瀏覽器 context = 兩台裝置（各自的 IndexedDB）。這不是真實 Google 帳號測試（見 docs/VERIFICATION：真實 OAuth = BLOCKED）。
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openApp, teardown, createClass, cardOf, waitVal, shot, TEACHER_A, TEACHER_B } from './helpers.mjs';
+import { openApp, teardown, createClass, cardOf, waitVal, shot, reloadAndSignIn, overflow, axe, TEACHER_A, TEACHER_B } from './helpers.mjs';
+import { createSpreadsheet } from '../src/sync/sheets-adapter.js';
 import { subOfAccessToken } from '../tests/helpers/fake-google.mjs';
 import { strayNullTexts } from './helpers.mjs';
 import { createSheetsEmulator } from '../tests/helpers/sheets-emulator.mjs';
@@ -191,4 +192,112 @@ test('a spreadsheet the signed-in account cannot access is refused (no fallback 
         assert.ok(emu.requests.filter(r => r.owner === TEACHER_B.sub).every(r => r.method === 'GET'), 'B never wrote anything');
         assert.deepEqual(A.errors, []); assert.deepEqual(B.errors, []);
     } finally { await A.close(); await B.close(); }
+});
+
+// ---------------------------------------------------------------- v6.3：換電腦登入，一鍵從 Google 雲端載入已建立的班級
+const bannerShown = async (page) => { await page.waitForSelector('#cloud-banner[data-ready="1"]', { state: 'attached', timeout: 10000 }); return page.evaluate(() => { const b = document.getElementById('cloud-banner'); return !!b && !b.hidden && getComputedStyle(b).display !== 'none'; }); };
+const driveCalls = (emu, sub) => emu.requests.filter(r => r.url.startsWith('https://www.googleapis.com/drive/') && (!sub || r.owner === sub));
+
+test('v6.3 new computer: after sign-in one click finds the teacher’s own spreadsheet in Google Drive and loads the classes', async () => {
+    const emu = newEmu();
+    const A1 = await openApp({ emu });
+    try {
+        // 第一台電腦：還沒有雲端資料。提示出現；按一下 → 授權後在雲端找不到 → 說明並打開設定視窗讓老師建立
+        assert.equal(await bannerShown(A1.page), true, 'cloud banner after sign-in');
+        await createClass(A1.page, '雲端找回班', 3);
+        for (let i = 0; i < 2; i++) await cardOf(A1.page, 1).locator('[data-act="score"]').click();
+        await waitVal(A1.page, 1, 'score', 2);
+        await A1.page.click('#back-to-dashboard-btn');
+        await A1.page.click('#cloud-restore');
+        await A1.page.waitForSelector('#sync-modal.visible #sync-found-none');
+        assert.equal(await A1.page.isDisabled('#sync-create'), false, 'already authorized by the same click');
+        await A1.page.click('#sync-create'); await A1.page.waitForSelector('#sync-sheet-link');
+        await closeSync(A1.page); await waitBadge(A1.page, /已同步/);
+        assert.equal(await bannerShown(A1.page), false, 'banner gone once connected');
+        assert.equal(emu.books.size, 1);
+    } finally { await A1.close(); }
+
+    // 第二台電腦（全新瀏覽器、沒有任何本機資料）：登入 → 按一次 → 班級和分數自動出現，不必貼網址
+    const A2 = await openApp({ emu });
+    try {
+        assert.equal(await A2.page.locator('.class-card:has(h3:text-is("雲端找回班"))').count(), 0, 'nothing local yet');
+        assert.equal(await bannerShown(A2.page), true);
+        assert.match(await A2.page.textContent('#cloud-banner'), /從 Google 雲端載入/);
+        await shot(A2.page, 'v63-cloud-banner');
+        const before = driveCalls(emu).length;
+        await A2.page.click('#cloud-restore');
+        await A2.page.waitForSelector('.class-card:has(h3:text-is("雲端找回班"))');
+        await waitBadge(A2.page, /已同步/);
+        assert.equal(await bannerShown(A2.page), false);
+        assert.equal(await A2.page.locator('#sync-modal.visible').count(), 0, 'single spreadsheet: no extra dialog');
+        await A2.page.click('.class-card:has(h3:text-is("雲端找回班"))');
+        assert.equal(await waitVal(A2.page, 1, 'score', 2), 2, 'scores came from the cloud');
+        assert.equal(driveCalls(emu).length, before + 1, 'exactly one Drive lookup');
+        assert.ok(driveCalls(emu).every(r => r.method === 'GET' && r.owner === TEACHER_A.sub), 'Drive is only read, as the signed-in account');
+        assert.equal(emu.books.size, 1, 'no new spreadsheet was created');
+        // 重新整理後：這台電腦已記住試算表，提示改成「連線雲端」，一樣一鍵
+        await reloadAndSignIn(A2.page);
+        assert.equal(await bannerShown(A2.page), true);
+        assert.match(await A2.page.textContent('#cloud-banner'), /連線雲端/);
+        await A2.page.click('#cloud-restore'); await waitBadge(A2.page, /已同步/);
+        assert.equal(driveCalls(emu).length, before + 1, 'known spreadsheet: no new Drive lookup');
+        assert.deepEqual(A2.errors, []);
+    } finally { await A2.close(); }
+
+    // 另一位老師：看不到 A 的試算表（drive.file 只列出自己用本 App 建立的檔案），什麼都不會載入
+    const B = await openApp({ emu, account: TEACHER_B });
+    try {
+        await B.page.click('#cloud-restore');
+        await B.page.waitForSelector('#sync-modal.visible #sync-found-none');
+        assert.equal(await B.page.locator('.class-card:has(h3:text-is("雲端找回班"))').count(), 0);
+        assert.equal(emu.requests.filter(r => r.owner === TEACHER_B.sub && !r.url.includes('/drive/')).length, 0, 'B never touched the spreadsheet of A');
+        assert.deepEqual(B.errors, []);
+    } finally { await B.close(); }
+});
+
+test('v6.3 several spreadsheets: the teacher picks one; "只用這台電腦" and "中斷同步" stop the banner on this computer', async () => {
+    const emu = newEmu();
+    const A1 = await openApp({ emu });
+    let first;
+    try {
+        await createClass(A1.page, '第一份的班', 2);
+        await A1.page.click('#back-to-dashboard-btn');
+        await A1.page.click('#cloud-restore');
+        await A1.page.waitForSelector('#sync-modal.visible #sync-found-none');
+        await A1.page.click('#sync-create'); await A1.page.waitForSelector('#sync-sheet-link');
+        await closeSync(A1.page); await waitBadge(A1.page, /已同步/);
+        [first] = [...emu.books.keys()];
+    } finally { await A1.close(); }
+    // 同一位老師後來又建立了另一份（空的）試算表
+    await createSpreadsheet({ title: '班級經營動力站 雲端紀錄（另一份）', getToken: async () => `at.${TEACHER_A.sub}.1`, fetchFn: emu.fetch });
+    const A2 = await openApp({ emu, viewport: { width: 390, height: 844 } });
+    try {
+        assert.deepEqual(await overflow(A2.page), [], 'banner fits on a phone');
+        assert.deepEqual(await axe(A2.page, '#cloud-banner'), []);
+        await A2.page.click('#cloud-restore');
+        await A2.page.waitForSelector('#sync-modal.visible #sync-found li');
+        assert.equal(await A2.page.locator('#sync-found li').count(), 2, 'both spreadsheets listed');
+        assert.equal(await A2.page.locator('.class-card:has(h3:text-is("第一份的班"))').count(), 0, 'nothing loaded before the teacher chooses');
+        await shot(A2.page, 'v63-cloud-chooser');
+        await A2.page.click(`#sync-found [data-pick="${first}"]`);
+        await A2.page.waitForSelector('#sync-sheet-link');
+        await closeSync(A2.page);
+        await A2.page.waitForSelector('.class-card:has(h3:text-is("第一份的班"))');
+        // 中斷同步 → 這台電腦之後登入不再出現提示
+        await openSync(A2.page); await A2.page.click('#sync-disconnect'); await closeSync(A2.page);
+        await reloadAndSignIn(A2.page);
+        assert.equal(await bannerShown(A2.page), false, 'no banner after the teacher disconnected');
+        assert.deepEqual(A2.errors, []);
+    } finally { await A2.close(); }
+    // 「只用這台電腦」：不授權、不連 Google；重新登入後也不再出現
+    const A3 = await openApp({ emu });
+    try {
+        const calls = emu.requests.length;
+        await A3.page.click('#cloud-local-only');
+        await A3.page.waitForFunction(() => document.getElementById('cloud-banner')?.hidden === true, null, { timeout: 5000 });
+        await reloadAndSignIn(A3.page);
+        assert.equal(await bannerShown(A3.page), false, 'choice remembered for this account on this computer');
+        assert.equal(emu.requests.length, calls, 'no Google API call at all');
+        assert.deepEqual(A3.errors, []);
+    } finally { await A3.close(); }
 });
