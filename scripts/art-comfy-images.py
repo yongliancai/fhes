@@ -288,12 +288,18 @@ def round3_sheets(batch=False):
             processed = meta.get('qc', {}).get('webp_path')
             if arm == 'approved_dog': raw = processed = 'assets/creatures/land-02_adult.webp'
             for row, (path, background) in enumerate([(raw, '#ffffff'), (processed, '#edf1f6'), (processed, '#152033')]):
+                draw.rectangle((x + 8, 95 + row * 330, x + 442, 405 + row * 330), fill=background)
                 if arm == 'dog_lower_strength':
-                    draw.text((x + 18, 155 + row * 330), '無原生強度參數\n未送出生成', font=font, fill='#59667a')
-                else: tile(sheet, path, (x + 8, 95 + row * 330), (434, 310), background)
+                    draw.text((x + 18, 155 + row * 330), '無原生強度參數\n未送出生成', font=font, fill='#f1f5fa' if row == 2 else '#59667a')
+                elif path:
+                    tile(sheet, path, (x + 8, 95 + row * 330), (434, 310), background)
+                else:
+                    draw.text((x + 18, 155 + row * 330), 'QC FAIL\n未輸出透明 WebP\n維持 SVG fallback', font=font, fill='#f1f5fa' if row == 2 else '#8b2434')
             if meta:
-                public = {k: meta.get(k) for k in ['key', 'arm', 'seed', 'seconds', 'sampledPeakVramMiB', 'rawSha256', 'promptSha256', 'conditioningTextSha256', 'workflowSha256', 'workflowVersion', 'profileId', 'referenceHashes', 'engineeringReview', 'cutoutMethod', 'validation']}
+                public = {k: meta.get(k) for k in ['key', 'arm', 'runId', 'promptId', 'generatedAt', 'model', 'modelHashes', 'steps', 'seed', 'seconds', 'sampledPeakVramMiB', 'rawSha256', 'promptSha256', 'conditioningTextSha256', 'workflowSha256', 'workflowVersion', 'profileId', 'referenceHashes', 'engineeringReview', 'cutoutMethod', 'validation']}
                 public['technical_status'] = meta.get('qc', {}).get('technical_status'); public['issues'] = meta.get('qc', {}).get('issues'); public['inspection'] = meta.get('inspection')
+                public['rawPngBytes'] = (ROOT / raw).stat().st_size
+                public['width'], public['height'] = meta.get('width'), meta.get('height')
                 entries.append(public)
                 draw.text((x + 10, 1100), f'{public["technical_status"]} | {meta.get("seconds")}s\n{meta.get("engineeringReview",{}).get("status", "NOT_VERIFIED")}', font=small, fill='#182132')
         stem = 'round3-capybara-controls'
@@ -308,20 +314,26 @@ def round3_sheets(batch=False):
             candidate = next((c for c in candidates if c['key'] == key), {})
             entry = pipeline.get(key, {}); meta = entry.get('comfy', {})
             entries.append({'key': key, 'species': item['name'], 'world': item['world'], 'rarity': item['rarity'], 'status': candidate.get('status', entry.get('status', 'NOT_VERIFIED')), 'webp': candidate.get('webp'), 'seconds': meta.get('seconds'), 'sampledPeakVramMiB': meta.get('sampledPeakVramMiB'), 'attempt': entry.get('attempt'), 'qc': meta.get('qc', {}).get('technical_status'), 'failureKind': entry.get('failureKind'), 'manualReviewRequired': True})
+            if not state.get('selection'):
+                entries[-1].update(status='NOT_VERIFIED', webp=None, seconds=None, sampledPeakVramMiB=None, attempt=0, qc='NOT_VERIFIED', failureKind='STOPPED_NO_FEASIBLE_METHOD')
+        count = sum(e['status'] == 'review_pending' for e in entries)
         for theme, bg, fg in [('light', '#edf1f6', '#182132'), ('dark', '#152033', '#f1f5fa')]:
             sheet = Image.new('RGB', (1800, 1420), bg); draw = ImageDraw.Draw(sheet)
-            draw.text((20, 16), 'FHES 第三輪｜陸地成年 03～08｜全部候審；右側為已核准狗圖', font=font, fill=fg)
+            draw.text((20, 16), f'FHES 第三輪｜陸地成年 03～08｜本輪候審 {count}/6；右側為已核准狗圖', font=font, fill=fg)
             for i, entry in enumerate(entries):
                 x, y = (i % 2) * 900, 75 + (i // 2) * 440
                 draw.text((x + 12, y), f'{entry["key"]}｜{entry["species"]}｜陸地｜{entry["rarity"]}', font=font, fill=fg)
                 for c, path in enumerate([entry['webp'], 'assets/creatures/land-02_adult.webp', 'assets/creatures/land-02_young.webp']):
                     tile(sheet, path, (x + c * 294 + 8, y + 42), (282, 310), bg)
-                draw.text((x + 12, y + 364), f'{entry["status"]} | QC {entry["qc"]} | {entry["seconds"]}s | VRAM {entry["sampledPeakVramMiB"]}MiB', font=small, fill=fg)
+                if not entry['webp']:
+                    draw.text((x + 18, y + 110), 'NOT GENERATED\n未啟動正式量產', font=font, fill=fg)
+                detail = f'{entry["status"]} | QC {entry["qc"]} | {entry["seconds"]}s | VRAM {entry["sampledPeakVramMiB"]}MiB' if entry['webp'] else 'NOT_VERIFIED｜未啟動正式量產｜無新候審圖'
+                draw.text((x + 12, y + 364), detail, font=small, fill=fg)
             stem = f'round3-land-adults-{theme}'
             sheet.save(ROOT / f'assets/candidates/{stem}.webp', 'WEBP', quality=93, method=6)
             print(f'assets/candidates/{stem}.webp')
         stem = 'round3-land-adults'
-    report = {'humanApprovalRequired': True, 'finalHumanApproval': False, 'fixedSeed': state['fixedSeed'], 'configSha256': state['configSha256'], 'selection': state.get('selection'), 'skipped': {k: {x: v.get(x) for x in ['status', 'reason', 'actualInputs']} for k, v in state.get('skipped', {}).items()}, 'diagnosticInferences': len(state['records']), 'entries': entries}
+    report = {'humanApprovalRequired': True, 'finalHumanApproval': False, 'result': state.get('result', 'NOT_VERIFIED'), 'gate': state.get('gate'), 'fixedSeed': state['fixedSeed'], 'configSha256': state['configSha256'], 'selection': state.get('selection'), 'skipped': {k: {x: v.get(x) for x in ['status', 'reason', 'actualInputs']} for k, v in state.get('skipped', {}).items()}, 'diagnosticInferences': len(state['records']), 'entries': entries}
     (ROOT / f'assets/candidates/{stem}.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 

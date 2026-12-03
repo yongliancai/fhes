@@ -573,6 +573,32 @@ test('diagnostic lost receipt resumes one submission, records CUDA OOM and never
     }
 });
 
+test('a stopped reference experiment does not relabel old rejected pixels as new production evidence', () => {
+    const root = sandbox();
+    try {
+        mkdirSync(resolve(root, 'assets/creatures'));
+        mkdirSync(resolve(root, 'art/raw/comfy-experiments/round3-controlled-white-v1'), { recursive: true });
+        for (const key of ['land-02_adult', 'land-02_young']) copyFileSync(resolve(ROOT, `assets/creatures/${key}.webp`), resolve(root, `assets/creatures/${key}.webp`));
+        const state = ctx().state;
+        state.items['land-03_adult'] = { ...state.items['land-03_adult'], status: 'rejected', attempt: 1, comfy: { seconds: 11.79, qc: { technical_status: 'qc_pass' } } };
+        writeFileSync(resolve(root, 'art/raw/pipeline-state.json'), JSON.stringify(state));
+        writeFileSync(resolve(root, 'art/raw/comfy-experiments/round3-controlled-white-v1/state.json'), JSON.stringify({ records: {}, fixedSeed: 72785233836267, configSha256: 'a'.repeat(64), result: 'STOPPED_NO_FEASIBLE_METHOD' }));
+        const code = `
+import importlib.util,sys,json
+from pathlib import Path
+s=importlib.util.spec_from_file_location('images','scripts/art-comfy-images.py')
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m);m.ROOT=Path(sys.argv[1]);m.round3_sheets(batch=True)
+r=json.loads((m.ROOT/'assets/candidates/round3-land-adults.json').read_text())
+assert r['result']=='STOPPED_NO_FEASIBLE_METHOD' and len(r['entries'])==6
+for e in r['entries']:
+    assert e['status']=='NOT_VERIFIED' and e['qc']=='NOT_VERIFIED'
+    assert e['seconds'] is None and e['webp'] is None and e['attempt']==0
+print('PASS stopped-round evidence remains ungenerated')
+`;
+        assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code, root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), /PASS stopped-round/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('white connected matte preserves enclosed white highlights and pale colored foreground', () => {
     const code = `
 import importlib.util

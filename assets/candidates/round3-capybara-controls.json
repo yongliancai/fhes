@@ -1,0 +1,126 @@
+{
+  "humanApprovalRequired": true,
+  "finalHumanApproval": false,
+  "result": "STOPPED_NO_FEASIBLE_METHOD",
+  "gate": {
+    "commit": "b9625473823e37e9957edc849d88aac9388f29c3",
+    "prCiRun": 47143101275,
+    "pushCiRun": 47143084685,
+    "ciResult": "PASS",
+    "ciMain": "e339a056d7db445c1dcc4fbf643d85d5f864edc0",
+    "verifiedBeforeInference": true
+  },
+  "fixedSeed": 72785233836267,
+  "configSha256": "a9169dabae500f762422c434c4e482e2fa12206ed75257a39dd3e5d1a22fa305",
+  "selection": null,
+  "skipped": {
+    "dog_lower_strength": {
+      "status": "SKIPPED / NOT_VERIFIED",
+      "reason": "Installed native ReferenceLatent exposes conditioning and optional latent only; no reference-strength parameter. CFG and image resolution are not substituted for strength.",
+      "actualInputs": [
+        "conditioning",
+        "latent"
+      ]
+    }
+  },
+  "diagnosticInferences": 2,
+  "entries": [
+    {
+      "key": "land-03_adult",
+      "arm": "no_reference",
+      "runId": "15e4c0ac-2c52-4722-9533-2f00e6477380",
+      "promptId": "513204bc-6931-4a6c-ab95-e5b6b375d1c8",
+      "generatedAt": "2026-12-03T16:10:37.072Z",
+      "model": "flux2-klein-4b-fp8-reference",
+      "modelHashes": {
+        "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+        "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+        "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+      },
+      "steps": 4,
+      "seed": 72785233836267,
+      "seconds": 10.52,
+      "sampledPeakVramMiB": 7208,
+      "rawSha256": "f64150e72d73766c8ce2fdcc8fc1a57bbc15bc5ccd2e901769429b12743efa4c",
+      "promptSha256": "4c5691319b15d301d9802d059b7bfc7e58685db0d85e18300ef857252b5e0e6b",
+      "conditioningTextSha256": "64df283a355e1e54ac730f2f29f4aa4bad087cb6266307b75a9b3757ba61438f",
+      "workflowSha256": "a98fbb03d8ae1aa410c681fe475dfdbbd21990a84c413742c9d5257c80555ded",
+      "workflowVersion": "fhes-flux2-klein-reference-v5-round3-white-none",
+      "profileId": "round3-white-none",
+      "referenceHashes": [],
+      "engineeringReview": {
+        "status": "SPECIES_OR_STYLE_FAIL",
+        "reviewer": "assistant_visual_inspection",
+        "reason": "不是合格水豚：口鼻與身形偏河馬、雙足直立、頭過大且有短尾；背景混合綠色與白色並有地面陰影，未遵循共同白底校準；技術QC失敗，不可候審或量產。",
+        "finalHumanApproval": false
+      },
+      "cutoutMethod": "white-connected",
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      },
+      "technical_status": "qc_fail",
+      "issues": [
+        "uneven_background_or_gradient:dev=231.4",
+        "subject_touches_frame_edge:[0, 0, 1024, 951]"
+      ],
+      "inspection": null,
+      "rawPngBytes": 1002456,
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "key": "land-03_adult",
+      "arm": "non_animal_background",
+      "runId": "79e37910-12be-4646-a33e-e6569dfcafc7",
+      "promptId": "3c2c0615-49f0-4e87-b5a5-dffa161ad48d",
+      "generatedAt": "2026-12-03T16:11:43.936Z",
+      "model": "flux2-klein-4b-fp8-reference",
+      "modelHashes": {
+        "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+        "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+        "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+      },
+      "steps": 4,
+      "seed": 72785233836267,
+      "seconds": 9.77,
+      "sampledPeakVramMiB": 7240,
+      "rawSha256": "ac2127075236d9acce0807107d50339abcd4428b43d3fc03e370ef2097095dbf",
+      "promptSha256": "4c5691319b15d301d9802d059b7bfc7e58685db0d85e18300ef857252b5e0e6b",
+      "conditioningTextSha256": "64df283a355e1e54ac730f2f29f4aa4bad087cb6266307b75a9b3757ba61438f",
+      "workflowSha256": "1b2b2725021a05722e3e8e89554b636835a0d8491369573aeeff4a679ed9d5bc",
+      "workflowVersion": "fhes-flux2-klein-reference-v5-round3-white-background",
+      "profileId": "round3-white-background",
+      "referenceHashes": [
+        {
+          "image": "fhes-6d45b27439b618f97a61a860ea39537b22b8504b69baa085724fd0b61bdfe437.png",
+          "sha256": "6d45b27439b618f97a61a860ea39537b22b8504b69baa085724fd0b61bdfe437",
+          "source": "art/raw/style-references/bg-land-approved-neutral.png",
+          "approvedSource": "assets/creatures/bg-land.webp",
+          "approvedSourceSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+          "referenceMatte": "#D9D9D9"
+        }
+      ],
+      "engineeringReview": {
+        "status": "SPECIES_OR_STYLE_FAIL",
+        "reviewer": "assistant_visual_inspection",
+        "reason": "已非狗，但口鼻與身形偏河馬、雙足直立、頭過大且有明顯短尾；背景仍混合綠白並有地面陰影；原技術QC失敗，不可候審或量產。",
+        "finalHumanApproval": false
+      },
+      "cutoutMethod": "white-connected",
+      "validation": {
+        "verify": "PASS",
+        "check-diff": "PASS"
+      },
+      "technical_status": "qc_fail",
+      "issues": [
+        "uneven_background_or_gradient:dev=243.28",
+        "subject_touches_frame_edge:[0, 0, 1024, 948]"
+      ],
+      "inspection": null,
+      "rawPngBytes": 875987,
+      "width": 1024,
+      "height": 1024
+    }
+  ]
+}

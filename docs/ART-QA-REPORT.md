@@ -1,5 +1,34 @@
 # FHES ComfyUI 試作 QA — 2026-12-01
 
+## 第 3 輪結案：背景已升格；無可行水豚方法，停止量產（2026-12-04）
+
+**STOPPED_NO_FEASIBLE_METHOD**。`bg-land` 已依使用者 2026-12-03 核准升格。修正提交 `b962547` 的 [PR CI 47143101275](https://github.com/yongliancai/fhes/actions/runs/47143101275) 與 [push CI 47143084685](https://github.com/yongliancai/fhes/actions/runs/47143084685) 全綠後才送出實驗。PR 暫存測試合併版本 `796d870` 包含工作中較新的 main `e339a05`（v6.4），三平台 verify 各 **308/308**，三瀏覽器各 **58/58**；WebKit reduced-motion 對照 **58/58**、回應速度診斷通過。本機分支 verify **302/302**、完整瀏覽器各 **57/57**，數量差異為 main 新增測試。PR 保持 Draft，沒有實際合併或部署。
+
+實驗僅 **2 次新推論**（A/B 各一次，總上限六次／每組上限兩次），不做無變數的相同 seed 重複抽樣。兩組保留完全相同的原始水豚 prompt、seed **72785233836267**、另存白底文字、3 個固定模型、1024²、4 steps、Euler、CFG 1、共同白底後製。原 prompt SHA `4c5691319b15d301d9802d059b7bfc7e58685db0d85e18300ef857252b5e0e6b`；實際 conditioning text SHA `64df283a355e1e54ac730f2f29f4aa4bad087cb6266307b75a9b3757ba61438f`。API history 與存檔 workflow 逐項相同；排除參考鏈與輸出檔名前綴後，兩圖實際模型輸入 deep-equal，唯一模型變數確實是參考圖。
+
+| 方法 | 參考 | 技術 QC／視覺 | 推論耗時 | GPU 顯存取樣峰值 | PNG bytes |
+|---|---|---|---:|---:|---:|
+| A | 無圖 | FAIL：角落偏差 231.4 > 45；綠白兩塊背景、地面陰影；直立、大頭、可見短尾，不符合成年水豚規格 | 10.52s | 7208 MiB | 1002456 |
+| B | 已核准 bg-land，0.25MP | FAIL：角落偏差 243.28 > 45；同樣混合綠白、陰影、直立大頭短尾 | 9.77s | 7240 MiB | 875987 |
+| C | 低強度狗圖 | **SKIPPED / NOT_VERIFIED**：實機 ReferenceLatent 只有 conditioning／latent，無 strength／weight；不拿 CFG 或解析度假冒強度 | — | — | — |
+
+顯存是 `nvidia-smi` 全卡取樣值（含其他程序），不是 CUDA allocator 精確峰值；每組 n=1，不宣稱普遍速度差異。兩組未再複製狗，材質接近霧面公仔，但這不代表物種／比例成功。兩張被白底遮罩視為前景的綠板延伸到畫框，造成貼邊 QC；不能把這說成水豚身體本身被裁切。沒有輸出或登錄透明 WebP 候選，沒有調低門檻。
+
+[三方法＋已核准狗對照](../assets/candidates/round3-capybara-controls.webp) 與 [完整測量／SHA](../assets/candidates/round3-capybara-controls.json)。對照中的 A/B 僅為明確標示 QC FAIL 的縮圖證據，原 PNG 留本機；C 沒有假造圖片。已目視原圖與整張對照。第一批 [亮底狀態](../assets/candidates/round3-land-adults-light.webp)、[深底狀態](../assets/candidates/round3-land-adults-dark.webp) 顯示 0/6 新候審，空位清楚標示未量產，不拿上一輪拒絕圖或耗時冒充本輪結果。
+
+| 第一批 key | 物種 | 世界 | 稀有度 | 正式量產 QC／耗時 |
+|---|---|---|---|---|
+| land-03_adult | 水豚 | land | common | NOT_VERIFIED；只有上述兩次失敗診斷，未產候選 |
+| land-04_adult | 狐獴 | land | common | NOT_VERIFIED／未生成 |
+| land-05_adult | 樹懶 | land | common | NOT_VERIFIED／未生成 |
+| land-06_adult | 小貓熊 | land | rare | NOT_VERIFIED／未生成 |
+| land-07_adult | 穿山甲 | land | rare | NOT_VERIFIED／未生成 |
+| land-08_adult | 耳廓狐 | land | rare | NOT_VERIFIED／未生成 |
+
+兩張每次生成後 verify／check-diff 都 **PASS**；[稽核](../assets/candidates/round3-audit.json) 證明 history 10→12、11 個受保護檔案 SHA 不變、queue 為空、正式生成 0、候選 0。拒絕圖 `adopt` 負面驗收確實失敗，無成功 selection，量產 gate 保持關閉。獨立實驗 ledger 保存原 prompt、校準、實際圖引用、API/UI graph、seed、時間、模型 SHA、輸出 SHA、QC、失敗與工程視覺判斷；既有 pipeline-state／generation-log 指向它，上一輪拒絕原圖與 checkpoint 不冒充新候選。所有待核准素材維持 SVG fallback；六張既有核准資產不變。
+
+**結論／建議**：這次觀察到 A/B 都未再照搬狗，但也都無法同時通過水豚物種、比例與白底。低強度狗組未執行，不能量化狗參考的因果或強度效果。沒有成功方法，不選擇量產方案，也不自行換模型。原綠底敘述與白底校準互相競爭是合理待測假說；本輪未改這個變數，不能宣稱已證實唯一因果。下一輪建議獨立處理背景指令衝突，再驗證成年水豚四足／無可見尾巴與頭身比例；這個新實驗 **NOT_VERIFIED／尚未執行**，原始 prompt 檔仍不得改寫。最終報告提交的 CI 狀態見 VERIFICATION。
+
 ## 第 3 輪：bg-land 人工核准與升格（2026-12-03）
 
 **使用者於 2026-12-03 核准** `f2373aa` 的陸地背景。既有 QC 重新裁切後與已審 WebP 的 SHA 完全相同；透過 `art-process.py --promote-candidates bg-land` 核對人工紀錄、PNG/WebP SHA 及 1920×864 RGB，再直接複製審過位元組，由工具產生 BACKDROPS 清單。沒有手改 manifest，五張已核准角色 SHA 不變。角色仍檢查 512² RGBA，背景採獨立規格，沒有降低 QC 門檻。

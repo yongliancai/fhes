@@ -1,0 +1,113 @@
+{
+  "humanApprovalRequired": true,
+  "finalHumanApproval": false,
+  "result": "STOPPED_NO_FEASIBLE_METHOD",
+  "gate": {
+    "commit": "b9625473823e37e9957edc849d88aac9388f29c3",
+    "prCiRun": 47143101275,
+    "pushCiRun": 47143084685,
+    "ciResult": "PASS",
+    "ciMain": "e339a056d7db445c1dcc4fbf643d85d5f864edc0",
+    "verifiedBeforeInference": true
+  },
+  "fixedSeed": 72785233836267,
+  "configSha256": "a9169dabae500f762422c434c4e482e2fa12206ed75257a39dd3e5d1a22fa305",
+  "selection": null,
+  "skipped": {
+    "dog_lower_strength": {
+      "status": "SKIPPED / NOT_VERIFIED",
+      "reason": "Installed native ReferenceLatent exposes conditioning and optional latent only; no reference-strength parameter. CFG and image resolution are not substituted for strength.",
+      "actualInputs": [
+        "conditioning",
+        "latent"
+      ]
+    }
+  },
+  "diagnosticInferences": 2,
+  "entries": [
+    {
+      "key": "land-03_adult",
+      "species": "水豚",
+      "world": "land",
+      "rarity": "common",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    },
+    {
+      "key": "land-04_adult",
+      "species": "狐獴",
+      "world": "land",
+      "rarity": "common",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    },
+    {
+      "key": "land-05_adult",
+      "species": "樹懶",
+      "world": "land",
+      "rarity": "common",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    },
+    {
+      "key": "land-06_adult",
+      "species": "小貓熊",
+      "world": "land",
+      "rarity": "rare",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    },
+    {
+      "key": "land-07_adult",
+      "species": "穿山甲",
+      "world": "land",
+      "rarity": "rare",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    },
+    {
+      "key": "land-08_adult",
+      "species": "耳廓狐",
+      "world": "land",
+      "rarity": "rare",
+      "status": "NOT_VERIFIED",
+      "webp": null,
+      "seconds": null,
+      "sampledPeakVramMiB": null,
+      "attempt": 0,
+      "qc": "NOT_VERIFIED",
+      "failureKind": "STOPPED_NO_FEASIBLE_METHOD",
+      "manualReviewRequired": true
+    }
+  ]
+}

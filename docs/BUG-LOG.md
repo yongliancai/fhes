@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-012 — controlled capybara requests still fail species/proportions and flat-white QC (2026-12-04)
+
+- **DETECT / REPRODUCE**: after green `b962547` CI, original prompt/seed and common white calibration fixed, A no-reference and B approved-background reference each generated once. Actual history equals saved graphs; normalized A/B graphs differ only by reference chain. No dog identity copied, but both have upright large-headed/visible-tail anatomy and two-tone green/white backgrounds. Original deviation threshold 45 rejects 231.4 / 243.28; foreground mask includes the green plate at the frame.
+- **STATUS / CONTAINMENT**: **OPEN — STOPPED_NO_FEASIBLE_METHOD**, not a claimed model fix. Two diagnostics, no successful method/production/candidate; lower-strength dog arm skipped for absent native parameter. Original prompts, model, seed, thresholds and all approved image hashes retained. No repeated seed sampling, model switch, generation of the other five, automatic approval or deployment.
+- **PROVE**: public control comparison/JSON and audit; 11 protected hashes unchanged, history delta two, queue empty. Failed diagnostic adoption is refused. Final engineering/CI evidence in VERIFICATION.
+- **REPORT REGRESSION**: a stopped diagnostic report must mark all six production slots NOT_VERIFIED with no time/pixels, even when the canonical pipeline still retains the earlier rejected dog-shaped capybara. A fixture seeds those old pixels/time and asserts none are relabelled as new production evidence.
+
 ## ART-009 — WebKit accessibility measurement raced the collection fade (2026-12-03)
 
 - **DETECT**: bg-land promotion commit `bab645d`, [CI 47129624968](https://github.com/yongliancai/fhes/actions/runs/47129624968), formal WebKit **56/57 FAIL**. The collection badge was measured at foreground #233342 / background #6e937c, contrast 3.77 instead of required 4.5. Three OS verify, Chrome and Firefox passed. The later reduced-motion diagnostic 57/57 is evidence only and does not make the failed formal run pass.

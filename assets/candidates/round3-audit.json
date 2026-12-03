@@ -1,0 +1,14 @@
+{
+  "protectedHashes": "PASS",
+  "protectedFileCount": 11,
+  "queueEmpty": true,
+  "originalWorkflowHistoryMatch": "PASS",
+  "controlledModelInputsMatchExceptReferences": "PASS",
+  "diagnosticInferences": 2,
+  "productionInferences": 0,
+  "totalNewInferences": 2,
+  "candidateCount": 0,
+  "keys": [],
+  "humanApprovalRequired": true,
+  "finalHumanApproval": false
+}

@@ -46,6 +46,8 @@ Apache-2.0 permits commercial model use subject to its terms; it does not prove 
 
 ## Character content provenance
 
+Round-three diagnostic comparison (generated **2026-12-04 Asia/Taipei**, 2026-12-03T16:10:37Z / 16:11:43Z): same pinned FLUX.2 Klein 4B FP8, Qwen3-4B text encoder and FLUX.2 VAE Apache-2.0 components listed above; no new weights or external image sources. A uses no image; B uses the user's approved project bg-land. Both fail technical/species review and are **not approved, not pending production candidates**. Original PNGs remain local. Raw SHA A `f64150e72d73766c8ce2fdcc8fc1a57bbc15bc5ccd2e901769429b12743efa4c`; B `ac2127075236d9acce0807107d50339abcd4428b43d3fc03e370ef2097095dbf`. `assets/candidates/round3-capybara-controls.webp` contains explicitly labelled review evidence only, alongside the approved project dog; source records and hashes are in its adjacent JSON. Status sheets show empty six-slot production positions and approved project dog references. No human approval, commercial clearance or permission to deploy is inferred from a generated/technically rejected comparison.
+
 - Land-world roster and rarities: confirmed by the user (see `src/data/catalog.js`, `confirm: 'U'`/`'UE'`).
 - Ocean / Sky / Tech / Prehistoric / Fantasy rosters: expert proposals from the 3.0 design document (`confirm: 'E'`), **not** individually approved by the user; teacher can review and adjust.
 - Tech and Fantasy characters are original fictional designs (e.g. 巡邏機器狗, 苔蘚精靈). Generic mythological concepts (dragon, phoenix, unicorn, griffin) are public-domain ideas; the visual designs are original.
