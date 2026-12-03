@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSheetsEmulator, createMemoryLocal } from './helpers/sheets-emulator.mjs';
-import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId } from '../src/sync/sheets-adapter.js';
+import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../src/sync/sheets-adapter.js';
+import { classifyHttp } from '../src/sync/engine.js';
 import { createSyncEngine, backoffMs, SyncError, diffKeys } from '../src/sync/engine.js';
 import { SYNC_TABLES, headerOf } from '../src/sync/schema.js';
 import { projectRecords, getRecord, buildChangeEvents } from '../src/core/homework.js';
@@ -246,4 +247,41 @@ test('BUG-006: versions that differ only in updatedAt merge automatically (newes
     B.local.put('classes', { ...B.local.get('classes', 'c1'), name: 'B', updatedAt: 80 });
     await A.engine.sync();
     assert.equal((await B.engine.sync()).conflicts, 1, 'a real content difference is still a conflict');
+});
+
+// ---------------------------------------------------------------- v6.3：換電腦登入時自動找回試算表（Drive files.list，drive.file）
+const ownerOf = (t) => ({ 'tok-a': 'sub-a', 'tok-b': 'sub-b' })[t] || null;
+test('v6.3 findAppSpreadsheets: lists only the signed-in account’s app-created, non-trashed spreadsheets, newest first; reads nothing else', async () => {
+    const emu = createSheetsEmulator({ validTokens: [], tokenOwner: ownerOf });
+    const asA = async () => 'tok-a'; const asB = async () => 'tok-b';
+    assert.deepEqual(await findAppSpreadsheets({ getToken: asA, fetchFn: emu.fetch }), [], 'nothing yet');
+    const old = await createSpreadsheet({ title: '班級經營動力站 雲端紀錄（舊）', getToken: asA, fetchFn: emu.fetch });
+    const bOnly = await createSpreadsheet({ title: 'B 老師的', getToken: asB, fetchFn: emu.fetch });
+    const fresh = await createSpreadsheet({ title: '班級經營動力站 雲端紀錄（新）', getToken: asA, fetchFn: emu.fetch });
+    const gone = await createSpreadsheet({ title: '丟掉的', getToken: asA, fetchFn: emu.fetch });
+    emu.trash(gone);
+    const list = await findAppSpreadsheets({ getToken: asA, fetchFn: emu.fetch });
+    assert.deepEqual(list.map(f => f.id), [fresh, old], 'own sheets only, trashed excluded, newest first');
+    assert.ok(list.every(f => f.name && f.modifiedTime > 0));
+    assert.ok(!list.some(f => f.id === bOnly), 'never a file of another account');
+    // 舊的那份之後同步寫入資料 → 變成最新的一份
+    const local = createMemoryLocal({ students: [student('s1', '王小明', 1)] });
+    await createSyncEngine({ local, remote: createSheetsAdapter({ spreadsheetId: old, getToken: asA, fetchFn: emu.fetch }), deviceId: 'devA' }).sync();
+    assert.deepEqual((await findAppSpreadsheets({ getToken: asA, fetchFn: emu.fetch })).map(f => f.id), [old, fresh], 'recently written sheet comes first');
+    const drive = emu.requests.filter(r => r.url.startsWith('https://www.googleapis.com/drive/'));
+    assert.ok(drive.length >= 2 && drive.every(r => r.method === 'GET'), 'Drive is only ever read');
+    for (const r of drive) {
+        const u = new URL(r.url);
+        assert.match(u.searchParams.get('q'), /mimeType='application\/vnd\.google-apps\.spreadsheet' and trashed=false/);
+        assert.equal(u.searchParams.get('fields'), 'files(id,name,modifiedTime)', 'only id, name and modified time are requested');
+        assert.ok(!/token|access_token|key=/i.test(r.url), 'no credential in the URL');
+    }
+});
+test('v6.3 findAppSpreadsheets: expired token is an auth error; Drive API not enabled names the Drive API (not Sheets)', async () => {
+    const emu = createSheetsEmulator({ validTokens: [], tokenOwner: ownerOf });
+    await assert.rejects(findAppSpreadsheets({ getToken: async () => 'tok-expired', fetchFn: emu.fetch }), e => e instanceof SyncError && e.kind === 'auth');
+    emu.fault({ match: /drive\/v3\/files/, status: 403, message: 'Google Drive API has not been used in project 1 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=1 SERVICE_DISABLED' });
+    await assert.rejects(findAppSpreadsheets({ getToken: async () => 'tok-a', fetchFn: emu.fetch }), e => e.kind === 'config' && /Google Drive API/.test(e.message) && !/Sheets API/.test(e.message));
+    // Sheets 的訊息不變（BUG-014）
+    assert.match(classifyHttp(403, '{"error":{"message":"Google Sheets API has not been used in project 1 before or it is disabled. SERVICE_DISABLED"}}').message, /Google Sheets API/);
 });

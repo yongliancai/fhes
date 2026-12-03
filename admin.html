@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<!-- P5（獨立審查 #6）：管理頁拿著管理員權杖；GitHub Pages 不能設標頭，所以用 meta CSP。只允許自己的檔案、Google 登入元件，
+     以及學生系統 API（必須和 src/config.js 的 STUDENT_API_BASE 相同；tests/deploy-config.test.mjs 檢查）和 Google 驗證登入用的公開金鑰 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; img-src 'self' data:; connect-src 'self' https://fhes.haobantech.com https://accounts.google.com/gsi/ https://www.googleapis.com/oauth2/v3/certs; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>學生系統管理</title>
+<link rel="stylesheet" href="src/admin/admin.css">
+</head>
+<body>
+<main id="auth-gate" class="adm-gate" aria-labelledby="adm-title">
+    <h1 id="adm-title">學生系統管理</h1>
+    <p class="adm-muted">只有平台管理員能使用。處理老師送來的「忘記密碼」重設申請、老師停權，以及查看稽核紀錄。</p>
+    <div id="gsi-button" class="adm-gsi"></div>
+    <p id="auth-status" class="adm-status" role="status"></p>
+</main>
+<main id="adm-app" class="adm-app" hidden>
+    <header class="adm-head">
+        <h1>學生系統管理</h1>
+        <button id="adm-logout" type="button" class="adm-btn">登出</button>
+    </header>
+    <p id="adm-msg" class="adm-msg" role="status"></p>
+    <section aria-labelledby="adm-resets-title">
+        <h2 id="adm-resets-title">重設密碼申請</h2>
+        <div id="adm-resets"></div>
+    </section>
+    <section aria-labelledby="adm-teachers-title">
+        <h2 id="adm-teachers-title">老師</h2>
+        <div id="adm-teachers"></div>
+    </section>
+    <section aria-labelledby="adm-delete-title">
+        <h2 id="adm-delete-title">刪除學生資料</h2>
+        <div id="adm-delete"></div>
+    </section>
+    <section aria-labelledby="adm-audit-title">
+        <h2 id="adm-audit-title">稽核紀錄（最近 200 筆）</h2>
+        <div id="adm-audit"></div>
+    </section>
+</main>
+<script type="module" src="src/admin/admin-app.js"></script>
+</body>
+</html>

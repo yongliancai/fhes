@@ -1,0 +1,22 @@
+// PM2 設定範本（複製成 /srv/fhes-student/ecosystem.config.cjs）。說明：docs/STUDENT-DEPLOY-GUIDE.md 第 4 節
+// 啟動：  pm2 start ecosystem.config.cjs && pm2 save
+// 環境變數從 fhes-student.env 讀取（node --env-file），這個檔案本身不含任何機密
+module.exports = {
+    apps: [{
+        name: 'fhes-student',
+        cwd: '/srv/fhes-student/app',
+        // PM2 直接執行 node（interpreter: 'none'）。server/main.mjs 只在 process.argv[1] 是它自己時才會監聽；
+        // PM2 預設的 fork 包裝會讓它啟動後什麼都不做（BUG-037）。node 路徑換成實際位置（`which node`）。
+        script: '/usr/bin/node',
+        args: '--env-file=/srv/fhes-student/fhes-student.env server/main.mjs',
+        interpreter: 'none',
+        instances: 1,                 // SQLite：只能一個程序
+        exec_mode: 'fork',
+        max_memory_restart: '400M',
+        autorestart: true,
+        restart_delay: 3000,
+        out_file: '/srv/fhes-student/logs/out.log',
+        error_file: '/srv/fhes-student/logs/error.log',
+        time: true,
+    }],
+};

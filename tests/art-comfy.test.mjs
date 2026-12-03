@@ -270,6 +270,33 @@ print('PASS')
     assert.equal(guided.originalPrompt, dog.prompt);
 });
 
+test('manifest-only generation preserves approved image bytes and excludes unapproved raw images', () => {
+    const root = sandbox();
+    try {
+        const code = `
+import importlib.util,sys
+from pathlib import Path
+from PIL import Image
+spec=importlib.util.spec_from_file_location('process','scripts/art-process.py')
+mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+base=Path(sys.argv[1]);mod.ROOT=base;mod.RAW=base/'art/raw';mod.OUT=base/'assets/creatures';mod.MANIFEST=base/'src/data/art-manifest.js'
+mod.OUT.mkdir(parents=True)
+for name in ['land-01_adult','ocean-07_adult','tech-10_adult']:
+    Image.new('RGB',(16,16),(190,80,60)).save(mod.OUT/(name+'.webp'),'WEBP')
+    Image.new('RGB',(1024,1024),(0,255,0)).save(mod.RAW/(name+'.png'))
+Image.new('RGB',(1024,1024),(0,255,0)).save(mod.RAW/'land-02_adult.png')
+before={p.name:p.read_bytes() for p in mod.OUT.glob('*.webp')}
+mod.main(manifest_only=True)
+assert before == {p.name:p.read_bytes() for p in mod.OUT.glob('*.webp')}
+text=mod.MANIFEST.read_text(encoding='utf-8')
+assert all(('export const '+name) in text for name in ['ART_ASSETS','BACKDROPS','PROPS'])
+assert "'land-01'" in text and "'land-02'" not in text
+print('PASS: protected image bytes unchanged')
+`;
+        assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code, root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), /PASS/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('candidate files never activate production art or replace SVG fallback', () => {
     assert.equal(artUrl('land-02', 0), null);
     assert.equal(artUrl('land-02', 3), null);

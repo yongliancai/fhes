@@ -2,7 +2,7 @@
 # 角色與道具：純色背景去背；背景板（bg-<世界>）：裁成 20:9，不去背。
 # 只處理 art/approved.json 列出的圖（人工核准才會上架）。
 # 用法：python scripts/art-process.py   （需要 Pillow：pip install pillow）
-import json, sys
+import argparse, json, sys
 from pathlib import Path
 from PIL import Image, ImageFilter
 
@@ -92,7 +92,7 @@ def kind_of(name):
     return 'prop'
 
 
-def main():
+def main(manifest_only=False):
     approved = json.loads((ROOT / 'art' / 'approved.json').read_text(encoding='utf-8'))['approved']
     OUT.mkdir(parents=True, exist_ok=True)
     assets, backdrops, props = {}, [], {}
@@ -100,7 +100,7 @@ def main():
         kind = kind_of(name)
         src = RAW / f'{name}.png'
         dst = OUT / f'{name}.webp'
-        if src.exists():
+        if src.exists() and not manifest_only:
             img = Image.open(src).convert('RGB')
             if kind == 'backdrop':
                 out = fit_backdrop(img)
@@ -137,4 +137,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--manifest-only', action='store_true', help='Regenerate the manifest from approved processed images without re-encoding them')
+    args = parser.parse_args()
+    main(manifest_only=args.manifest_only)

@@ -25,6 +25,22 @@ const makeRequester = ({ getToken, fetchFn }) => async (method, url, body) => {
     return r.status === 204 ? {} : r.json();
 };
 
+/**
+ * v6.3：換一台電腦登入時，自動找回「這個 App 替這位老師建立的」試算表，不必再貼網址。
+ * 用 Google Drive API files.list，權限仍是 drive.file：Google 只會列出本 App 建立或開啟過的檔案，
+ * 看不到老師雲端硬碟裡的其他檔案（不需要新增任何權限）。只讀取 id、名稱、修改時間。
+ */
+export const DRIVE_FILES = 'https://www.googleapis.com/drive/v3/files';
+export const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
+export const findAppSpreadsheets = async ({ getToken, fetchFn = globalThis.fetch.bind(globalThis) }) => {
+    const req = makeRequester({ getToken, fetchFn });
+    const q = `mimeType='${SHEET_MIME}' and trashed=false`;
+    const url = `${DRIVE_FILES}?q=${encodeURIComponent(q)}&fields=${encodeURIComponent('files(id,name,modifiedTime)')}&orderBy=${encodeURIComponent('modifiedTime desc')}&pageSize=20&spaces=drive`;
+    const out = await req('GET', url);
+    return (out.files || []).filter(f => f && /^[a-zA-Z0-9_-]{20,}$/.test(String(f.id || '')))
+        .map(f => ({ id: f.id, name: String(f.name || '（未命名）'), modifiedTime: f.modifiedTime ? Date.parse(f.modifiedTime) || 0 : 0 }));
+};
+
 /** 建立新的試算表（含所有工作表與標題列）；回傳 spreadsheetId */
 export const createSpreadsheet = async ({ title, getToken, fetchFn = globalThis.fetch.bind(globalThis), tables = SYNC_TABLES }) => {
     const req = makeRequester({ getToken, fetchFn });
