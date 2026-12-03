@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -23,8 +23,8 @@ function ctx() {
     return { prompts, plan, state, approved, candidates: [] };
 }
 
-function sandbox() {
-    const root = mkdtempSync(resolve(tmpdir(), 'fhes-comfy-test-'));
+function sandbox(parent = tmpdir()) {
+    const root = realpathSync(mkdtempSync(resolve(parent, 'fhes-comfy-test-')));
     assert.equal(root.startsWith(ROOT), false, 'ephemeral fixtures must not race the repository guardrails scanner');
     for (const dir of ['art/prompts', 'art/raw', 'assets/candidates', 'src/data']) mkdirSync(resolve(root, dir), { recursive: true });
     for (const file of ['art/prompts/prompts.json', 'src/data/art-manifest.js']) copyFileSync(resolve(ROOT, file), resolve(root, file));
@@ -415,6 +415,17 @@ test('a new output beneath an existing junction cannot escape the allowed worksp
         rmSync(root, { recursive: true, force: true });
         rmSync(outside, { recursive: true, force: true });
     }
+});
+
+test('temporary fixture roots resolve system temp aliases before strict path comparisons', () => {
+    const base = realpathSync(mkdtempSync(resolve(tmpdir(), 'fhes-temp-alias-')));
+    try {
+        const real = resolve(base, 'real'); mkdirSync(real);
+        const alias = resolve(base, 'alias'); symlinkSync(real, alias, 'junction');
+        const root = sandbox(alias);
+        assert.equal(root, realpathSync(root), 'fixture root must use the canonical location, including macOS temp aliases');
+        assert.equal(assertWithinDir('art/raw/inside/new.png', root), resolve(root, 'art/raw/inside/new.png'));
+    } finally { rmSync(base, { recursive: true, force: true }); }
 });
 
 test('a complete model .part file survives a crash before rename without another download', () => {

@@ -2,6 +2,14 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-006 — macOS OS-temp alias differed from the canonical sandbox root (2026-12-03)
+
+- **DETECT**: [promotion CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290), macOS verify **293/294**; Windows and Linux passed. Browser jobs were skipped because the required verify matrix failed. The failed run is retained and was not re-run.
+- **ROOT_CAUSE**: moving fixtures into OS temp exposed macOS's `/var` to `/private/var` alias. `assertWithinDir` correctly resolves real filesystem paths; the fixture helper returned the unresolved spelling, so the existing strict equality failed even for an allowed path. The junction escape rejection itself passed.
+- **FIX**: canonicalize the newly created sandbox root with `realpathSync` in both art fixture helpers. Keep the path-boundary function and both original assertions unchanged.
+- **PREVENT**: a new regression creates an actual directory alias/junction on every OS, builds a fixture through the alias, and requires a canonical root plus the exact permitted output path. It fails with the old helper even on Windows; no OS-specific skip, retry or timeout is added.
+- **PROVE**: old-helper mismatch reproduced with an actual Windows directory junction; fixed full local verification **295/295**, zero skipped. The new commit's CI is recorded in `docs/VERIFICATION.md`. No generation starts until the corrected commit is green.
+
 ## ART-005 — transient art test fixtures raced the repository guardrails scan (2026-12-03)
 
 - **DETECT / REPRODUCE**: promotion verification reached 293/294; `the real repository passes all guardrails` threw ENOENT reading a temporary `_comfy-test-…/art/approved.json` while the independent art test worker removed it.

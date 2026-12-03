@@ -1,5 +1,12 @@
 # Verification
 
+## Round 2 / promotion CI correction — ART-006
+
+- `a0438e5` [PR CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290): Windows/Linux verify **294/294**; macOS **293/294**, strict temp-path equality failed on the system `/var` alias. Browser jobs **NOT_VERIFIED / skipped by dependency**. Do not interpret this run as promotion acceptance.
+- Both fixture helpers now return `realpathSync(mkdtempSync(...))`. A real alias regression exercises the problem on Windows as well. Existing boundary/assertion/QC rules remain unchanged. The old helper mismatch was reproduced locally through an actual directory junction; canonicalization passed. Full local verify: **PASS 295/295**, zero skipped. Corrected CI: **NOT_VERIFIED (pending new commit)**.
+- Application files and browser tests are unchanged from the fully checked promotion parent (Chrome/Firefox/WebKit each 55/55); only unit fixture helpers, the alias regression and evidence change. The corrected CI will run all browser cases again before inference.
+- The user confirmed the sequence: local full checks → push to the same Draft branch → wait for that commit's CI → begin the bounded batch. New inference remains zero while fixing CI.
+
 ## Round 2 / phase 3 — human-approved dog promotion, 2026-12-03
 
 - Human authorization: the user approved the exact `84f974d` adult/young dog pair on 2026-12-03. `bg-land` remains pending. No other approval is inferred.
