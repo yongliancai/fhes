@@ -274,3 +274,25 @@ body.locked .app-screen, body.locked .modal, body.locked .record-overlay, body.l
 .stu-danger { margin: 18px 0 4px; border: 1px solid #ff6b6b; border-radius: 8px; padding: 8px 12px; }
 .stu-danger summary { cursor: pointer; color: #ff6b6b; font-weight: 600; }
 .btn.btn-danger { border: 1px solid #ff6b6b; color: #ff6b6b; background: transparent; }
+
+/* v6.4 作業卡片上的座號名單（投影用：只有座號）與延長時間 */
+.hw-todo { margin-top: 10px; border-radius: 10px; padding: 8px 10px; border: 1px solid var(--panel-border); }
+.hw-todo.needs { border-color: var(--gold); }
+.hw-todo-title { margin: 0 0 6px; font-weight: 800; color: var(--text-primary); }
+.hw-todo.needs .hw-todo-title { color: var(--gold); }
+.hw-seats { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.hw-seat { min-width: 2.4em; padding: 4px 6px; text-align: center; border-radius: 8px; font-weight: 900; font-size: 1.35em; line-height: 1.2;
+    font-variant-numeric: tabular-nums; border: 2px solid var(--text-secondary); color: var(--text-primary); }
+.hw-todo.needs .hw-seat { border-color: var(--gold); color: var(--gold); }
+.hw-seat.paused { border-style: dashed; opacity: 0.75; }
+.hw-seat.paused::after { content: "⏸"; font-size: 0.55em; margin-left: 2px; vertical-align: super; }
+.hw-seat-note { margin: 6px 0 0; font-size: 0.85em; color: var(--text-secondary); }
+.hw-cell small.paused { color: var(--gold); }
+.hw-extend { margin: 12px 0; padding: 10px 12px; border: 1px dashed var(--gold); border-radius: 12px; }
+.hw-extend h3 { margin: 0 0 6px; font-size: 1em; color: var(--gold); }
+.hw-ext-now { margin: 0 0 6px; font-weight: 700; }
+.hw-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.hw-pill { border: 1px solid var(--gold); background: transparent; color: var(--text-primary); border-radius: 999px; padding: 6px 12px; min-height: 36px; font: inherit; cursor: pointer; }
+.hw-pill.on { background: var(--gold); color: #1a1400; font-weight: 800; }
+.hw-ext-date { min-height: 36px; font-size: 16px; }
+.hw-ext-help { font-size: 0.85em; margin: 6px 0; }

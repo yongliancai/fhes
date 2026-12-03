@@ -84,6 +84,7 @@ export const projectRecords = (hwEvents, assignments = []) => {
         const rec = emptyRecord(evs[0].assignmentId, evs[0].studentId);
         for (const ev of evs) {
             rec.eventIds.push(ev.id);
+            if (ev.field !== 'submission' && ev.field !== 'correction') continue;   // v6.4 延長事件（extend）不改變繳交／訂正狀態
             if (ev.field === 'submission') {
                 if (!(ev.value in SUBMISSION)) { rec.invalid.push(ev.id); continue; }
                 const before = rec.submission;
@@ -281,7 +282,7 @@ export const lastUndoableBatch = (hwEvents, today) => {
     const undone = new Set(hwEvents.filter(e => e.undoOfBatch).map(e => e.undoOfBatch));
     let best = null;
     for (const e of hwEvents) {
-        if (!e.batchId || e.batchId.startsWith('undo-') || e.date !== today || undone.has(e.batchId)) continue;
+        if (!e.batchId || e.batchId.startsWith('undo-') || e.field === 'extend' || e.date !== today || undone.has(e.batchId)) continue;
         if (!best || e.ts > best.ts || (e.ts === best.ts && e.id > best.id)) best = e;
     }
     if (!best) return null;
