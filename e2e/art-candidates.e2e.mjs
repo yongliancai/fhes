@@ -37,17 +37,17 @@ test('candidate WebP pair and cropped backdrop render in the real zoo without ch
             css.rel = 'stylesheet'; css.href = '/src/ui/zoo.css';
             await new Promise((loaded, failed) => { css.onload = loaded; css.onerror = failed; document.head.append(css); });
             const heading = document.createElement('h1');
-            heading.textContent = 'FHES backdrop review — NOT APPROVED'; document.body.append(heading);
+            heading.textContent = 'FHES historical pilot rendering regression'; document.body.append(heading);
             const note = document.createElement('p');
-            note.textContent = 'Human-approved dog pair and cat baseline; backdrop remains review_pending in this isolated preview.';
+            note.textContent = 'Human-approved dog pair, cat baseline and land backdrop; historical review copies are substituted only in this isolated test context.';
             document.body.append(note);
             const { CATALOG } = await import('/src/data/catalog.js');
             const { createZoo } = await import('/src/ui/zoo.js');
             const dog = CATALOG.find(item => item.id === 'land-02');
             const cat = CATALOG.find(item => item.id === 'land-01');
             const zoo = createZoo({ world: 'land', actors: [
-                { item: dog, stage: 2, title: 'Adult candidate' },
-                { item: dog, stage: 0, title: 'Paired-test puppy' },
+                { item: dog, stage: 2, title: 'Approved adult dog' },
+                { item: dog, stage: 0, title: 'Approved puppy' },
                 { item: cat, stage: 2, title: 'Approved style baseline' },
             ], decorLevel: 0, label: 'Candidate environment', reducedMotion: () => true, onDetail: () => {}, onInteract: () => {} });
             zoo.el.style.cssText = 'width:100%;max-width:1200px';

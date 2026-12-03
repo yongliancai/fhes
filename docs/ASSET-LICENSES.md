@@ -15,7 +15,7 @@ Every visual asset shipped by the app is listed here with its origin and licence
 
 ## ComfyUI local pilot — 2026-12-01
 
-Historical pilot status: the three files originally entered review_pending, with the puppy restricted to a pairing experiment. **The user approved the revised adult dog and puppy from `84f974d` on 2026-12-03.** `bg-land` remains review_pending. Approval and promotion evidence below supersede the earlier pilot restriction for this exact dog pair only.
+Historical pilot status: the three files originally entered review_pending, with the puppy restricted to a pairing experiment. **The user approved the revised adult dog and puppy from `84f974d` on 2026-12-03, then approved bg-land from `f2373aa` on the same date.** Approval records supersede the pilot restrictions for these exact image hashes only.
 
 | Component | Official source | Licence / use |
 |---|---|---|
@@ -37,9 +37,14 @@ Apache-2.0 permits commercial model use subject to its terms; it does not prove 
 | `land-02_adult` / `assets/creatures/land-02_adult.webp` | 2026-12-02T04:06:58.073Z | `3ada4e4875c65f1e2d949f9a18f1c700d05ed151bc7e9089df2e6f36e03c9f46` | `63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb` |
 | `land-02_young` / `assets/creatures/land-02_young.webp` | 2026-12-02T04:11:47.867Z | `dce3c3a22b6edb73cdff60a947140a9433090623d308af0380f364f06ce455f0` | `b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525` |
 
-## Character content provenance
+## Human-approved land backdrop — round 3, 2026-12-03
+
+**使用者於 2026-12-03 核准** `f2373aa` 的 `bg-land`。Generated locally at **2026-12-01T09:30:37.572Z** with the pinned FLUX.2 Klein 4B FP8 / Qwen3 encoder / Klein VAE components (**Apache-2.0**), using the historical approved style references with their existing provenance notice retained. `assets/creatures/bg-land.webp` is the exact reviewed **1920×864 RGB, 43910-byte** 20:9 crop; reprocessing with existing QC reproduced identical bytes. PNG SHA `294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48`; WebP SHA `6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18`. Approval does not authorize main merge/deployment. Full provenance is in `art/approved.json`.
+
 
 2026-12-03 first-land attempt: `land-03_adult` generated locally with the same pinned Apache-2.0 components, then **rejected for wrong species / reference identity leakage**. It is not a shipped or pending candidate. PNG SHA `25140c3831cbfc85a6bbf27077bfa5b69490aabf390db355ad1ebe3d23f0d8d8`; rejected WebP SHA `351de3427c7b58a333332f189cb0f47b300b02ef10ffadadb22f5cc7db4f4bd2`. Images stay local; the public report contains metadata only. Public overview sheets display approved references and empty/rejected slots, not the failed output. Other five planned images were not generated. No new licence clearance/human approval is inferred.
+
+## Character content provenance
 
 - Land-world roster and rarities: confirmed by the user (see `src/data/catalog.js`, `confirm: 'U'`/`'UE'`).
 - Ocean / Sky / Tech / Prehistoric / Fantasy rosters: expert proposals from the 3.0 design document (`confirm: 'E'`), **not** individually approved by the user; teacher can review and adjust.

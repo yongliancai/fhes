@@ -1,5 +1,15 @@
 # FHES ComfyUI 試作 QA — 2026-12-01
 
+## 第 3 輪：bg-land 人工核准與升格（2026-12-03）
+
+**使用者於 2026-12-03 核准** `f2373aa` 的陸地背景。既有 QC 重新裁切後與已審 WebP 的 SHA 完全相同；透過 `art-process.py --promote-candidates bg-land` 核對人工紀錄、PNG/WebP SHA 及 1920×864 RGB，再直接複製審過位元組，由工具產生 BACKDROPS 清單。沒有手改 manifest，五張已核准角色 SHA 不變。角色仍檢查 512² RGBA，背景採獨立規格，沒有降低 QC 門檻。
+
+補上學生園區讀取核准背景的缺口：背景在原 SVG 棲地下方保留 fallback、圖片在動物與裝飾前插入，不覆蓋角色互動。沒有核准背景的世界仍用 SVG；圖片載入失敗時原 SVG 地面仍保留。真實學生頁使用合成 API/帳號，檢查背景 HTTP SHA、1920×864 解碼、圖層順序、20:9 顯示與成年／幼犬約 33.3%／24.7% 場景高度。桌機與手機截圖已目視確認狗站在前景草地，沒有額外裁切或站到池塘。
+
+定向 E2E **2/2 PASS**（含未核准世界與載入失敗 fallback）；完整 verify **296/296 PASS**；Chrome、Firefox、WebKit 各 **56/56 PASS**，零略過。CI **NOT_VERIFIED（待推送）**。截圖：`test-results/approved-bg-land-{adult,young}-{desktop,phone}-{chromium,firefox,webkit}.png`；公開 WebP：`assets/candidates/bg-land-student-{adult,young}-{desktop,phone}-round3.webp`，四種尺寸／階段皆已目視確認。下一階段水豚實驗尚未送出。
+
+實驗控制已由使用者確認：各組沿用原水豚 prompt 與 seed，使用同一份另存白底校準文字，只改參考圖。官方原生 ReferenceLatent 的本機 schema 只有 conditioning／latent，沒有參考強度欄位；第三組不以解析度或 CFG 充當參考強度，若工作流維持此介面即 SKIPPED。
+
 ## 2026-12-03：首批量產遇物種漂移，第一張即停輪
 
 在升格修正提交 `92eab14` 的 [CI 47047417057](https://github.com/yongliancai/fhes/actions/runs/47047417057) 全綠後才送出第一張。**本輪只新增 1 次推論、0 張合格候審**；原有 9 次歷史變成 10 次。水豚被生成成狗，依使用者的「風格漂移即停輪」規則停止，其餘五張未送出。沒有追加校準、重試、下一批或新人工核准。

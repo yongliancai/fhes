@@ -368,6 +368,37 @@ print('PASS promotion, rejection, idempotence and original-byte preservation')
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('human-approved backdrops promote exact opaque 20:9 bytes and reject a different aspect ratio', () => {
+    const root = sandbox();
+    try {
+        const code = `
+import importlib.util,sys,json,hashlib
+from pathlib import Path
+from PIL import Image
+spec=importlib.util.spec_from_file_location('process','scripts/art-process.py')
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+b=Path(sys.argv[1]);m.ROOT=b;m.RAW=b/'art/raw';m.OUT=b/'assets/creatures';m.MANIFEST=b/'src/data/art-manifest.js'
+raw=m.RAW/'bg-land.png';candidate=b/'assets/candidates/bg-land.webp'
+Image.new('RGB',(2048,1152),(100,160,70)).save(raw)
+digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+def register(size):
+    Image.new('RGB',size,(100,160,70)).save(candidate,'WEBP',quality=80)
+    record={'approvedBy':'user','approvedOn':'2026-12-03','sourceCommit':'f2373aa','rawSha256':digest(raw),'webpSha256':digest(candidate)}
+    (b/'art/approved.json').write_text(json.dumps({'approved':['bg-land'],'approvals':{'bg-land':record}}))
+    (b/'art/candidates.json').write_text(json.dumps({'candidates':[{'key':'bg-land','webp':'assets/candidates/bg-land.webp','rawSha256':digest(raw),'provenance':{'webpSha256':digest(candidate)},'validation':{'verify':'PASS','check-diff':'PASS'}}]}))
+register((1920,1080))
+try:m.promote_candidates(['bg-land']);raise AssertionError('wrong aspect accepted')
+except ValueError as e:assert 'expected reviewed' in str(e)
+assert not (m.OUT/'bg-land.webp').exists()
+register((1920,864));m.promote_candidates(['bg-land']);m.main(manifest_only=True)
+assert (m.OUT/'bg-land.webp').read_bytes()==candidate.read_bytes()
+assert 'export const BACKDROPS = Object.freeze(["land"])' in m.MANIFEST.read_text()
+print('PASS exact backdrop promotion and aspect rejection')
+`;
+        assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code, root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), /PASS exact backdrop/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('registered ComfyUI candidates have matching bytes, provenance and successful admission checks', () => {
     const candidates = JSON.parse(readFileSync(resolve(ROOT, 'art/candidates.json'), 'utf8')).candidates;
     for (const candidate of candidates.filter(c => c.provenance?.model === 'flux2-klein-4b-fp8-reference')) {

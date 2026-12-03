@@ -131,8 +131,11 @@ def promote_candidates(keys):
             raise ValueError(f'{key}: incomplete human approval record')
         with Image.open(src) as image:
             image.load()
-            if image.size != (SIZE, SIZE) or image.mode != 'RGBA':
-                raise ValueError(f'{key}: expected reviewed 512-square RGBA image')
+            backdrop = kind_of(key) == 'backdrop'
+            expected_size = (BG_W, round(BG_W * 9 / 20)) if backdrop else (SIZE, SIZE)
+            expected_mode = 'RGB' if backdrop else 'RGBA'
+            if image.size != expected_size or image.mode != expected_mode:
+                raise ValueError(f'{key}: expected reviewed {expected_size} {expected_mode} image')
         dst = OUT / (key + '.webp')
         if dst.exists() and dst.read_bytes() != data:
             raise ValueError(f'{key}: refusing to overwrite a different production asset')

@@ -1,5 +1,13 @@
 # Verification
 
+## Round 3 / approved bg-land promotion
+
+- User approved the exact `f2373aa` bg-land on 2026-12-03. Existing QC reprocessing **PASS**, byte-identical to reviewed WebP (`6ca948…7ca18`). Promotion tool now validates backdrop 1920×864 RGB separately from unchanged character 512² RGBA requirements; manifest generated through the tool. All five approved character hashes unchanged.
+- Added real student background rendering above retained SVG fallback and below decorations/animals. Focused production-image/fallback E2E **PASS 2/2**, checking HTTP SHA, decoded size, layer order, aspect ratio and dog proportions on desktop/phone. Screenshot positions are in QA.
+- `npm ci`: **PASS**, zero audit findings. Full verify **PASS 296/296**, zero skipped. Initial 295/296 exposed a legacy record-test sandbox copying the live approval list, which made its deliberately pending bg-land scenario approved; the sandbox now owns its historical three-baseline approval fixture. Original assertions and protected-record guard unchanged.
+- Full browser E2E: Chromium **56/56**, 236.51s; Firefox **56/56**, 321.37s; WebKit **56/56**, 449.37s. Zero skipped. All existing cases retained. Historical pilot preview labels now reflect the user's approvals; its assertions remain unchanged. Submission CI: **NOT_VERIFIED (pending push)**. No diagnostic/production inference has been submitted in this round.
+- Human-promotion scope audit **PASS**; automatic generation's protected-file rules unchanged. Compressed screenshot evidence: `assets/candidates/bg-land-student-{adult,young}-{desktop,phone}-round3.webp`.
+
 ## Round 2 / first land production round — stopped at the first image
 
 - Gate: `92eab14` CI **47047417057 PASS** confirmed before the first job. New API jobs **1/6**, run `ceb2fa73-ec94-4e67-b8cd-e6bc2b4c9c82`; history increased from 9 to 10. Only `land-03_adult` generated. Five later slots **NOT_GENERATED / NOT_VERIFIED**.

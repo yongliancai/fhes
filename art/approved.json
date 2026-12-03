@@ -5,7 +5,8 @@
     "ocean-07_adult",
     "tech-10_adult",
     "land-02_adult",
-    "land-02_young"
+    "land-02_young",
+    "bg-land"
   ],
   "approvals": {
     "land-02_adult": {
@@ -141,6 +142,59 @@
         "sampledPeakVramMiB": 7359,
         "attempt": 3,
         "calibrationId": "dog-proportions-20261202"
+      }
+    },
+    "bg-land": {
+      "approvedBy": "user",
+      "approvedOn": "2026-12-03",
+      "sourceCommit": "f2373aa261cffc2799b443e70f6f18aa797457e5",
+      "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+      "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+      "processing": "existing 20:9 crop verified; exact reviewed opaque WebP bytes",
+      "generatedAt": "2026-12-01T09:30:37.572Z",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-reference-v2",
+        "seed": 212290256541784,
+        "generatedAt": "2026-12-01T09:30:37.572Z",
+        "seconds": 18.58,
+        "width": 2048,
+        "height": 1152,
+        "promptSha256": "f7658d285d6d4ecef5f040ef65bec8248d15ebafe82a769eea3ac5fd8405a2f9",
+        "workflowSha256": "15f674fff7e65f5899f6ca3be9e7cc0280b8d84d6dd10cecd160758835d30d42",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "image": "fhes-b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d.png",
+            "sha256": "b82710190895f8210f1503d3af4bba49da22670a7f6c37d1be00b3b2d38e7b7d",
+            "source": "art/raw/style-references/land-01_adult.png",
+            "approvedSource": "assets/creatures/land-01_adult.webp",
+            "approvedSourceSha256": "22413de2dee817ee807a2baaf3cc6e7b4fb6722cf7e0a943eca1f199c2bc7fbd"
+          },
+          {
+            "image": "fhes-6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8.png",
+            "sha256": "6e750043ad85ea9fc9766c8f521518ace254db08c095de5d4d2016cf88b57ee8",
+            "source": "art/raw/style-references/ocean-07_adult.png",
+            "approvedSource": "assets/creatures/ocean-07_adult.webp",
+            "approvedSourceSha256": "f80c1442b165267aa6f44c588412b911e87ab33cf3a9fef7aa3a249feb7cd452"
+          },
+          {
+            "image": "fhes-493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61.png",
+            "sha256": "493070926da89fc1e70da2e1cf085f0d1bbd74ac55ba9ff424a87836b9896a61",
+            "source": "art/raw/style-references/tech-10_adult.png",
+            "approvedSource": "assets/creatures/tech-10_adult.webp",
+            "approvedSourceSha256": "f64e3e5c831b4bf8f52dd26e8f343810774a420caef426127ca696026821e591"
+          }
+        ],
+        "rawSha256": "294805457bd7e019cc2054b745c08c6b36f99dba3e29b9820653d837babbbb48",
+        "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18",
+        "sampledPeakVramMiB": 7176
       }
     }
   }

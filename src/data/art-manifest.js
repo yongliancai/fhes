@@ -6,6 +6,6 @@ export const ART_ASSETS = Object.freeze({
     'ocean-07': Object.freeze(["adult"]),
     'tech-10': Object.freeze(["adult"]),
 });
-export const BACKDROPS = Object.freeze([]);
+export const BACKDROPS = Object.freeze(["land"]);
 export const PROPS = Object.freeze({
 });

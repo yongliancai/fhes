@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-008 — student habitats did not consume approved backdrop assets (2026-12-03)
+
+- **DETECT**: user approved bg-land, but student sceneSVG only rendered its original procedural habitat and never read BACKDROPS.
+- **FIX**: add approved backdrop image between retained original SVG habitat and decor/animal layers. Preserve the original habitat as an image-load fallback and leave unapproved worlds on SVG.
+- **PREVENT / PROVE**: real student E2E checks approved background response SHA, 1920×864 decode, correct layer order, 20:9 layout, dog scale and ground position for both stages/viewport sizes. A separate browser test covers unapproved world and aborted-image fallback. Focused tests 2/2 PASS; full verification 296/296. Existing image-presence/visibility and SVG character assertions retained.
+- **RELATED FIXTURE FINDING**: historical pending-record scenarios now explicitly own their original three-approved-item fixture; later human backdrop approval no longer changes the scenario. No assertion or production guard was relaxed.
+
 ## ART-007 — approved dog references retained dog identity for a capybara request (2026-12-03)
 
 - **DETECT**: first production slot `land-03_adult` passed technical checks but visibly reproduced dog ears, muzzle, markings and tail. Original species is capybara. Seed 72785233836267, profile approved-dogs-v1, one new inference.

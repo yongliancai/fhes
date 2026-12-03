@@ -1,4 +1,5 @@
 // 六個世界的原創棲地場景（分層 SVG），以及全班里程碑裝飾。全部由程式繪製。
+import { BACKDROPS } from '../data/art-manifest.js';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElementNS(NS, tag);
@@ -63,11 +64,17 @@ export const SLOTS = [[110, 300, 0.9], [230, 318, 1], [350, 300, 0.85], [470, 32
 
 let seq = 0;
 /** 產生棲地 SVG：world、decorLevel（已達成的里程碑數） → { svg, layer }（layer 給角色放置） */
-export const sceneSVG = (world, { decorLevel = 0, label = '' } = {}) => {
+export const sceneSVG = (world, { decorLevel = 0, label = '', backdrops = BACKDROPS } = {}) => {
     const id = `sc${++seq}`;
     const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: `scene scene-${world}`, role: 'img', 'aria-label': label, preserveAspectRatio: 'xMidYMid slice' },
         el('defs', {}, grad(`${id}rb`, [[0, '#ff6b6b'], [0.25, '#ffd23f'], [0.5, '#39ff88'], [0.75, '#4aa3ff'], [1, '#b06cff']], false)),
         ...(SCENES[world] || SCENES.land)(id));
+    // Keep the original habitat beneath approved art, so missing/failed art retains the SVG scene.
+    if (backdrops.includes(world)) svg.append(el('image', {
+        class: 'scene-backdrop', href: `/assets/creatures/bg-${world}.webp`,
+        x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'xMidYMid meet',
+        'aria-hidden': 'true', 'pointer-events': 'none',
+    }));
     const decor = el('g', { class: 'scene-decor' });
     DECOR.slice(0, decorLevel).forEach(f => f(decor, id));
     svg.append(decor);

@@ -120,6 +120,14 @@ test('human-approved adult dog and puppy display real production pixels in the s
             const response = await S.context.request.get(A.url + href);
             assert.equal(response.status(), 200);
             assert.equal(createHash('sha256').update(await response.body()).digest('hex'), hashes[stage], 'actual served image matches human-reviewed bytes');
+            const backdrop = S.page.locator('.stu-scene .scene-backdrop');
+            await backdrop.waitFor({ state: 'visible' });
+            assert.equal(await backdrop.getAttribute('href'), '/assets/creatures/bg-land.webp');
+            const bgResponse = await S.context.request.get(A.url + '/assets/creatures/bg-land.webp');
+            assert.equal(bgResponse.status(), 200);
+            assert.equal(createHash('sha256').update(await bgResponse.body()).digest('hex'), '6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18', 'served background matches user-approved f2373aa bytes');
+            assert.deepEqual(await backdrop.evaluate(async el => { const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return [im.naturalWidth, im.naturalHeight]; }), [1920, 864]);
+            assert.equal(await backdrop.evaluate(el => Boolean(el.compareDocumentPosition(el.closest('svg.scene').querySelector('.scene-creatures')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'backdrop stays behind the animals');
             assert.equal(await S.page.locator('.stu-scene .scene-actor .creature-img').count(), 2, 'approved cat and dog use images');
             assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved capybara retains SVG fallback');
             for (const [device, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 812 }]]) {
@@ -138,12 +146,40 @@ test('human-approved adult dog and puppy display real production pixels in the s
                 });
                 assert.deepEqual(visible.size, [512, 512]);
                 assert.ok(visible.shown && visible.inViewport && visible.width > 20 && visible.height > 20, JSON.stringify(visible));
+                const proportions = await image.evaluate(el => {
+                    const dog = el.getBoundingClientRect(), bg = document.querySelector('.stu-scene .scene-backdrop').getBoundingClientRect();
+                    return { dogHeight: dog.height / bg.height, foot: (dog.bottom - bg.top) / bg.height, aspect: bg.width / bg.height };
+                });
+                assert.ok(Math.abs(proportions.aspect - 20 / 9) < 0.01);
+                assert.ok(Math.abs(proportions.dogHeight - (stage === 'young' ? 0.74 / 3 : 1 / 3)) < 0.01, JSON.stringify(proportions));
+                assert.ok(proportions.foot > 0.75 && proportions.foot < 0.95, 'dog feet remain in the foreground ground area');
                 assert.deepEqual(await overflow(S.page), []);
                 await S.snap(`approved-dog-${stage}-${device}-${ENGINE}`);
+                await S.snap(`approved-bg-land-${stage}-${device}-${ENGINE}`);
             }
             assert.deepEqual(S.errors.filter(e => !/status of 401/.test(e)), []);
         } finally { await S.context.close(); }
     }
+});
+
+test('unapproved worlds keep SVG habitats and a failed approved backdrop leaves its SVG fallback visible', async () => {
+    const { url, browser } = await setup();
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+        await page.goto(url + 'tests/fixtures/backup-v4.json');
+        const result = await page.evaluate(async () => {
+            const { sceneSVG } = await import('/src/art/scenes.js');
+            const plain = sceneSVG('land', { backdrops: [] }).svg;
+            const ocean = sceneSVG('ocean').svg;
+            return { plainImages: plain.querySelectorAll('image').length, oceanImages: ocean.querySelectorAll('image').length, hasOriginalGround: plain.querySelectorAll('path').length > 0 };
+        });
+        assert.deepEqual(result, { plainImages: 0, oceanImages: 0, hasOriginalGround: true });
+        await context.route('**/assets/creatures/bg-land.webp', route => route.abort());
+        await page.evaluate(async () => { const { sceneSVG } = await import('/src/art/scenes.js'); document.body.replaceChildren(sceneSVG('land').svg); });
+        assert.ok(await page.locator('svg.scene > path').count() > 0, 'original SVG ground remains beneath a failed image');
+        assert.equal(await page.locator('svg.scene > path').first().isVisible(), true);
+    } finally { await context.close(); }
 });
 
 test('teacher: connect, issue accounts (shown once), publish; student: first login, password change, sees only own data', async () => {

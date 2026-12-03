@@ -38,7 +38,8 @@ const makeSandbox = (name) => {
     mkdirSync(resolve(dir, 'assets/candidates'), { recursive: true });
     mkdirSync(resolve(dir, 'src/data'), { recursive: true });
     copyFileSync(resolve(ROOT, 'art/prompts/prompts.json'), resolve(dir, 'art/prompts/prompts.json'));
-    copyFileSync(resolve(ROOT, 'art/approved.json'), resolve(dir, 'art/approved.json'));
+    // These recovery scenarios deliberately start before later human promotions.
+    writeFileSync(resolve(dir, 'art/approved.json'), JSON.stringify({ approved: ['land-01_adult', 'ocean-07_adult', 'tech-10_adult'] }));
     copyFileSync(resolve(ROOT, 'src/data/art-manifest.js'), resolve(dir, 'src/data/art-manifest.js'));
     writeFileSync(resolve(dir, 'art/candidates.json'), JSON.stringify({ _note: 'test', updatedAt: '', candidates: [] }, null, 2) + '\n');
     return dir;
