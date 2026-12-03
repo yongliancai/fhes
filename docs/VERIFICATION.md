@@ -1,5 +1,12 @@
 # Verification
 
+## Round 3 / report submission infrastructure correction — ART-013
+
+- `eaa80ab` PR **47149556149 FAIL**, push **47149542454 FAIL**. Windows/Linux PR verify each **309/309 PASS**; macOS queued for roughly 15 minutes, then cancelled without a runner (`runner_id=0`), browser jobs skipped. GitHub check annotations explicitly identify hosted runner acquisition failure and ARM capacity. Not counted as green; no rerun requested.
+- Previous `b962547` green macOS image was 26.7.2 ARM64. Pin the same macOS major version to official standard **macos-26-intel**, retaining required three-platform verify, Python/Pillow and every browser/test/diagnostic step. This is a concrete pool/architecture change; current-head ARM execution remains **NOT_VERIFIED**, not inferred from Intel or previous-head success. No quality threshold/assertion/timeout/retry change and no new inference.
+- Local checks and new submission CI are reported below / in final PR checks. No additional local browser repetition is needed for a runner-label/documentation-only change; prior full runs remain recorded, and CI again requires every browser suite.
+- Runner-fix local verify **303/303 PASS**, zero skipped, 19.68s; diff whitelist and whitespace checks **PASS**. Workflow diff changes only the required macOS label/comment; no step/test/assertion/timeout is removed or weakened. New submission CI is **NOT_VERIFIED before push**; final user/PR report records its actual completion.
+
 ## Round 3 / diagnostic conclusion — stopped without production (2026-12-04)
 
 - Green gate **PASS**: `b962547`, PR **47143101275**, push **47143084685**. PR test merge `796d870` contains main `e339a05` v6.4; three OS verify each **308/308**, three browsers each **58/58**, zero skipped. Both responsiveness diagnostics and WebKit reduced-motion **58/58** passed. Push checks cover the branch's **302/302**, browser **57/57**. This explains the CI/local count difference; no actual main merge or deployment occurred.

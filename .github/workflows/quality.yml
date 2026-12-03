@@ -12,7 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # ART-013: macos-latest currently selects ARM64; the hosted ARM pool
+        # failed to allocate a runner. Keep required macOS 26 coverage on the
+        # documented standard Intel pool, without changing any test or step.
+        os: [ubuntu-latest, windows-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

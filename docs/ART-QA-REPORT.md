@@ -2,6 +2,8 @@
 
 ## 第 3 輪結案：背景已升格；無可行水豚方法，停止量產（2026-12-04）
 
+報告提交 `eaa80ab` 的 PR CI **47149556149**／push **47149542454** 因 GitHub macOS ARM 容量不足，排隊約 15 分鐘仍未取得 runner 而失敗；Linux／Windows 各 309/309 通過，macOS 與下游瀏覽器不得視為已驗證。ART-013 保留三平台全部檢查，改用同 macOS 26 主版本的官方標準 Intel pool；新提交當前 ARM 執行仍標 NOT_VERIFIED，不重跑舊失敗執行、不再生圖。最終新 CI 結果見 PR／本輪回報。
+
 **STOPPED_NO_FEASIBLE_METHOD**。`bg-land` 已依使用者 2026-12-03 核准升格。修正提交 `b962547` 的 [PR CI 47143101275](https://github.com/yongliancai/fhes/actions/runs/47143101275) 與 [push CI 47143084685](https://github.com/yongliancai/fhes/actions/runs/47143084685) 全綠後才送出實驗。PR 暫存測試合併版本 `796d870` 包含工作中較新的 main `e339a05`（v6.4），三平台 verify 各 **308/308**，三瀏覽器各 **58/58**；WebKit reduced-motion 對照 **58/58**、回應速度診斷通過。本機分支 verify **302/302**、完整瀏覽器各 **57/57**，數量差異為 main 新增測試。PR 保持 Draft，沒有實際合併或部署。
 
 實驗僅 **2 次新推論**（A/B 各一次，總上限六次／每組上限兩次），不做無變數的相同 seed 重複抽樣。兩組保留完全相同的原始水豚 prompt、seed **72785233836267**、另存白底文字、3 個固定模型、1024²、4 steps、Euler、CFG 1、共同白底後製。原 prompt SHA `4c5691319b15d301d9802d059b7bfc7e58685db0d85e18300ef857252b5e0e6b`；實際 conditioning text SHA `64df283a355e1e54ac730f2f29f4aa4bad087cb6266307b75a9b3757ba61438f`。API history 與存檔 workflow 逐項相同；排除參考鏈與輸出檔名前綴後，兩圖實際模型輸入 deep-equal，唯一模型變數確實是參考圖。

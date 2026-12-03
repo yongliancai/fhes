@@ -2,6 +2,14 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-013 — hosted macOS ARM capacity prevented a runner from starting (2026-12-04)
+
+- **DETECT**: report `eaa80ab`, [PR CI 47149556149](https://github.com/yongliancai/fhes/actions/runs/47149556149) and push **47149542454** both failed after roughly 15 minutes waiting for macOS. Linux/Windows PR verify **309/309 PASS** each; macOS cancelled with runner_id 0 / empty runner_name, dependent browsers skipped. No test executed on that macOS job. Failed runs retained, not rerun.
+- **ROOT_CAUSE**: check-run annotations say “The job was not acquired by Runner of type hosted even after multiple attempts” and identify macOS ARM capacity constraints. Previous green gate used macos-26-arm64 / OS 26.7.2, so this is runner allocation, not an observed code regression. It does not count as a passed macOS run.
+- **FIX**: select the official standard `macos-26-intel` pool, retaining macOS major version 26, required Windows/Linux/macOS verify, Python/Pillow steps and every existing test/browser/BUG-032 diagnostic. No timeout, retry, skip or continue-on-error change. This changes CPU architecture; the report-only regression on ARM for this new head remains **NOT_VERIFIED**. Earlier gate's ARM results remain historical evidence, not substitute acceptance.
+- **SOURCE / COST**: [official standard runner table](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) lists macos-26-intel and states standard runners are free for public repositories. No paid larger runner, self-hosted machine or cloud GPU is added.
+- **PROVE**: review of the workflow diff confirms only runner selection/comment changed. Local verify and the new commit's actual three-OS/browser CI results are recorded in VERIFICATION / final PR report. No regeneration or automatic approval.
+
 ## ART-012 — controlled capybara requests still fail species/proportions and flat-white QC (2026-12-04)
 
 - **DETECT / REPRODUCE**: after green `b962547` CI, original prompt/seed and common white calibration fixed, A no-reference and B approved-background reference each generated once. Actual history equals saved graphs; normalized A/B graphs differ only by reference chain. No dog identity copied, but both have upright large-headed/visible-tail anatomy and two-tone green/white backgrounds. Original deviation threshold 45 rejects 231.4 / 243.28; foreground mask includes the green plate at the frame.
