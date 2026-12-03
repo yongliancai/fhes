@@ -5,11 +5,13 @@
 //   - 每累計 hours（預設 24）小時的上課時間，自動加一顆愛心；一直沒改就每天再加一顆。
 //   - 之後補交或訂正，已經加的愛心保留（老師可以手動消除）。
 //   - 只計算 since（啟用時間）之後「才開始」的等待；升級或重新開啟前就已經是未繳交的不追溯（BUG-028）。封存的作業不再加。
+//   - v6.4：老師「延長時間」的期間不計時（src/core/hw-extend.js）；延長結束後接著原本累計的時間繼續算，延長前已加的愛心不收回。
 //   - 後來收到「更早」的登記（例如小老師在老師開電腦前就登記了繳交），已加但其實不該加的愛心會被撤回（BUG-027，withdrawnHomeworkHearts）。
 // 每顆愛心的 id 是固定的（由開始狀態的事件 id ＋第幾顆組成）：多台裝置、重複執行都不會重複加；
 // 老師撤銷或刪除後也不會再自動加回來（呼叫端用所有既有事件 id 判斷）。
 import { localDate, addDays } from './dates.js';
 import { SUBMISSION, CORRECTION, simpleOf, DEFAULT_HW_AUTO_HEART } from './homework.js';
+import { extensionWindows } from './hw-extend.js';
 
 const TZ_OFFSET_MS = 8 * 3600_000;                     // 台灣沒有日光節約時間
 export const MAX_DAYS_SCANNED = 800;
@@ -29,11 +31,23 @@ export const autoHeartConfig = (cls) => {
     };
 };
 
+/** [s, e) 扣掉暫停區間後剩下的片段（pauses 依開始時間排序） */
+const minusPauses = (s, e, pauses) => {
+    let segs = [[s, e]];
+    for (const p of pauses) {
+        if (p.end <= s || p.start >= e) continue;
+        segs = segs.flatMap(([a, b]) => (p.end <= a || p.start >= b) ? [[a, b]] : [[a, Math.min(b, p.start)], [Math.max(a, p.end), b]].filter(([x, y]) => y > x));
+    }
+    return segs;
+};
+
 /**
  * 從 from 到 upto，每累計 periodMs 的「上課日時間」產生一個時刻。
+ * pauses：[{ start, end }] 延長（暫停）區間，這段時間不計時。
  * 回傳時刻陣列（第 1 顆、第 2 顆…）
  */
-export const accrualTimes = (from, upto, periodMs, holidays = new Set()) => {
+export const accrualTimes = (from, upto, periodMs, holidays = new Set(), pauses = []) => {
+    const ps = [...pauses].filter(p => p.end > p.start).sort((a, b) => a.start - b.start);
     const out = [];
     if (!(upto > from) || !(periodMs > 0)) return out;
     let acc = 0; let ds = localDate(from);
@@ -42,9 +56,11 @@ export const accrualTimes = (from, upto, periodMs, holidays = new Set()) => {
         const s = Math.max(from, dayStart(ds)); const e = Math.min(upto, dayStart(next));
         if (s >= upto) break;
         if (e > s && isSchoolDay(ds, holidays)) {
-            let t = s;
-            while (acc + (e - t) >= periodMs) { t += periodMs - acc; acc = 0; out.push(t); }
-            acc += e - t;
+            for (const [ss, se] of minusPauses(s, e, ps)) {
+                let t = ss;
+                while (acc + (se - t) >= periodMs) { t += periodMs - acc; acc = 0; out.push(t); }
+                acc += se - t;
+            }
         }
         ds = next;
     }
@@ -101,10 +117,11 @@ export const dueHomeworkHearts = ({ cls, hwEvents, assignments, studentIds, exis
     const out = [];
     for (const evs of cells.values()) {
         const { assignmentId, studentId } = evs[0];
+        const pauses = extensionWindows(evs);
         for (const iv of pendingIntervals(evs)) {
             if (iv.start < cfg.since) continue;
             const to = Math.min(iv.end ?? now, now);
-            accrualTimes(iv.start, to, period, cfg.holidays).forEach((t, i) => {
+            accrualTimes(iv.start, to, period, cfg.holidays, pauses).forEach((t, i) => {
                 const id = heartId(iv.startId, i + 1);
                 if (!existingIds.has(id)) out.push({ id, assignmentId, studentId: String(studentId), state: iv.state, accruedAt: t, n: i + 1 });
             });

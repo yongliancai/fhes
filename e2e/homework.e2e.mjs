@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dueHomeworkHearts } from '../src/core/hw-hearts.js';
 import { localDate } from '../src/core/dates.js';
-import { openApp, teardown, importFile, fixturePath, fixture, shot, OUT, cardVal } from './helpers.mjs';
+import { openApp, teardown, importFile, fixturePath, fixture, shot, OUT, cardVal, axe } from './helpers.mjs';
 import { reloadAndSignIn } from './helpers.mjs';
 import { strayNullTexts } from './helpers.mjs';
 
@@ -198,6 +198,99 @@ test('v6.2 overdue homework adds a heart per school day automatically, once, and
         // 歷程顯示記錄人＝自動
         await page.click('.nav-tab[data-tab="history"]');
         await page.waitForFunction(() => /自動（作業逾期）/.test(document.body.textContent));
+        assert.deepEqual(app.errors, []);
+    } finally { await app.close(); }
+});
+
+// ---------------------------------------------------------------- v6.4：投影列出座號、延長時間（暫停自動愛心）
+const seatsOf = (page, kind) => page.locator(`.hw-card:has(.hw-title:text-is("L9 延長")) .hw-todo.${kind} .hw-seat`).allTextContents();
+const pausedSeats = (page) => page.locator('.hw-card:has(.hw-title:text-is("L9 延長")) .hw-seat.paused').allTextContents();
+test('v6.4 projection lists seat numbers to correct / hand in; the teacher can extend time for one, several or the whole class', async () => {
+    const app = await openApp();
+    const { page } = app;
+    try {
+        await openHomework(page);
+        await teacher(page);
+        await addAssignment(page, '國習', 'L9 延長');
+        await cell(page, '代號甲').click(); await page.click('#hw-cell-modal [data-simple="needs"]');
+        await page.waitForFunction(() => !document.querySelector('#hw-cell-modal.visible'));
+        await cell(page, '代號丙').click(); await page.click('#hw-cell-modal [data-simple="missing"]');
+        await page.waitForFunction(() => !document.querySelector('#hw-cell-modal.visible'));
+        // 投影模式：只有座號，沒有姓名
+        await page.click('#hw-view-toggle');
+        assert.deepEqual(await seatsOf(page, 'needs'), ['1']);
+        assert.deepEqual(await seatsOf(page, 'missing'), ['3']);
+        assert.match(await page.textContent('.hw-card:has(.hw-title:text-is("L9 延長")) .hw-todo.needs'), /還沒訂正 1 人/);
+        const publicText = await page.textContent('#homework-tab');
+        for (const nm of NAMES) assert.ok(!publicText.includes(nm), `projection view must not show ${nm}`);
+        assert.deepEqual(await axe(page, '.hw-card'), []);
+        await shot(page, 'v64-homework-seats');
+        // 單一學生延長：丙（未繳交）生病 +2 天
+        await teacher(page);
+        await cell(page, '代號丙').click();
+        assert.match(await page.textContent('#hw-cell-modal .hw-extend'), /延長時間/);
+        assert.equal(await page.locator('#hw-cell-modal [data-ext-cancel]').count(), 0, 'nothing to cancel yet');
+        await page.click('#hw-cell-modal .hw-pill[data-reason="生病"]');
+        assert.equal(await page.getAttribute('#hw-cell-modal .hw-pill[data-reason="生病"]', 'aria-pressed'), 'true');
+        await page.click('#hw-cell-modal [data-ext-days="2"]');
+        await page.waitForFunction(() => !document.querySelector('#hw-cell-modal.visible'));
+        assert.match(await cell(page, '代號丙').textContent(), /⏸ 到/);
+        assert.match(await cell(page, '代號丙').textContent(), /未繳交/, 'the state itself does not change');
+        await page.click('#hw-view-toggle');
+        assert.deepEqual(await pausedSeats(page), ['3']);
+        assert.match(await page.textContent('.hw-card:has(.hw-title:text-is("L9 延長"))'), /暫時不會加愛心/);
+        // 再打開：顯示目前延長到什麼時候；取消延長
+        await teacher(page);
+        await cell(page, '代號丙').click();
+        assert.match(await page.textContent('#hw-cell-modal .hw-ext-now'), /目前延長到 .*（生病）/);
+        await shot(page, 'v64-homework-extend-cell');
+        await page.click('#hw-cell-modal [data-ext-cancel]');
+        await page.waitForFunction(() => !document.querySelector('#hw-cell-modal.visible'));
+        assert.doesNotMatch(await cell(page, '代號丙').textContent(), /⏸/);
+        // 歷程看得到延長與取消
+        await page.click('.hw-matrix button.linkish:text-is("代號丙")');
+        await page.waitForSelector('#hw-student-modal.visible');
+        const hist = await page.textContent('#hw-student-modal tbody');
+        assert.match(hist, /延長/); assert.match(hist, /取消延長/);
+        await page.click('#hw-student-modal .modal-actions .btn');
+        // 批次：甲、乙一起 +1 天
+        await rowCheckbox(page, '代號甲').check();
+        await rowCheckbox(page, '代號乙').check();
+        await page.click('.hw-batch [data-batch="extend"]');
+        await page.waitForSelector('#hw-extend-modal.visible');
+        assert.match(await page.textContent('#hw-extend-modal h2'), /已勾選 2 人/);
+        await page.click('#hw-extend-modal [data-ext-days="1"]');
+        await page.waitForFunction(() => !document.querySelector('#hw-extend-modal.visible'));
+        assert.match(await cell(page, '代號甲').textContent(), /⏸/);
+        assert.match(await cell(page, '代號乙').textContent(), /⏸/);
+        assert.doesNotMatch(await cell(page, '代號丙').textContent(), /⏸/);
+        assert.equal(await page.locator('#hw-undo-batch').isDisabled(), true, 'an extension is not offered as "undo last batch"');
+        // 整份作業全班延長到指定日期
+        const day = localDate(Date.now() + 6 * 86400_000);
+        await page.click('.hw-card:has(.hw-title:text-is("L9 延長")) [data-extend-all]');
+        await page.waitForSelector('#hw-extend-modal.visible');
+        assert.match(await page.textContent('#hw-extend-modal h2'), /全班（3 人）/);
+        assert.match(await page.textContent('#hw-extend-modal .hw-ext-now'), /2 位已經在延長中/);
+        await page.fill('#hw-extend-modal .hw-ext-date', day);
+        await page.click('#hw-extend-modal [data-ext-date]');
+        await page.waitForFunction(() => !document.querySelector('#hw-extend-modal.visible'));
+        for (const nm of NAMES) assert.match(await cell(page, nm).textContent(), new RegExp(`⏸ 到 ${Number(day.slice(5, 7))}/${Number(day.slice(8))}$`));
+        // 設定：關掉座號名單 → 投影只剩匿名統計；重新整理後仍關閉
+        await page.click('#hw-settings');
+        assert.equal(await page.isChecked('#hw-show-seats'), true, 'on by default');
+        await page.uncheck('#hw-show-seats');
+        await page.click('#hw-settings-ok');
+        await page.click('#hw-view-toggle');
+        assert.equal(await page.locator('.hw-todo').count(), 0);
+        assert.match(await page.textContent('.hw-banner.public'), /只顯示匿名統計/);
+        await reloadAndSignIn(page);
+        await page.click('.class-card:has(h3:text-is("測試五一班"))');
+        await page.click('.nav-tab[data-tab="homework"]');
+        await page.waitForSelector('#homework-tab .hw-banner');
+        assert.equal(await page.locator('.hw-todo').count(), 0, 'setting persisted');
+        await teacher(page);
+        assert.match(await cell(page, '代號丙').textContent(), /⏸/, 'extension persisted');
+        assert.deepEqual(await strayNullTexts(page), [], 'no stray "null" text (BUG-007)');
         assert.deepEqual(app.errors, []);
     } finally { await app.close(); }
 });

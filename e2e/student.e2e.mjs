@@ -169,6 +169,7 @@ test('student zoo: care is decided by the server (3 per day), names with HTML st
     assert.deepEqual(await overflow(S.page), [], 'growth page fits at 320px');
     await S.page.click('.stu-tab[data-tab="homework"]');
     await S.page.waitForSelector('.stu-hw');
+    assert.match(await S.page.textContent('.stu-hw-alert'), /你有 1 項要訂正/, 'v6.4 reminder at the top of 我的作業');
     assert.deepEqual(await overflow(S.page), [], 'homework page fits at 320px');
     await S.page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await S.page.isVisible('.stu-badge[data-state="submitted"]:text("繳交")'));
