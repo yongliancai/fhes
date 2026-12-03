@@ -1,0 +1,2 @@
+# Art QC and transparent WebP processing; no GPU packages required in CI.
+Pillow==13.0.0

@@ -1,5 +1,118 @@
 # Verification
 
+## Round 3 / report submission infrastructure correction — ART-013
+
+- `eaa80ab` PR **47149556149 FAIL**, push **47149542454 FAIL**. Windows/Linux PR verify each **309/309 PASS**; macOS queued for roughly 15 minutes, then cancelled without a runner (`runner_id=0`), browser jobs skipped. GitHub check annotations explicitly identify hosted runner acquisition failure and ARM capacity. Not counted as green; no rerun requested.
+- Previous `b962547` green macOS image was 26.7.2 ARM64. Pin the same macOS major version to official standard **macos-26-intel**, retaining required three-platform verify, Python/Pillow and every browser/test/diagnostic step. This is a concrete pool/architecture change; current-head ARM execution remains **NOT_VERIFIED**, not inferred from Intel or previous-head success. No quality threshold/assertion/timeout/retry change and no new inference.
+- Local checks and new submission CI are reported below / in final PR checks. No additional local browser repetition is needed for a runner-label/documentation-only change; prior full runs remain recorded, and CI again requires every browser suite.
+- Runner-fix local verify **303/303 PASS**, zero skipped, 19.68s; diff whitelist and whitespace checks **PASS**. Workflow diff changes only the required macOS label/comment; no step/test/assertion/timeout is removed or weakened. New submission CI is **NOT_VERIFIED before push**; final user/PR report records its actual completion.
+
+## Round 3 / diagnostic conclusion — stopped without production (2026-12-04)
+
+- Green gate **PASS**: `b962547`, PR **47143101275**, push **47143084685**. PR test merge `796d870` contains main `e339a05` v6.4; three OS verify each **308/308**, three browsers each **58/58**, zero skipped. Both responsiveness diagnostics and WebKit reduced-motion **58/58** passed. Push checks cover the branch's **302/302**, browser **57/57**. This explains the CI/local count difference; no actual main merge or deployment occurred.
+- Only after that gate: new API history **10→12**, exactly **two diagnostic inferences**, A/B one each, **zero production inferences/candidates/new approvals**. Original prompt/conditioning text/seed/models/settings match. Both actual API graphs match history and, after reference-chain/save-prefix normalization, deep-equal each other. JSON audit **PASS**; all **11 protected-file SHA values unchanged**, queue empty.
+- Both raw images are 1024² and fail the unchanged background deviation threshold (231.4 / 243.28 versus 45). Visually not copied dogs, but upright large heads/visible tails fail intended adult capybara anatomy/proportions. No transparent WebP is admitted. C skipped because actual native ReferenceLatent has no strength control. All six production slots **NOT_VERIFIED / NOT_GENERATED**.
+- Each diagnostic executes full local verify and check-diff **PASS**. Negative adoption of a failed diagnostic returns a refusal before candidate/selection writes. Production remains blocked. No OOM/model/API incident on real hardware; lost-receipt/OOM behavior is verified by a synthetic HTTP regression, not a real-hardware fault injection.
+- Full local original metadata/PNG/API/UI graphs/QC are in ignored experiment storage; existing pipeline-state and generation-log point to that ledger. Canonical round-two rejected image/metadata are retained as history. Public report includes compressed labelled comparison evidence only, not raw PNG/model/private paths. Both raw controls, control sheet and dark production-status sheet visually reviewed; light sheet check and final verification below.
+- New report regression checks that old rejected capybara pixels/time cannot appear as this round's production evidence. No changes to application logic, workflow generation, model controls, QC acceptance, prior tests/timeout/diagnostics after the green gate; only report rendering, its regression and evidence change.
+- Final local verification **303/303 PASS**, zero skipped, 19.49s; check-diff **PASS**, history/protected-file audit **PASS**, Git whitespace check **PASS**. Light/dark status sheets and control comparison visually reviewed. The added regression verifies the report does not reuse round-two rejected pixels/time as round-three production evidence. Application/browser test code is identical to green `b962547`; final edits only affect reports, report rendering and its unit regression. Full three-browser acceptance remains the runs above; CI will execute all cases again for this report commit.
+- At report-commit creation, its new submission CI is **NOT_VERIFIED (not yet pushed)**. Post-push execution IDs/results are recorded in the final user report and [Draft PR #3 checks](https://github.com/yongliancai/fhes/pull/3/checks); no pending run is claimed as passed here. Production intentionally remains stopped; no next batch starts before a new feasible method and user review.
+
+## Round 3 / CI correction and controlled-reference preflight
+
+- Promotion `bab645d` [CI 47129624968](https://github.com/yongliancai/fhes/actions/runs/47129624968) **FAIL**: formal WebKit 56/57, collection badge contrast during a finite fade. Verify matrix / Chrome / Firefox passed. Reduced-motion diagnostic 57/57 does not replace formal acceptance. Retain the failed run; no rerun requested. ART-009 records root cause and correction.
+- Await actual finite active-screen animation completion before unchanged axe checks. Regression deliberately restarts the real fade at two seconds and requires the final opacity plus original contrast rule. Focused WebKit **2/2 PASS**. Initial regression setup failed because it attempted a class tab while still on the dashboard; setup now enters the synthetic class, with assertions unchanged.
+- Full local verify **302/302 PASS**, zero skipped. Controlled-profile/quota/selection/white-matte focused tests **5/5 PASS**; Python modules compile. Added HTTP-fixture lost-receipt/OOM regression exposed ART-010 (301/302), fixed without changing assertions: one POST, no blind retry, retained OOM category and unchanged approvals/candidates. Original prompts/catalogue identities, model lock, approved assets, manifest, all QC thresholds and original assertions unchanged.
+- Reference controls are not generated yet. Original water-capybara prompt and seed fixed, common separately saved white calibration. A/B API model-input difference is tested to be the reference chain only. No-strength dog arm is explicitly SKIPPED based on native schema. Admission to production is blocked until a successful engineering species/style selection exists; this is not final human approval.
+- White-matte synthetic comparison: legacy distance keying erases an enclosed white highlight; border-connected neutral-white matte preserves that highlight and cream/blue foreground, removes outer white, rejects a green plate and leaves source RGB bytes unchanged. Both arms share this same postprocessor. Actual generated edges **NOT_VERIFIED** until trials run.
+- Full three-browser results and corrected submission CI are recorded below when completed. New inference count remains zero before the green-CI gate.
+
+- Chromium full **57/57 PASS**, 246.38s; Firefox full **57/57 PASS**, 323.53s. WebKit contrast fix passed, but a separate existing P3 login race caused **56/57 FAIL**, 485.63s. An unmodified diagnostic P3 alone passed, not acceptance. ART-011 deterministically proves that generic Google-button visibility is not logout completion; test now waits for the actual login form. Original assertions unchanged; scoped regression passes. Full WebKit after the actual fix is pending. Chromium/Firefox only change this test's readiness setup; its focused checks are rerun on both engines.
+
+- Final after ART-011: full WebKit **57/57 PASS**, 481.51s, zero skipped, including contrast and the deterministic logout regression. Chromium/Firefox each pass the modified P3 case **1/1**, in addition to their full 57/57 runs above; application code unchanged. Final verify **302/302 PASS**, 20.71s. Scope audit **PASS** for 15 code/report files: three explicitly authorized CI-test setup files, all others on the existing automatic whitelist. Protected prompts/catalogue/approvals/manifest/production images unchanged. Corrected submission CI **NOT_VERIFIED (pending push)**; no real round-three inference yet.
+
+## Round 3 / approved bg-land promotion
+
+- User approved the exact `f2373aa` bg-land on 2026-12-03. Existing QC reprocessing **PASS**, byte-identical to reviewed WebP (`6ca948…7ca18`). Promotion tool now validates backdrop 1920×864 RGB separately from unchanged character 512² RGBA requirements; manifest generated through the tool. All five approved character hashes unchanged.
+- Added real student background rendering above retained SVG fallback and below decorations/animals. Focused production-image/fallback E2E **PASS 2/2**, checking HTTP SHA, decoded size, layer order, aspect ratio and dog proportions on desktop/phone. Screenshot positions are in QA.
+- `npm ci`: **PASS**, zero audit findings. Full verify **PASS 296/296**, zero skipped. Initial 295/296 exposed a legacy record-test sandbox copying the live approval list, which made its deliberately pending bg-land scenario approved; the sandbox now owns its historical three-baseline approval fixture. Original assertions and protected-record guard unchanged.
+- Full browser E2E: Chromium **56/56**, 236.51s; Firefox **56/56**, 321.37s; WebKit **56/56**, 449.37s. Zero skipped. All existing cases retained. Historical pilot preview labels now reflect the user's approvals; its assertions remain unchanged. Submission CI: **NOT_VERIFIED (pending push)**. No diagnostic/production inference has been submitted in this round.
+- Human-promotion scope audit **PASS**; automatic generation's protected-file rules unchanged. Compressed screenshot evidence: `assets/candidates/bg-land-student-{adult,young}-{desktop,phone}-round3.webp`.
+
+## Round 2 / first land production round — stopped at the first image
+
+- Gate: `92eab14` CI **47047417057 PASS** confirmed before the first job. New API jobs **1/6**, run `ceb2fa73-ec94-4e67-b8cd-e6bc2b4c9c82`; history increased from 9 to 10. Only `land-03_adult` generated. Five later slots **NOT_GENERATED / NOT_VERIFIED**.
+- Technical QC, generation-time verify and check-diff **PASS**. Visual review **FAIL / STYLE_DRIFT**: requested capybara rendered as the reference dog. Existing reject command removed it from candidates and preserved PNG, WebP, graphs, QC, seed/checkpoint. No new qualified candidate is pushed.
+- Actual history graph equals the saved graph; original capybara prompt/seed match. All **11 protected-file hashes unchanged**, queue empty, no further inference after rejection. One wrong-species sample is not a throughput result.
+- Reviewed public light/dark six-slot status sheets and local light/dark failure comparisons. Originals/failed image remain ignored. Public metadata omits machine exception paths.
+- Final post-rejection full verify **PASS 295/295**, zero skipped; diff guard **PASS** for the ten permitted record/report files. Protected-file audit **PASS** with exactly one new API history entry. Submission CI **NOT_VERIFIED (pending push)**. Full local three-browser promotion checks and corrected gate CI are below.
+
+## Round 2 / promotion CI correction — ART-006
+
+- `a0438e5` [PR CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290): Windows/Linux verify **294/294**; macOS **293/294**, strict temp-path equality failed on the system `/var` alias. Browser jobs **NOT_VERIFIED / skipped by dependency**. Do not interpret this run as promotion acceptance.
+- Both fixture helpers now return `realpathSync(mkdtempSync(...))`. A real alias regression exercises the problem on Windows as well. Existing boundary/assertion/QC rules remain unchanged. The old helper mismatch was reproduced locally through an actual directory junction; canonicalization passed. Full local verify: **PASS 295/295**, zero skipped. Corrected commit `92eab14` [CI 47047417057](https://github.com/yongliancai/fhes/actions/runs/47047417057): **PASS**, three OS verify each **295/295**, Chrome/Firefox/WebKit each **55/55**, zero skipped. Both responsiveness diagnostics and the WebKit reduced-motion full-suite experiment passed (55/55); no diagnostic page crashes observed.
+- Application files and browser tests are unchanged from the fully checked promotion parent (Chrome/Firefox/WebKit each 55/55); only unit fixture helpers, the alias regression and evidence change. The corrected CI will run all browser cases again before inference.
+- The user confirmed the sequence: local full checks → push to the same Draft branch → wait for that commit's CI → begin the bounded batch. New inference remains zero while fixing CI.
+- The production gate was confirmed green before the first new inference. A local snapshot records the original 9 API jobs and 11 protected-file hashes; the round is capped at six new jobs and the six explicitly named adult land slots.
+
+## Round 2 / phase 3 — human-approved dog promotion, 2026-12-03
+
+- Human authorization: the user approved the exact `84f974d` adult/young dog pair on 2026-12-03. `bg-land` remains pending. No other approval is inferred.
+- Promotion regression cases: **PASS 2/2** (manifest preservation and explicit promotion). The initial synthetic fixture was fully opaque, so WebP correctly decoded as RGB and the RGBA guard rejected it; the fixture now includes a transparent corner. The production guard was retained.
+- Original/null fallback assertions now use unapproved `land-03`; positive assertions check both approved dog stages. Historical retry/calibration tests explicitly own their original three-approved-image fixture so later human approvals cannot change the scenario.
+- Full verify: **PASS 294/294**, zero skipped. Focused real student production-image proof: **PASS 1/1**, covering both dog stages on desktop/phone; PNGs are `test-results/approved-dog-{adult,young}-{desktop,phone}-{chromium,firefox,webkit}.png`. All three full browser suites pass. The existing main tests are retained.
+- Full Chromium (Chrome): **PASS 55/55**, zero skipped, 229.99s. The additional case checks the actual production dog images in the student zoo; all prior 54 E2E cases remain. Compressed review copies of all four screenshots are `assets/candidates/approved-dog-student-{adult,young}-{desktop,phone}.webp`; only synthetic data is shown.
+- Full Firefox: **PASS 55/55**, zero skipped, 311.90s. WebKit: **PASS 55/55**, zero skipped, 441.20s. An audit of latest main's 34 test files found no missing existing test declarations.
+- Production preflight: official ComfyUI remains `v0.46.4`; all three installed weight files match the pinned sizes and SHA-256 in `models.lock.json`. No download or inference was submitted during promotion. The explicit six-key dry-run selects only `land-03_adult` through `land-08_adult`.
+- Manual promotion scope audit: **PASS, 26 files**. Six exact human-authorized paths (approval list, generated manifest, two dog WebP files, promotion tool and student production-image test) use the user's explicit promotion authorization. All remaining changes pass the existing automatic candidate whitelist and sensitive-text checks. Original prompts/catalog and all three baseline image hashes remain unchanged. The automatic generator's protected-path guard was not widened.
+- Push/CI sequencing: GitHub CI can evaluate only a pushed commit. Local full verification precedes any push; the new commit must pass CI before production inference starts. PR #3 stays Draft.
+
+## Round 2 / phase 0 — integrate latest main, 2026-12-03
+
+- Incoming main is `2751c2778f88da5377771a339647f3a61be7004d`, fetched at the start; merge direction is main into `feat/v6.2-art` only.
+- Conflicts: generated manifest retains `ART_ASSETS`, `BACKDROPS`, `PROPS`; npm scripts and dependency sections are unioned with main's version metadata and Playwright 1.65.1; lock regenerated by `npm install`, then validated by `npm ci`; quality workflow retains the art three-OS/Pillow checks and **all** main steps, including both BUG-032 diagnostics.
+- Added `art-process.py --manifest-only` to regenerate from approved processed images without re-encoding the three existing baseline images. Regression test proves approved bytes remain unchanged and unapproved raw art is excluded. `tests/student-art.test.mjs`: **PASS 2/2**.
+- `npm run verify`: **PASS 292/292**, zero skipped. All 34 main test files remain present; 33 are byte-identical after newline normalization. The existing art branch's collection E2E retains the actor-count/energy assertions with 2.5D zoo selectors and additional interaction checks.
+- Chromium (Chrome): **PASS 54/54**, 226.55s. Firefox: **PASS 54/54**, 307.35s. WebKit: **PASS 54/54**, 436.01s. All three have zero skipped tests. The actual latest main includes more E2E cases than the request's earlier 51-case summary; none were removed. CI for the merge commit is tracked in [Draft PR #3 checks](https://github.com/yongliancai/fhes/pull/3/checks).
+- Regenerated lock initially reintroduced vulnerable cross-spawn from main. Compatible transitive update to 7.1.2 restored **zero npm audit findings**; direct dependency ranges retained.
+- No dog promotion or batch inference occurs in phase 0. Original prompts, catalog, approved list and three original approved WebP files remain unchanged.
+- Merge commit `741d6a9`: [PR CI 47041860891](https://github.com/yongliancai/fhes/actions/runs/47041860891) **PASS**. Windows/Linux/macOS each 292/292; Chrome/Firefox/WebKit each 54/54, zero skipped. Both responsiveness diagnostics succeeded; the preserved WebKit reduced-motion full-suite experiment also passed 54/54. No workflow steps were removed or repeated.
+
+## Dog revision — 2026-12-02
+
+- Local `npm run verify`: **PASS 149/149**, including two new regression cases for explicit calibration retries and adaptive/warm matting. Existing tests and QC thresholds retained.
+- `check-diff`: **PASS**. Protected approvals, original prompts, catalogue, production assets and manifest unchanged.
+- New inference: **3 jobs**, one rejected adult v4; final adult v5 and experimental puppy v5 pass technical QC. Reprocessing repaired the same archived PNG and did not submit jobs.
+- Full local Chrome browser suite: **PASS 40/40**, zero skipped, 171.50 seconds. Current revision CI is tracked in [Draft PR #3 checks](https://github.com/yongliancai/fhes/pull/3/checks); previous-day run links below remain historical evidence.
+- Visual before/after review: `assets/candidates/dog-review-20261202.webp`. These are pending human review, not approved assets.
+
+## Art CI repair — 2026-12-01
+
+### ComfyUI integration
+
+Local verification: **PASS 147/147**, plus `check-diff` PASS. Six real GPU inference jobs produced three review-pending images. The puppy is explicitly experimental, not a production young asset. Repeating the pilot submitted no further jobs. Detail and measured limitations: `docs/COMFYUI-ART-PIPELINE.md`, `docs/ART-QA-REPORT.md`, `art/workflows/pilot-evidence.json`.
+
+Accepted code commit **4080305** passed complete [run 46627725801](https://github.com/yongliancai/fhes/actions/runs/46627725801): Windows/Linux/macOS verify **147/147 each**, and Chrome/Firefox/WebKit **40/40 each, zero skipped**. Playwright is pinned to stable 1.65.1; no renderer override, test exclusion or contrast-threshold change is present. Local full Chrome also passed 40/40 after the update.
+
+Retained failed experiments: integrated [46622070566](https://github.com/yongliancai/fhes/actions/runs/46622070566) had WebKit 39/40; the software-renderer experiment [46624723404](https://github.com/yongliancai/fhes/actions/runs/46624723404) had WebKit 38/40 even after Zink errors disappeared. The ineffective override was removed. ART-002 remains monitoring because the historical internal crash root cause is unproven. The initial missing-Pillow CI root cause was independently reproduced and fixed; its [repair run 46617952827](https://github.com/yongliancai/fhes/actions/runs/46617952827) passed all jobs. MPS/ROCm inference and human ComfyUI UI-file opening are NOT_VERIFIED; see the pipeline report for the UI-tool restriction.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Original branch local baseline | PASS, 132/132 | Existing Python already contained Pillow |
+| Clean Python 3.12 without Pillow | FAIL, 2/6 art tests | `ModuleNotFoundError: No module named 'PIL'`; reproduces PR #3's two failures |
+| Same clean venv with declared Pillow 13.0.0 | PASS, 6/6 art tests | Both positive conversion and negative safety cases retained |
+| Fixed baseline `npm run verify` | PASS, 132/132 | Syntax, guardrails, lint and original unit tests |
+| Dependency audit after compatible transitive patch | PASS | Zero vulnerabilities reported |
+| Windows/Linux/macOS integrated CI | PASS, 147/147 each | Run 46622070566; Python and WebP support checked explicitly |
+| Local full Chrome E2E | PASS, 40/40 | Final sequential suite after preview harness correction; exit 0 |
+| Integrated Chrome / Firefox E2E | PASS, 40/40 each | Run 46622070566 |
+| Integrated WebKit E2E | FAIL, 39/40 | Run 46622070566; ART-002; no tests skipped |
+| Software-only WebKit experiment | FAIL, 38/40 | Run 46624723404; graphics warning removed, crash and contrast failure remained; override removed |
+| Local pinned Playwright 1.65.1 | PASS, verify 147/147 and Chrome 40/40 | 178.35s full browser suite, zero skipped; unchanged tests and contrast thresholds |
+| Accepted pinned runtime CI | PASS, 147/147 on three OS and 40/40 on three browsers | Code 4080305, run 46627725801; Chrome 182.76s, Firefox 279.72s, WebKit 241.77s; zero skipped |
+
+The ComfyUI integration and pilot evidence are recorded separately in `docs/COMFYUI-ART-PIPELINE.md` and `docs/ART-QA-REPORT.md`. No real student data or Google resources were used.
+
 ## How to run
 Node.js 20+ (CI: 22). Microsoft Edge (Windows) or Google Chrome installed for E2E.
 ```sh
