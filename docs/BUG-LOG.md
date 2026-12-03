@@ -2,6 +2,15 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-007 — approved dog references retained dog identity for a capybara request (2026-12-03)
+
+- **DETECT**: first production slot `land-03_adult` passed technical checks but visibly reproduced dog ears, muzzle, markings and tail. Original species is capybara. Seed 72785233836267, profile approved-dogs-v1, one new inference.
+- **EVIDENCE**: actual ComfyUI history graph deep-equals the archived API graph; original prompt and seed match the intended capybara slot. Raw PNG, QC, metadata and rejected WebP retained locally; public hashes/measurements in the six-slot review JSON.
+- **ROOT_CAUSE STATUS**: observed reference-identity leakage under the two-dog native ReferenceLatent workflow. Conditioning strength/order effects are **NOT_VERIFIED**; no ablation is claimed.
+- **CONTAINMENT**: immediately stop, reject with `VISUAL_QC_FAIL / STYLE_DRIFT`, remove from candidates, keep the other five ungenerated and preserve SVG fallback. No additional inference/automatic approval. This model-quality limitation is **not fixed**.
+- **NEXT GATE**: retain per-image visual review before the next API job. A future small calibration may add an existing species silhouette guide and reduce reference resolution; original prompts/pinned weights remain unchanged. Do not restart bulk production before species fidelity is demonstrated.
+- **PROVE**: API-history delta exactly 1; all 11 protected-file hashes unchanged; queue empty; pending registry contains only pre-existing bg-land. Final verify/check-diff/CI in `docs/VERIFICATION.md`.
+
 ## ART-006 — macOS OS-temp alias differed from the canonical sandbox root (2026-12-03)
 
 - **DETECT**: [promotion CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290), macOS verify **293/294**; Windows and Linux passed. Browser jobs were skipped because the required verify matrix failed. The failed run is retained and was not re-run.

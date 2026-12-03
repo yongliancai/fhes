@@ -38,6 +38,9 @@ Apache-2.0 permits commercial model use subject to its terms; it does not prove 
 | `land-02_young` / `assets/creatures/land-02_young.webp` | 2026-12-02T04:11:47.867Z | `dce3c3a22b6edb73cdff60a947140a9433090623d308af0380f364f06ce455f0` | `b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525` |
 
 ## Character content provenance
+
+2026-12-03 first-land attempt: `land-03_adult` generated locally with the same pinned Apache-2.0 components, then **rejected for wrong species / reference identity leakage**. It is not a shipped or pending candidate. PNG SHA `25140c3831cbfc85a6bbf27077bfa5b69490aabf390db355ad1ebe3d23f0d8d8`; rejected WebP SHA `351de3427c7b58a333332f189cb0f47b300b02ef10ffadadb22f5cc7db4f4bd2`. Images stay local; the public report contains metadata only. Public overview sheets display approved references and empty/rejected slots, not the failed output. Other five planned images were not generated. No new licence clearance/human approval is inferred.
+
 - Land-world roster and rarities: confirmed by the user (see `src/data/catalog.js`, `confirm: 'U'`/`'UE'`).
 - Ocean / Sky / Tech / Prehistoric / Fantasy rosters: expert proposals from the 3.0 design document (`confirm: 'E'`), **not** individually approved by the user; teacher can review and adjust.
 - Tech and Fantasy characters are original fictional designs (e.g. 巡邏機器狗, 苔蘚精靈). Generic mythological concepts (dragon, phoenix, unicorn, griffin) are public-domain ideas; the visual designs are original.

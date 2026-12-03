@@ -1,11 +1,20 @@
 # Verification
 
+## Round 2 / first land production round — stopped at the first image
+
+- Gate: `92eab14` CI **47047417057 PASS** confirmed before the first job. New API jobs **1/6**, run `ceb2fa73-ec94-4e67-b8cd-e6bc2b4c9c82`; history increased from 9 to 10. Only `land-03_adult` generated. Five later slots **NOT_GENERATED / NOT_VERIFIED**.
+- Technical QC, generation-time verify and check-diff **PASS**. Visual review **FAIL / STYLE_DRIFT**: requested capybara rendered as the reference dog. Existing reject command removed it from candidates and preserved PNG, WebP, graphs, QC, seed/checkpoint. No new qualified candidate is pushed.
+- Actual history graph equals the saved graph; original capybara prompt/seed match. All **11 protected-file hashes unchanged**, queue empty, no further inference after rejection. One wrong-species sample is not a throughput result.
+- Reviewed public light/dark six-slot status sheets and local light/dark failure comparisons. Originals/failed image remain ignored. Public metadata omits machine exception paths.
+- Final post-rejection full verify **PASS 295/295**, zero skipped; diff guard **PASS** for the ten permitted record/report files. Protected-file audit **PASS** with exactly one new API history entry. Submission CI **NOT_VERIFIED (pending push)**. Full local three-browser promotion checks and corrected gate CI are below.
+
 ## Round 2 / promotion CI correction — ART-006
 
 - `a0438e5` [PR CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290): Windows/Linux verify **294/294**; macOS **293/294**, strict temp-path equality failed on the system `/var` alias. Browser jobs **NOT_VERIFIED / skipped by dependency**. Do not interpret this run as promotion acceptance.
-- Both fixture helpers now return `realpathSync(mkdtempSync(...))`. A real alias regression exercises the problem on Windows as well. Existing boundary/assertion/QC rules remain unchanged. The old helper mismatch was reproduced locally through an actual directory junction; canonicalization passed. Full local verify: **PASS 295/295**, zero skipped. Corrected CI: **NOT_VERIFIED (pending new commit)**.
+- Both fixture helpers now return `realpathSync(mkdtempSync(...))`. A real alias regression exercises the problem on Windows as well. Existing boundary/assertion/QC rules remain unchanged. The old helper mismatch was reproduced locally through an actual directory junction; canonicalization passed. Full local verify: **PASS 295/295**, zero skipped. Corrected commit `92eab14` [CI 47047417057](https://github.com/yongliancai/fhes/actions/runs/47047417057): **PASS**, three OS verify each **295/295**, Chrome/Firefox/WebKit each **55/55**, zero skipped. Both responsiveness diagnostics and the WebKit reduced-motion full-suite experiment passed (55/55); no diagnostic page crashes observed.
 - Application files and browser tests are unchanged from the fully checked promotion parent (Chrome/Firefox/WebKit each 55/55); only unit fixture helpers, the alias regression and evidence change. The corrected CI will run all browser cases again before inference.
 - The user confirmed the sequence: local full checks → push to the same Draft branch → wait for that commit's CI → begin the bounded batch. New inference remains zero while fixing CI.
+- The production gate was confirmed green before the first new inference. A local snapshot records the original 9 API jobs and 11 protected-file hashes; the round is capped at six new jobs and the six explicitly named adult land slots.
 
 ## Round 2 / phase 3 — human-approved dog promotion, 2026-12-03
 

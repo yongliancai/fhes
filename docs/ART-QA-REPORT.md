@@ -1,5 +1,26 @@
 # FHES ComfyUI 試作 QA — 2026-12-01
 
+## 2026-12-03：首批量產遇物種漂移，第一張即停輪
+
+在升格修正提交 `92eab14` 的 [CI 47047417057](https://github.com/yongliancai/fhes/actions/runs/47047417057) 全綠後才送出第一張。**本輪只新增 1 次推論、0 張合格候審**；原有 9 次歷史變成 10 次。水豚被生成成狗，依使用者的「風格漂移即停輪」規則停止，其餘五張未送出。沒有追加校準、重試、下一批或新人工核准。
+
+| key | 物種 | 世界 | 稀有度 | QC／狀態 | 生成耗時 | 失敗原因 |
+|---|---|---|---|---|---:|---|
+| land-03_adult | 水豚 | land | common | 技術 PASS；視覺 FAIL／rejected | 11.79s | VISUAL_QC_FAIL / STYLE_DRIFT：照搬狗身份 |
+| land-04_adult | 狐獴 | land | common | NOT_GENERATED / NOT_VERIFIED | — | 前項漂移停輪 |
+| land-05_adult | 樹懶 | land | common | NOT_GENERATED / NOT_VERIFIED | — | 同上 |
+| land-06_adult | 小貓熊 | land | rare | NOT_GENERATED / NOT_VERIFIED | — | 同上 |
+| land-07_adult | 穿山甲 | land | rare | NOT_GENERATED / NOT_VERIFIED | — | 同上；洋紅底未實測 |
+| land-08_adult | 耳廓狐 | land | rare | NOT_GENERATED / NOT_VERIFIED | — | 同上 |
+
+實際 API graph 與保存版本逐項相同；原英文 capybara prompt、seed `72785233836267` 與輸出檔名已核對。原 prompt 與 185 項主資料不變。觀察到本次雙狗 ReferenceLatent 條件保留了參考身份，未達成跨物種材質遷移。**參考強度／順序的因果消融為 NOT_VERIFIED**；本輪依停輪規則不再推論，不能宣稱已解決。
+
+取樣顯存最高 **6952MiB**（含其他程序，非 CUDA 精確峰值）；PNG **1024×1024、886077 bytes**；WebP **512×512 RGBA、102870 bytes**，半透明綠邊 0、背景角落偏差 7.55；技術 QC、生成後 verify、check-diff 均 PASS。物種仍錯，已移除候審登錄並將 WebP 移到本機 run 的 `visual-rejected.webp`，正式圖鑑保持 SVG。錯誤物種的耗時不能作合格素材吞吐估計；沒有 OOM、模型載入失敗或 API 中斷。
+
+公開六圖位亮／深底狀態圖：`assets/candidates/land-adults-20261203-{light,dark}.webp`；逐圖 prompt／seed／SHA／QC：`land-adults-20261203-review.json`。**失敗圖不提交 Git**；本機含失敗圖的並排診斷為 `art/raw/round2-style-drift-{light,dark}.webp`；PNG、API/UI workflow、metadata、QC 及失敗 WebP 在 `art/raw/comfy-runs/land-03_adult/ceb2fa73-ec94-4e67-b8cd-e6bc2b4c9c82/`。state、CSV 保留一次嘗試與視覺拒絕原因；11 個受保護檔案 SHA 未變，queue 為空，`bg-land` 繼續候審。
+
+後續先討論跨物種身份隔離：例如既有水豚輪廓作主要解剖引導，兩狗只供較低解析度的材質參考。方案 **NOT_VERIFIED、未執行**；不改原 prompt、不下載新權重，先單一水豚少量校準，物種／比例／色偏通過後才重新排第一批，仍逐批人工審核。
+
 ## 2026-12-03：使用者核准狗圖，完成本機升格驗收
 
 **使用者於 2026-12-03 核准** `84f974d` 的 `land-02_adult` 與 `land-02_young`：成年頭高約 35%、幼犬約 48%，採已審過的去綠色反光版本。這項明確核准取代下方歷史紀錄的候審／配對實驗限制，只限這兩個確切雜湊。`bg-land` 仍是 `review_pending`，不得加入正式背景清單。

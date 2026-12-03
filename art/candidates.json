@@ -1,6 +1,6 @@
 {
   "_note": "機器品質檢查（scripts/art-qc.py）通過但等待人工審核的候選素材；禁止自動寫入 art/approved.json 或 src/data/art-manifest.js。",
-  "updatedAt": "2026-12-03T05:37:27.438295+00:00",
+  "updatedAt": "2026-12-03T06:26:10.624Z",
   "candidates": [
     {
       "key": "bg-land",

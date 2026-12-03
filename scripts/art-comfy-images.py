@@ -176,9 +176,90 @@ def review_pair():
     print(relative(target))
 
 
+def review_land_batch():
+    """Review artefacts only: six explicit slots beside the exact human-approved dog pair."""
+    profile_path = ROOT / 'art/workflows/approved-dogs-v1.json'
+    profile = json.loads(profile_path.read_text(encoding='utf-8'))
+    approved = json.loads((ROOT / 'art/approved.json').read_text(encoding='utf-8'))['approved']
+    candidates = json.loads((ROOT / 'art/candidates.json').read_text(encoding='utf-8'))['candidates']
+    state = json.loads((ROOT / 'art/raw/pipeline-state.json').read_text(encoding='utf-8'))['items']
+    prompts = json.loads((ROOT / 'art/prompts/prompts.json').read_text(encoding='utf-8'))['items']
+    for ref in profile['references']:
+        if ref['key'] not in approved or digest(ROOT / f'assets/creatures/{ref["key"]}.webp') != ref['webpSha256']:
+            raise ValueError('Review baseline differs from the approved dog pair')
+    entries = []
+    for key in profile['allowedKeys']:
+        item = next(p for p in prompts if f'{p["id"]}_{p.get("stage", "")}' == key)
+        candidate = next((c for c in candidates if c['key'] == key), None)
+        entry = state[key]
+        meta = entry.get('comfy') or {}
+        visual_drift = (meta.get('failure') or {}).get('message', '').startswith('STYLE_DRIFT:')
+        if candidate and digest(ROOT / candidate['webp']) != candidate['provenance']['webpSha256']:
+            raise ValueError(f'Candidate checksum mismatch: {key}')
+        entries.append({
+            'key': key, 'species': item['name'], 'world': item['world'], 'rarity': item['rarity'],
+            'status': candidate['status'] if candidate else entry['status'] if entry.get('failureKind') else 'NOT_GENERATED',
+            'visualReview': {'verdict': 'reject', 'classification': 'STYLE_DRIFT'} if visual_drift else None,
+            'originalPrompt': item['prompt'], 'originalPromptSha256': hashlib.sha256(item['prompt'].encode()).hexdigest(),
+            'webp': candidate['webp'] if candidate else None,
+            'provenance': candidate['provenance'] if candidate else {k: meta[k] for k in ['model', 'workflowVersion', 'styleProfile', 'seed', 'generatedAt', 'seconds', 'width', 'height', 'promptSha256', 'workflowSha256', 'modelHashes', 'referenceHashes', 'rawSha256', 'webpSha256'] if k in meta},
+            'qc': meta.get('qc'), 'inspection': meta.get('inspection'), 'failureKind': entry.get('failureKind'),
+            # Full exception text stays in ignored local metadata; the review export needs no machine paths.
+            'failure': {k: v for k, v in (meta.get('failure') or {}).items() if k in ('kind', 'at')}, 'attempt': entry.get('attempt', 0),
+            'seconds': meta.get('seconds'), 'sampledPeakVramMiB': meta.get('sampledPeakVramMiB'),
+            'rawPngBytes': (ROOT / item['file']).stat().st_size if (ROOT / item['file']).exists() else None,
+            'manualReviewRequired': True,
+        })
+    try:
+        font = ImageFont.truetype('msjh.ttc', 23)
+        small = ImageFont.truetype('msjh.ttc', 19)
+        heading = ImageFont.truetype('msjh.ttc', 32)
+    except OSError:
+        font, small, heading = [ImageFont.load_default(size=n) for n in (23, 19, 32)]
+    for theme, background, panel, text_color in [('light', '#edf1f6', '#ffffff', '#182132'), ('dark', '#111a2a', '#243149', '#f2f4f8')]:
+        sheet = Image.new('RGB', (1800, 1400), background)
+        draw = ImageDraw.Draw(sheet)
+        draw.text((24, 16), 'FHES 陸地成年候審｜第 1 批｜2026-12-03', font=heading, fill=text_color)
+        draw.text((24, 62), '新圖均未人工核准；右側兩狗為已核准基準。OOM／模型載入失敗／風格漂移即停輪。', font=small, fill=text_color)
+        for index, entry in enumerate(entries):
+            x, y = 12 + (index % 2) * 900, 108 + (index // 2) * 410
+            draw.rounded_rectangle((x, y, x + 876, y + 394), 14, fill=panel)
+            draw.text((x + 12, y + 10), f'{entry["key"]}｜{entry["species"]}｜陸地｜{entry["rarity"]}', font=font, fill=text_color)
+            tiles = [(entry['webp'], '候審新圖' if entry['webp'] else entry['status'])] + [(f'assets/creatures/{ref["key"]}.webp', '已核准成年狗' if ref['key'].endswith('_adult') else '已核准幼犬') for ref in profile['references']]
+            for col, (path, label) in enumerate(tiles):
+                tx, ty = x + 12 + col * 286, y + 50
+                if path:
+                    with Image.open(ROOT / path) as image:
+                        image = image.convert('RGBA')
+                        image.thumbnail((278, 278), Image.Resampling.LANCZOS)
+                        tile = Image.new('RGBA', (278, 278), panel)
+                        tile.alpha_composite(image, ((278 - image.width) // 2, (278 - image.height) // 2))
+                        sheet.paste(tile.convert('RGB'), (tx, ty))
+                else:
+                    draw.text((tx + 8, ty + 90), 'STYLE DRIFT / STOP' if entry['visualReview'] else entry.get('failureKind') or 'NOT GENERATED', font=small, fill=text_color)
+                draw.text((tx + 10, ty + 282), label, font=small, fill=text_color)
+            if entry['webp']:
+                detail = f'QC PASS｜{entry["seconds"]}s｜VRAM {entry["sampledPeakVramMiB"]}MiB｜{entry["inspection"]["bytes"]} bytes'
+            else:
+                detail = '物種錯誤，已停輪；失敗圖只保留本機' if entry['visualReview'] else entry.get('failureKind') or '尚未送出；未以其他圖代替'
+            draw.text((x + 12, y + 362), detail, font=small, fill=text_color)
+        count = sum(entry['status'] == 'review_pending' for entry in entries)
+        draw.text((24, 1350), f'本批候審 {count}/6；本批新增核准 0。顯存為含其他程序的取樣值，非 CUDA 精確峰值。', font=small, fill=text_color)
+        path = ROOT / f'assets/candidates/land-adults-20261203-{theme}.webp'
+        sheet.save(path, 'WEBP', quality=93, method=6)
+        print(relative(path))
+    stopped = any(entry['visualReview'] for entry in entries)
+    report = {'profile': profile['id'], 'profileSha256': digest(profile_path), 'manualReviewRequired': True,
+              'result': 'STOPPED_STYLE_DRIFT' if stopped else 'review_pending',
+              'newInferences': sum(entry['attempt'] for entry in entries), 'admittedCandidates': sum(entry['status'] == 'review_pending' for entry in entries),
+              'gateCommit': '92eab14f1e5a71ae9f4d037e4831691aa084936e', 'gateCiRun': 47047417057,
+              'entries': entries}
+    (ROOT / 'assets/candidates/land-adults-20261203-review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'inspect', 'gallery', 'compare-cutouts'])
+    parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'review-land-batch', 'inspect', 'gallery', 'compare-cutouts'])
     parser.add_argument('path', nargs='?', type=Path)
     parser.add_argument('--style-profile', choices=['approved-dogs-v1'])
     args = parser.parse_args()
@@ -190,6 +271,8 @@ def main():
         proportion_guide(str(args.path))
     elif args.action == 'review-pair':
         review_pair()
+    elif args.action == 'review-land-batch':
+        review_land_batch()
     elif args.action == 'inspect':
         inspect(args.path)
     elif args.action == 'compare-cutouts':
