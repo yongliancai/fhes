@@ -113,7 +113,7 @@ export function commitOutcome(root, opts, metadata, { now = new Date().toISOStri
     if (opts.promoteCandidate) {
         const path = resolve(root, 'art/candidates.json');
         const candidate = readJson(path).candidates.find(c => c.key === opts.key);
-        upsertCandidateJson(path, { ...candidate, experimental: Boolean(metadata.experimental), useRestriction: metadata.experimental ? 'paired_test_only_not_production' : 'human_review_required', provenance: { model: metadata.model, workflowVersion: metadata.workflowVersion, seed: metadata.seed, generatedAt: metadata.generatedAt, seconds: metadata.seconds, width: metadata.width, height: metadata.height, promptSha256: metadata.promptSha256, workflowSha256: metadata.workflowSha256, modelHashes: metadata.modelHashes, referenceHashes: metadata.referenceHashes, rawSha256: metadata.rawSha256, webpSha256: metadata.webpSha256, sampledPeakVramMiB: metadata.sampledPeakVramMiB, attempt: metadata.attempt, calibrationId: metadata.calibrationId }, validation: metadata.validation }, now);
+        upsertCandidateJson(path, { ...candidate, experimental: Boolean(metadata.experimental), useRestriction: metadata.experimental ? 'paired_test_only_not_production' : 'human_review_required', provenance: { model: metadata.model, workflowVersion: metadata.workflowVersion, styleProfile: metadata.styleProfile, seed: metadata.seed, generatedAt: metadata.generatedAt, seconds: metadata.seconds, width: metadata.width, height: metadata.height, promptSha256: metadata.promptSha256, workflowSha256: metadata.workflowSha256, modelHashes: metadata.modelHashes, referenceHashes: metadata.referenceHashes, rawSha256: metadata.rawSha256, webpSha256: metadata.webpSha256, sampledPeakVramMiB: metadata.sampledPeakVramMiB, attempt: metadata.attempt, calibrationId: metadata.calibrationId }, validation: metadata.validation }, now);
     }
     unlinkSync(journal);
     return result;
@@ -166,7 +166,21 @@ async function uploadImage(root, server, file) {
     return { image: `${result.subfolder ? `${result.subfolder}/` : ''}${result.name}`, sha256: hash, source: file };
 }
 
-async function referencesFor(root, server, item, approved, pairedTest) {
+export function readStyleProfile(root, id, key) {
+    if (!id) return undefined;
+    if (id !== 'approved-dogs-v1') throw new Error('Unknown style profile');
+    const path = resolve(root, `art/workflows/${id}.json`);
+    const profile = readJson(path);
+    if (profile.id !== id || !profile.allowedKeys.includes(key)) throw new Error('Style profile does not permit this key');
+    const approvals = readJson(resolve(root, 'art/approved.json'));
+    for (const ref of profile.references) {
+        if (!approvals.approved.includes(ref.key) || approvals.approvals?.[ref.key]?.approvedBy !== 'user') throw new Error(`Human-approved style reference required: ${ref.key}`);
+        if (sha256File(resolve(root, `assets/creatures/${ref.key}.webp`)) !== ref.webpSha256 || approvals.approvals[ref.key].webpSha256 !== ref.webpSha256) throw new Error(`Style reference SHA-256 mismatch: ${ref.key}`);
+    }
+    return { ...profile, sha256: sha256File(path) };
+}
+
+async function referencesFor(root, server, item, approved, pairedTest, styleProfile) {
     if (item.stage === 'young') {
         const key = `${item.id}_adult`;
         if (!approved.includes(key) && !(pairedTest && key === 'land-02_adult')) throw new Error(`Adult approval required: ${key}`);
@@ -179,22 +193,14 @@ async function referencesFor(root, server, item, approved, pairedTest) {
             }
             return [adult];
         }
-        const raw = `art/raw/${key}.png`;
         const webp = `assets/creatures/${key}.webp`;
-        if (!existsSync(resolve(root, raw))) {
-            // Approved WebP references are decoded to PNG without pretending they are originals.
-            if (!approved.includes(key) || !existsSync(resolve(root, webp))) throw new Error(`Missing adult reference: ${key}`);
-            const derived = `art/raw/style-references/${key}-approved.png`;
-            runPython(root, ['-c', 'from PIL import Image;import sys;from pathlib import Path;p=Path(sys.argv[2]);p.parent.mkdir(parents=True,exist_ok=True);im=Image.open(sys.argv[1]).convert("RGBA");bg=Image.new("RGBA",im.size,(0,255,0,255));bg.alpha_composite(im);bg.convert("RGB").save(p)', webp, derived]);
-            return [{ ...await uploadImage(root, server, derived), approvedSource: webp, approvedSourceSha256: sha256File(resolve(root, webp)) }];
-        }
-        if (!approved.includes(key)) {
-            const adult = context(root).candidates.find(c => c.key === key);
-            if (!adult || adult.status !== 'review_pending') throw new Error('The paired-test adult must pass QC and verification first');
-        }
-        return [await uploadImage(root, server, raw)];
+        // Reference the exact reviewed color/matte, even when an older green-lit raw PNG exists.
+        if (!existsSync(resolve(root, webp))) throw new Error(`Missing adult reference: ${key}`);
+        const derived = `art/raw/style-references/${key}-approved.png`;
+        runPython(root, ['-c', 'from PIL import Image;import sys;from pathlib import Path;p=Path(sys.argv[2]);p.parent.mkdir(parents=True,exist_ok=True);im=Image.open(sys.argv[1]).convert("RGBA");bg=Image.new("RGBA",im.size,(217,217,217,255));bg.alpha_composite(im);bg.convert("RGB").save(p)', webp, derived]);
+        return [{ ...await uploadImage(root, server, derived), approvedSource: webp, approvedSourceSha256: sha256File(resolve(root, webp)), referenceMatte: '#D9D9D9' }];
     }
-    const refs = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'references']));
+    const refs = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'references', ...(styleProfile ? ['--style-profile', styleProfile.id] : [])]));
     const uploaded = [];
     if (item.id === 'land-02' && context(root).state.items['land-02_adult']?.comfy?.calibrationId) {
         const guide = JSON.parse(runPython(root, ['scripts/art-comfy-images.py', 'proportion-guide', 'land-02_adult']));
@@ -230,7 +236,7 @@ export async function waitForJob(server, promptId, timeoutMs, sample) {
     throw Object.assign(new Error('API_INTERRUPTED: job timeout; checkpoint retains promptId for resume'), { kind: 'API_INTERRUPTED' });
 }
 
-async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, reprocess, cutoutMethod = 'distance' }, schemas) {
+async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, reprocess, cutoutMethod = 'distance', styleProfile: profileId }, schemas) {
     const ctx = context(root);
     const item = ctx.prompts.find(p => keyOf(p) === key);
     if (ctx.approved.includes(key)) throw new Error(`Approved original is protected: ${key}`);
@@ -252,10 +258,11 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
             const queue = await apiRequest(server, '/queue');
             if (queue.queue_running.length || queue.queue_pending.length) throw Object.assign(new Error('ComfyUI queue is busy'), { kind: 'SERVER_BUSY' });
             attempt += 1;
-            const refs = await referencesFor(root, server, item, ctx.approved, pairedTest);
+            const styleProfile = readStyleProfile(root, profileId, key);
+            const refs = await referencesFor(root, server, item, ctx.approved, pairedTest, styleProfile);
             schemas.LoadImage = (await apiRequest(server, '/object_info/LoadImage')).LoadImage;
             const seed = randomInt(2 ** 48 - 1);
-            const graph = makeWorkflow(item, refs.map(r => r.image), seed);
+            const graph = makeWorkflow(item, refs.map(r => r.image), seed, { styleProfile });
             const runId = randomUUID();
             graph.api['13'].inputs.filename_prefix = `fhes/${key}/${runId}`;
             validateWorkflow(graph.api, schemas);
@@ -264,7 +271,8 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
             metadata = {
                 version: 1, phase: 'prepared', runId, promptId: null, seed,
                 model: modelLock.profile, modelHashes: Object.fromEntries(modelLock.files.map(f => [f.destination, f.sha256])),
-                workflowVersion: WORKFLOW_VERSION, workflowSha256: sha256(JSON.stringify(graph.api)),
+                workflowVersion: graph.version, workflowSha256: sha256(JSON.stringify(graph.api)),
+                styleProfile: styleProfile ? { id: styleProfile.id, sha256: styleProfile.sha256 } : undefined,
                 originalPrompt: item.prompt, promptSha256: sha256(item.prompt), styleInstruction: graph.instruction,
                 referenceHashes: refs, generatedAt: new Date().toISOString(),
                 width: graph.width, height: graph.height, steps: graph.steps, folder,
@@ -274,7 +282,7 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
                 calibrationBudget: previous.comfy?.calibrationBudget,
             };
             writeJsonAtomic(resolve(root, folder, 'workflow.api.json'), graph.api);
-            writeJsonAtomic(resolve(root, folder, 'workflow.json'), toUIWorkflow(graph.api, schemas));
+            writeJsonAtomic(resolve(root, folder, 'workflow.json'), toUIWorkflow(graph.api, schemas, { version: graph.version }));
             writeJsonAtomic(resolve(root, folder, 'metadata.json'), metadata);
             commitOutcome(root, { key, status: 'generating', attempt, model: metadata.model, failureKind: null }, metadata);
         }
@@ -287,7 +295,7 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
                 if (!metadata.promptId) throw Object.assign(new Error('Submission receipt missing; cannot prove whether the server accepted it. Manual reconciliation required, no automatic resubmit.'), { kind: 'SUBMISSION_AMBIGUOUS' });
             } else {
                 const ui = readJson(resolve(root, metadata.folder, 'workflow.json'));
-                const result = await apiRequest(server, '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: graph, client_id: metadata.runId, extra_data: { extra_pnginfo: { workflow: ui, fhes: { runId: metadata.runId, key, workflowVersion: WORKFLOW_VERSION } } } }) });
+                const result = await apiRequest(server, '/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: graph, client_id: metadata.runId, extra_data: { extra_pnginfo: { workflow: ui, fhes: { runId: metadata.runId, key, workflowVersion: metadata.workflowVersion } } } }) });
                 metadata.promptId = result.prompt_id;
             }
             metadata.phase = 'submitted';
@@ -355,19 +363,21 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
     }
 }
 
-export async function exportWorkflows(root, server) {
+export async function exportWorkflows(root, server, profileId) {
     const ctx = context(root);
     const schemas = await apiRequest(server, '/object_info');
-    for (const [kind, key] of [['character', 'land-02_adult'], ['background', 'bg-land'], ['young', 'land-02_young']]) {
+    const targets = profileId ? [['character', 'land-03_adult']] : [['character', 'land-02_adult'], ['background', 'bg-land'], ['young', 'land-02_young']];
+    for (const [kind, key] of targets) {
         const item = ctx.prompts.find(p => keyOf(p) === key);
         // The young graph is exported after the adult trial exists; it is clearly marked experimental.
         if (kind === 'young' && !existsSync(resolve(root, 'art/raw/land-02_adult.png'))) continue;
-        const refs = await referencesFor(root, server, item, ctx.approved, kind === 'young');
+        const styleProfile = readStyleProfile(root, profileId, key);
+        const refs = await referencesFor(root, server, item, ctx.approved, kind === 'young', styleProfile);
         schemas.LoadImage = (await apiRequest(server, '/object_info/LoadImage')).LoadImage;
-        const graph = makeWorkflow(item, refs.map(r => r.image), 6202601);
+        const graph = makeWorkflow(item, refs.map(r => r.image), 6202601, { styleProfile });
         validateWorkflow(graph.api, schemas);
         writeJsonAtomic(resolve(root, `art/workflows/fhes-${kind}.api.json`), graph.api);
-        writeJsonAtomic(resolve(root, `art/workflows/fhes-${kind}.json`), toUIWorkflow(graph.api, schemas));
+        writeJsonAtomic(resolve(root, `art/workflows/fhes-${kind}.json`), toUIWorkflow(graph.api, schemas, { version: graph.version }));
     }
 }
 
@@ -445,10 +455,10 @@ async function main() {
         server: localServer(flag('--server')), budget: Number(flag('--budget') || 6),
         keys: args.includes('--pilot') ? PILOT_KEYS : flag('--keys')?.split(','),
         pairedTest: args.includes('--paired-test'), retryFailed: args.includes('--retry-failed'),
-        reprocess: args.includes('--reprocess'), cutoutMethod: flag('--cutout-method') || 'distance',
+        reprocess: args.includes('--reprocess'), cutoutMethod: flag('--cutout-method') || 'distance', styleProfile: flag('--style-profile'),
     };
     if (command === 'dry-run') console.log(JSON.stringify({ selected: selectKeys(context(ROOT), options.keys, options), models: MODEL_NAMES, workflowVersion: WORKFLOW_VERSION }, null, 2));
-    else if (command === 'export') await exportWorkflows(ROOT, options.server);
+    else if (command === 'export') await exportWorkflows(ROOT, options.server, options.styleProfile);
     else if (command === 'run') {
         if (!options.keys?.length) throw new Error('Specify --pilot or --keys explicitly; whole-catalogue generation is never implicit');
         const results = await runRound(ROOT, options);

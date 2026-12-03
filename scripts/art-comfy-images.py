@@ -19,15 +19,18 @@ def relative(path):
     return path.resolve().relative_to(ROOT).as_posix()
 
 
-def references():
+def references(style_profile=None):
     approved = json.loads((ROOT / 'art/approved.json').read_text(encoding='utf-8'))['approved']
+    profile = json.loads((ROOT / 'art/workflows/approved-dogs-v1.json').read_text(encoding='utf-8')) if style_profile else None
     result = []
-    for key in STYLE_REFS:
+    for key in ([ref['key'] for ref in profile['references']] if profile else STYLE_REFS):
         if key not in approved:
             raise ValueError(f'Style reference is not approved: {key}')
         raw = ROOT / f'art/raw/{key}.png'
-        source = raw if raw.exists() else ROOT / f'assets/creatures/{key}.webp'
-        target = ROOT / f'art/raw/style-references/{key}.png'
+        source = raw if raw.exists() and not profile else ROOT / f'assets/creatures/{key}.webp'
+        if profile and digest(source) != next(ref['webpSha256'] for ref in profile['references'] if ref['key'] == key):
+            raise ValueError(f'Approved style reference SHA-256 mismatch: {key}')
+        target = ROOT / f'art/raw/style-references/{key}{"-approved-neutral" if profile else ""}.png'
         with Image.open(source) as opened:
             figure = opened.convert('RGBA')
             # Neutral reference plates avoid teaching green bounce to the generator.
@@ -177,9 +180,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'inspect', 'gallery', 'compare-cutouts'])
     parser.add_argument('path', nargs='?', type=Path)
+    parser.add_argument('--style-profile', choices=['approved-dogs-v1'])
     args = parser.parse_args()
     if args.action == 'references':
-        references()
+        references(args.style_profile)
     elif args.action == 'paired-reference':
         paired_reference()
     elif args.action == 'proportion-guide':

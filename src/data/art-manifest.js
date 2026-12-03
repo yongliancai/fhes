@@ -2,6 +2,7 @@
 // ART_ASSETS：收藏 ID → 可用階段（adult／young）。BACKDROPS：有背景板的世界。PROPS：道具 ID → 寬高比。
 export const ART_ASSETS = Object.freeze({
     'land-01': Object.freeze(["adult"]),
+    'land-02': Object.freeze(["adult", "young"]),
     'ocean-07': Object.freeze(["adult"]),
     'tech-10': Object.freeze(["adult"]),
 });

@@ -550,6 +550,7 @@ const ALLOWED_DIFF_EXACT = new Set([
     'art/workflows/fhes-background.json',
     'art/workflows/fhes-background.api.json',
     'art/workflows/pilot-evidence.json',
+    'art/workflows/approved-dogs-v1.json',
 ]);
 const ALLOWED_DIFF_PREFIXES = ['assets/candidates/'];
 const FORBIDDEN_DIFF_EXACT = new Set([

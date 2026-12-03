@@ -1,0 +1,11 @@
+{
+  "id": "approved-dogs-v1",
+  "humanApprovalDate": "2026-12-03",
+  "allowedKeys": ["land-03_adult", "land-04_adult", "land-05_adult", "land-06_adult", "land-07_adult", "land-08_adult"],
+  "references": [
+    {"key": "land-02_adult", "webpSha256": "63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb", "megapixels": 0.25},
+    {"key": "land-02_young", "webpSha256": "b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525", "megapixels": 0.125}
+  ],
+  "referenceMatte": "#D9D9D9",
+  "instruction": "The TWO references are human-approved FHES dogs and define MATERIAL, LIGHTING, CAMERA and SERIES STYLE ONLY. The FIRST is the mature adult proportion benchmark. The SECOND shows consistent baby/adult material rendering only; do NOT copy its baby proportions or seated pose. Replace both dogs with exactly ONE ADULT of the requested species in the unchanged original prompt. Preserve the requested species anatomy, head shape, muzzle, ears, limbs, colors, markings, tail and rarity accessory. Never transfer dog ears, dog muzzle, dog markings, dog tail, dog posture, or dog anatomy to a different species. Use mature semi-chibi proportions with a modest head near one third of total standing height, a substantial torso and species-correct adult limbs. Keep a confident friendly expression, softly sculpted detail, matte soft-touch vinyl, subtle ambient occlusion and neutral WHITE upper-left studio lighting. Match the left-facing three-quarter camera. All of the single subject must be visible. Render the requested flat key color as a separate UNLIT background plate, without key-color bounce, key-color reflections, tinted fur, floor, cast shadow, gradient or vignette. The original species, pose and key color always govern. Do not add text, borders, logos, extra figures or unrelated accessories."
+}

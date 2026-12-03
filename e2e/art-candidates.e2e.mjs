@@ -19,8 +19,8 @@ test('candidate WebP pair and cropped backdrop render in the real zoo without ch
     page.on('pageerror', error => errors.push(error.message));
     try {
         await page.goto(url + 'tests/fixtures/backup-v4.json');
-        const fallback = await page.evaluate(async () => (await import('/src/art/sprites.js')).artUrl('land-02', 3));
-        assert.equal(fallback, null, 'production still uses SVG for the unapproved dog');
+        const fallback = await page.evaluate(async () => (await import('/src/art/sprites.js')).artUrl('land-03', 3));
+        assert.equal(fallback, null, 'production still uses SVG for the unapproved capybara');
         // A fresh document/module graph gets a test-only manifest. This is not a publication.
         await context.route('**/src/data/art-manifest.js', route => route.fulfill({ contentType: 'text/javascript', body: "export const ART_ASSETS=Object.freeze({'land-01':Object.freeze(['adult']),'land-02':Object.freeze(['adult','young'])}); export const BACKDROPS=Object.freeze(['land']); export const PROPS=Object.freeze({});" }));
         for (const key of ['land-02_adult', 'land-02_young', 'bg-land']) {
@@ -37,9 +37,9 @@ test('candidate WebP pair and cropped backdrop render in the real zoo without ch
             css.rel = 'stylesheet'; css.href = '/src/ui/zoo.css';
             await new Promise((loaded, failed) => { css.onload = loaded; css.onerror = failed; document.head.append(css); });
             const heading = document.createElement('h1');
-            heading.textContent = 'FHES local art review — NOT APPROVED'; document.body.append(heading);
+            heading.textContent = 'FHES backdrop review — NOT APPROVED'; document.body.append(heading);
             const note = document.createElement('p');
-            note.textContent = 'Adult dog / paired-test puppy / approved cat style baseline. Candidate display exists only in this test context.';
+            note.textContent = 'Human-approved dog pair and cat baseline; backdrop remains review_pending in this isolated preview.';
             document.body.append(note);
             const { CATALOG } = await import('/src/data/catalog.js');
             const { createZoo } = await import('/src/ui/zoo.js');

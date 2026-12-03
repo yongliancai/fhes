@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CATALOG } from '../src/data/catalog.js';
@@ -31,7 +31,8 @@ const runPython = (args, cwd = ROOT) => {
 };
 
 const makeSandbox = (name) => {
-    const dir = resolve(ROOT, 'art/raw', `_test-${name}-${process.pid}-${Date.now()}`);
+    const dir = mkdtempSync(join(tmpdir(), `fhes-art-${name}-`));
+    assert.equal(dir.startsWith(ROOT), false, 'ephemeral fixtures must not race the repository guardrails scanner');
     mkdirSync(resolve(dir, 'art/prompts'), { recursive: true });
     mkdirSync(resolve(dir, 'art/raw'), { recursive: true });
     mkdirSync(resolve(dir, 'assets/candidates'), { recursive: true });

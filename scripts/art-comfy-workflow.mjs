@@ -19,7 +19,7 @@ export const PILOT_CALIBRATION = Object.freeze({
 });
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
-export function makeWorkflow(item, references, seed, { width, height, steps = 4 } = {}) {
+export function makeWorkflow(item, references, seed, { width, height, steps = 4, styleProfile } = {}) {
     if (references.length < 1) throw new Error('A real reference image is required');
     const kind = item.type === 'backdrop' ? 'background' : item.stage === 'young' ? 'young' : item.type === 'prop' ? 'prop' : 'character';
     const w = width ?? (kind === 'background' ? 2048 : 1024);
@@ -37,7 +37,8 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4 
             ? `Create a completely EMPTY environment. Remove and exclude ALL reference figures. Requested environment: ${target}.`
             : `Replace ALL reference subjects with exactly ONE newly designed requested subject. Do not retain the cat, turtle or robot from the style references. Requested subject: ${target}.`;
     const key = item.type === 'character' ? `${item.id}_${item.stage}` : item.id;
-    const instruction = [task, PILOT_CALIBRATION[key], STYLE_INSTRUCTIONS[kind]].filter(Boolean).join(' ');
+    if (styleProfile && (styleProfile.id !== 'approved-dogs-v1' || !styleProfile.allowedKeys.includes(key) || references.length !== styleProfile.references.length)) throw new Error('Style profile does not permit this key or reference count');
+    const instruction = styleProfile ? `${styleProfile.instruction} Requested subject: ${target}.` : [task, PILOT_CALIBRATION[key], STYLE_INSTRUCTIONS[kind]].filter(Boolean).join(' ');
     const nodes = {
         '1': { class_type: 'UNETLoader', inputs: { unet_name: MODEL_NAMES.diffusion, weight_dtype: 'default' } },
         '2': { class_type: 'CLIPLoader', inputs: { clip_name: MODEL_NAMES.encoder, type: 'flux2', device: 'default' } },
@@ -59,7 +60,7 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4 
             return [id, 0];
         };
         const loaded = add(0, 'LoadImage', { image });
-        const scaled = add(1, 'ImageScaleToTotalPixels', { image: loaded, upscale_method: 'lanczos', megapixels: guided && kind === 'character' && index > 0 ? 0.125 : 0.25, resolution_steps: 16 });
+        const scaled = add(1, 'ImageScaleToTotalPixels', { image: loaded, upscale_method: 'lanczos', megapixels: styleProfile ? styleProfile.references[index].megapixels : guided && kind === 'character' && index > 0 ? 0.125 : 0.25, resolution_steps: 16 });
         const latent = add(2, 'VAEEncode', { pixels: scaled, vae: ['3', 0] });
         positive = add(3, 'ReferenceLatent', { conditioning: positive, latent });
         negative = add(4, 'ReferenceLatent', { conditioning: negative, latent });
@@ -68,7 +69,7 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4 
     nodes['11'] = { class_type: 'SamplerCustomAdvanced', inputs: { noise: ['9', 0], guider: ['10', 0], sampler: ['8', 0], sigmas: ['7', 0], latent_image: ['6', 0] } };
     nodes['12'] = { class_type: 'VAEDecode', inputs: { samples: ['11', 0], vae: ['3', 0] } };
     nodes['13'] = { class_type: 'SaveImage', inputs: { images: ['12', 0], filename_prefix: 'fhes/candidate' } };
-    return { api: nodes, instruction, originalPrompt: item.prompt, width: w, height: h, steps, version: WORKFLOW_VERSION };
+    return { api: nodes, instruction, originalPrompt: item.prompt, width: w, height: h, steps, version: styleProfile ? `${WORKFLOW_VERSION}-${styleProfile.id}` : WORKFLOW_VERSION };
 }
 
 const connection = (value) => Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && Number.isInteger(value[1]);
@@ -101,7 +102,7 @@ export function validateWorkflow(api, schemas, { checkChoices = true } = {}) {
 }
 
 // Flat LiteGraph UI graphs avoid subgraph-version dependencies and keep the API graph inspectable.
-export function toUIWorkflow(api, schemas) {
+export function toUIWorkflow(api, schemas, { version = WORKFLOW_VERSION } = {}) {
     validateWorkflow(api, schemas, { checkChoices: false });
     const nodes = {};
     const links = [];
@@ -143,6 +144,6 @@ export function toUIWorkflow(api, schemas) {
     return {
         last_node_id: Math.max(...ids.map(Number)), last_link_id: links.length, nodes: Object.values(nodes), links,
         groups: [], config: {}, version: 0.4,
-        extra: { fhes: { workflowVersion: WORKFLOW_VERSION, review: 'technical QC is not human approval', postprocessing: 'scripts/art-qc.py; background crop requires before/after visual review' } },
+        extra: { fhes: { workflowVersion: version, review: 'technical QC is not human approval', postprocessing: 'scripts/art-qc.py; background crop requires before/after visual review' } },
     };
 }

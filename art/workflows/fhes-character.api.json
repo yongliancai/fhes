@@ -23,7 +23,7 @@
   "4": {
     "class_type": "CLIPTextEncode",
     "inputs": {
-      "text": "FHES style-reference instruction:\nThe FIRST reference is a proportional layout guide for this exact requested dog. Preserve its head SIZE relative to its body, its silhouette and pose. Re-render it seamlessly as one coherent matte vinyl figure, repairing the neck transition. Do NOT enlarge the head. The other three images provide MATERIAL STYLE ONLY, not anatomy, identity or head size. Requested subject: A 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. This is a fully GROWN dog, not a puppy. Deliberately rebuild adult anatomy: a SMALLER head, crown-to-chin about 30-33 percent of the complete crown-to-paws height, a substantial longer torso, deeper adult chest and sturdy longer legs. The body and legs together occupy about TWO THIRDS of total height. Do not use the oversized baby head or enormous baby eyes of the style references. Keep expressive friendly eyes, floppy ears, warm brown fur, a cream muzzle and chest, and a genuinely SHORT stub tail. Calm standing pose with all four anatomically correct dog legs visible. Color and lighting: warm brown fur and warm ivory cream (#F5E1B8), neutral WHITE studio illumination only. The green background is a separately composited UNLIT key plate: absolutely no green bounce light, no green reflections, no lime/yellow-green tint in the muzzle, chest, eyes, paws or shadows. Matte vinyl, no colored floor, no floor shadow. The reference images show only the shared FHES collectible figure art direction: matte soft vinyl, soft upper-left studio light, sculpted detail, expressive eyes, and three-quarter left-facing camera. Transfer that art direction to the single subject described above. Do not reproduce the reference species, robot, accessories, or multiple figures. Follow the original subject, colors, age, pose, and flat key background specified above.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Stylized semi-chibi proportions: head about one third of body height. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, simple calm standing pose, no accessories. This is the fully grown, final form of the character. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image.",
+      "text": "FHES style-reference instruction:\nThe TWO references are human-approved FHES dogs and define MATERIAL, LIGHTING, CAMERA and SERIES STYLE ONLY. The FIRST is the mature adult proportion benchmark. The SECOND shows consistent baby/adult material rendering only; do NOT copy its baby proportions or seated pose. Replace both dogs with exactly ONE ADULT of the requested species in the unchanged original prompt. Preserve the requested species anatomy, head shape, muzzle, ears, limbs, colors, markings, tail and rarity accessory. Never transfer dog ears, dog muzzle, dog markings, dog tail, dog posture, or dog anatomy to a different species. Use mature semi-chibi proportions with a modest head near one third of total standing height, a substantial torso and species-correct adult limbs. Keep a confident friendly expression, softly sculpted detail, matte soft-touch vinyl, subtle ambient occlusion and neutral WHITE upper-left studio lighting. Match the left-facing three-quarter camera. All of the single subject must be visible. Render the requested flat key color as a separate UNLIT background plate, without key-color bounce, key-color reflections, tinted fur, floor, cast shadow, gradient or vignette. The original species, pose and key color always govern. Do not add text, borders, logos, extra figures or unrelated accessories. Requested subject: A 3D rendered collectible vinyl toy figure of a capybara with a chunky barrel-shaped body, warm brown fur, a blunt square snout, tiny round ears and a calm relaxed expression.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a capybara with a chunky barrel-shaped body, warm brown fur, a blunt square snout, tiny round ears and a calm relaxed expression. Stylized semi-chibi proportions: head about one third of body height. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, simple calm standing pose, no accessories. This is the fully grown, final form of the character. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image.",
       "clip": [
         "2",
         0
@@ -75,11 +75,11 @@
         0
       ],
       "positive": [
-        "38",
+        "28",
         0
       ],
       "negative": [
-        "39",
+        "29",
         0
       ],
       "cfg": 1
@@ -136,7 +136,7 @@
   "20": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": "fhes-14447596a3204bc787d75867f38066d0752e64bd3ca5094ee3d3953715abba02.png"
+      "image": "fhes-b61bc251458bb28a0c466b6b7c4f4ce340ee1a87a988f59120608cb5b6dd82ce.png"
     }
   },
   "21": {
@@ -193,7 +193,7 @@
   "25": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": "fhes-510df6fdf8cfdb1cf12f23dc5e7502fe529ba19067e426a8926a833d24adcd70.png"
+      "image": "fhes-7f77de5bd4ddb39fe1729c08692cbad58378372550606a0a876f0ec98537912c.png"
     }
   },
   "26": {
@@ -243,120 +243,6 @@
       ],
       "latent": [
         "27",
-        0
-      ]
-    }
-  },
-  "30": {
-    "class_type": "LoadImage",
-    "inputs": {
-      "image": "fhes-b0f3bd788b05c7aeee38a88535bf5e4b2e46157183464d11be05b339bf67ae5c.png"
-    }
-  },
-  "31": {
-    "class_type": "ImageScaleToTotalPixels",
-    "inputs": {
-      "image": [
-        "30",
-        0
-      ],
-      "upscale_method": "lanczos",
-      "megapixels": 0.125,
-      "resolution_steps": 16
-    }
-  },
-  "32": {
-    "class_type": "VAEEncode",
-    "inputs": {
-      "pixels": [
-        "31",
-        0
-      ],
-      "vae": [
-        "3",
-        0
-      ]
-    }
-  },
-  "33": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": [
-        "28",
-        0
-      ],
-      "latent": [
-        "32",
-        0
-      ]
-    }
-  },
-  "34": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": [
-        "29",
-        0
-      ],
-      "latent": [
-        "32",
-        0
-      ]
-    }
-  },
-  "35": {
-    "class_type": "LoadImage",
-    "inputs": {
-      "image": "fhes-04409a29abdfb34ed3c7eeac11f97ba2d24447b38789b3fe5b22e60c45047537.png"
-    }
-  },
-  "36": {
-    "class_type": "ImageScaleToTotalPixels",
-    "inputs": {
-      "image": [
-        "35",
-        0
-      ],
-      "upscale_method": "lanczos",
-      "megapixels": 0.125,
-      "resolution_steps": 16
-    }
-  },
-  "37": {
-    "class_type": "VAEEncode",
-    "inputs": {
-      "pixels": [
-        "36",
-        0
-      ],
-      "vae": [
-        "3",
-        0
-      ]
-    }
-  },
-  "38": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": [
-        "33",
-        0
-      ],
-      "latent": [
-        "37",
-        0
-      ]
-    }
-  },
-  "39": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": [
-        "34",
-        0
-      ],
-      "latent": [
-        "37",
         0
       ]
     }

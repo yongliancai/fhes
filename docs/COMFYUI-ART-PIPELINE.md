@@ -1,6 +1,18 @@
 # FHES v6.2 本機 ComfyUI 美術管線
 
-狀態：三個圖位試作完成，全部待人工審核；沒有量產、核准、合併或部署。分支 `feat/v6.2-art`，沿用 Draft PR #3。
+2026-12-03 本輪狀態：使用者明確核准 `84f974d` 的成年狗與幼犬；升格、學生園區桌機／手機截圖與本機驗收完成（verify 294/294、三瀏覽器各 55/55）。`bg-land` 仍候審。分支 `feat/v6.2-art`，沿用 Draft PR #3，不合併、不部署。以下 12 月 1–2 日試作結果保留為歷史紀錄。
+
+本輪第一批依使用者最新指示優先處理陸地其他成年圖，**只限** `land-03_adult` 水豚、`land-04_adult` 狐獴、`land-05_adult` 樹懶、`land-06_adult` 小貓熊、`land-07_adult` 穿山甲、`land-08_adult` 耳廓狐。最多六張，逐張視覺檢查；OOM、模型載入失敗或風格漂移即停輪，未交付人工審核前不開下一批。
+
+模型指令另存 `art/workflows/approved-dogs-v1.json`，原 185 項 prompt／物種／ID／世界／稀有度完全不變。兩張已核准狗的正式 WebP 在核對人工紀錄及 SHA 後，合成中性灰參考底板；第一張成年比例為主，幼犬只提供材質連續性，禁止把狗的物種特徵複製到新角色。記錄 profile／workflow／參考圖 SHA。穿山甲依原 prompt 使用洋紅底，不改成綠底。
+
+```powershell
+node scripts/art-comfy.mjs export --style-profile approved-dogs-v1 --server http://127.0.0.1:8189
+# 每次只送一張，檢視完原 PNG 與透明 WebP 才能處理同一批的下一項。
+node scripts/art-comfy.mjs run --keys land-03_adult --budget 1 --style-profile approved-dogs-v1 --cutout-method chroma --server http://127.0.0.1:8189
+```
+
+`export --style-profile` 只更新成年 API／UI 範本，不提交生成工作。沒有 profile 的 export 仍匯出三種工作流。正式幼年參考一律使用同角色已核准的後製 WebP，中性灰合成後輸入，避免重新引入原 PNG 的綠反光。自動候審 guard 仍禁止修改核准清單、正式資產與 manifest；本輪兩狗升格是使用者明確核准的獨立人工步驟，不放寬生成器權限。
 
 2026-12-02 追加狗狗修版：成年／幼犬兩圖已更換為 v5 候審，背景保留原圖。本輪 3 次推論（1 次遭 QC 擋下），累計 9 次；對照圖、近似頭身比例與去溢色限制見 `docs/ART-QA-REPORT.md` 最新段落，完整參數見 `pilot-evidence.json`。下列 P3 的六次推論表為首輪歷史。
 
@@ -98,7 +110,9 @@ QC 可另建 venv，只安裝 `scripts/requirements-art.txt`。GPU 套件留在 
 
 `art/approved.json`、`assets/creatures/`、`src/data/art-manifest.js`、catalog 及原 prompts 均不改。PR 與現行 main 在受保護 manifest 有既有 add/add 衝突，本次沒有為此改檔、合併或部署。
 
-## 後續 182 項未核准素材
+## 後續 182 項未核准素材（首輪歷史計畫）
+
+2026-12-03 更新：兩張狗經使用者核准後，未核准總數為 **180**（含尚未核准的 `bg-land`）。本輪先做上方指定的陸地成年清單，後續批次仍等人工審核；六世界背景、其他成年、道具與成年先核准才做幼年的原則繼續有效。下列 182／179 數字為首輪當時的盤點，並非本輪完成量。
 
 185 項中原有 3 項核准，仍有 **182 項未核准**：本輪 3 個候審／配對實驗圖位，另有 **179 個完全未試作圖位**。不能把候審計作新增核准。
 

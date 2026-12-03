@@ -11,7 +11,7 @@ import { buildClassProjection, projectionHash } from '../src/core/student-projec
 import { buildFixture, classData } from '../tests/helpers/v62-fixture.mjs';
 import { ROOT } from './helpers.mjs';
 import { join } from 'node:path';
-import { webcrypto } from 'node:crypto';
+import { createHash, webcrypto } from 'node:crypto';
 import { request as httpsRequest } from 'node:https';
 
 const apis = {};
@@ -92,6 +92,59 @@ const changePassword = async (page, current, next) => {
     await page.fill('#stu-cur', current); await page.fill('#stu-new', next); await page.fill('#stu-new2', next);
     await page.click('.stu-login button[type="submit"]');
 };
+
+test('human-approved adult dog and puppy display real production pixels in the student zoo on desktop and phone', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const account = { sub: '100000000000000000009', email: 'teacher.art@example.test', name: '合成美術驗收老師' };
+    const hashes = {
+        adult: '63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb',
+        young: 'b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525',
+    };
+    for (const stage of ['young', 'adult']) {
+        const seeded = await seedViaApi(A, fx => {
+            fx.events = [];
+            fx.xpEvents = stage === 'adult' ? [{ id: 'art-adult-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: Date.now(), voided: false }] : [];
+            fx.grants.find(g => g.classId === 'cls-a' && g.itemId === 'land-03').revoked = false;
+            return fx;
+        }, { name: `合成狗圖驗收 ${stage}`, account });
+        const acc = seeded.accounts.get('cls-a-s1');
+        const S = await openStudent(A, { viewport: { width: 1280, height: 900 } });
+        try {
+            await studentLogin(S.page, acc.username, acc.initialPassword);
+            await changePassword(S.page, acc.initialPassword, 'Art-Garden-2026');
+            await S.page.click('.stu-tab[data-tab="zoo"]');
+            const href = `/assets/creatures/land-02_${stage}.webp`;
+            const image = S.page.locator(`.stu-scene .scene-actor image[href="${href}"]`);
+            await image.waitFor({ state: 'visible' });
+            const response = await S.context.request.get(A.url + href);
+            assert.equal(response.status(), 200);
+            assert.equal(createHash('sha256').update(await response.body()).digest('hex'), hashes[stage], 'actual served image matches human-reviewed bytes');
+            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature-img').count(), 2, 'approved cat and dog use images');
+            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved capybara retains SVG fallback');
+            for (const [device, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 812 }]]) {
+                await S.page.setViewportSize(viewport);
+                // The animal bobs continuously; scroll its stationary scene, then assert actual image visibility.
+                await S.page.locator('.stu-scene').scrollIntoViewIfNeeded();
+                const visible = await image.evaluate(async el => {
+                    const probe = new Image(); probe.src = el.getAttribute('href'); await probe.decode();
+                    const box = el.getBoundingClientRect();
+                    let shown = true;
+                    for (let node = el; node instanceof Element; node = node.parentElement) {
+                        const css = getComputedStyle(node);
+                        if (css.display === 'none' || css.visibility === 'hidden' || Number(css.opacity) === 0) shown = false;
+                    }
+                    return { size: [probe.naturalWidth, probe.naturalHeight], shown, width: box.width, height: box.height, inViewport: box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth };
+                });
+                assert.deepEqual(visible.size, [512, 512]);
+                assert.ok(visible.shown && visible.inViewport && visible.width > 20 && visible.height > 20, JSON.stringify(visible));
+                assert.deepEqual(await overflow(S.page), []);
+                await S.snap(`approved-dog-${stage}-${device}-${ENGINE}`);
+            }
+            assert.deepEqual(S.errors.filter(e => !/status of 401/.test(e)), []);
+        } finally { await S.context.close(); }
+    }
+});
 
 test('teacher: connect, issue accounts (shown once), publish; student: first login, password change, sees only own data', async () => {
     const { url } = await setup();

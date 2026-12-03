@@ -2,7 +2,7 @@
 # 角色與道具：純色背景去背；背景板（bg-<世界>）：裁成 20:9，不去背。
 # 只處理 art/approved.json 列出的圖（人工核准才會上架）。
 # 用法：python scripts/art-process.py   （需要 Pillow：pip install pillow）
-import argparse, json, sys
+import argparse, hashlib, json, os, sys, tempfile
 from pathlib import Path
 from PIL import Image, ImageFilter
 
@@ -92,6 +92,57 @@ def kind_of(name):
     return 'prop'
 
 
+def atomic_bytes(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        pending = Path(tmp.name)
+        tmp.write(data)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    try:
+        os.replace(pending, path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
+def promote_candidates(keys):
+    """Explicit human promotion; copy the exact reviewed bytes, never redo their matte."""
+    approvals = json.loads((ROOT / 'art/approved.json').read_text(encoding='utf-8'))
+    candidates = json.loads((ROOT / 'art/candidates.json').read_text(encoding='utf-8'))['candidates']
+    pending = []
+    for key in keys:
+        if key not in approvals['approved'] or key not in approvals.get('approvals', {}):
+            raise ValueError(f'{key}: explicit human approval record required')
+        record = approvals['approvals'][key]
+        candidate = next((c for c in candidates if c['key'] == key), None)
+        if not candidate or candidate['validation'] != {'verify': 'PASS', 'check-diff': 'PASS'}:
+            raise ValueError(f'{key}: admitted candidate required')
+        src = (ROOT / candidate['webp']).resolve()
+        if src.parent != (ROOT / 'assets/candidates').resolve() or src.name != key + '.webp':
+            raise ValueError(f'{key}: invalid candidate path')
+        data = src.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != record['webpSha256'] or digest != candidate['provenance']['webpSha256']:
+            raise ValueError(f'{key}: reviewed WebP SHA-256 mismatch')
+        raw_digest = hashlib.sha256((RAW / (key + '.png')).read_bytes()).hexdigest()
+        if raw_digest != record['rawSha256'] or raw_digest != candidate['rawSha256']:
+            raise ValueError(f'{key}: original PNG SHA-256 mismatch')
+        if record.get('approvedBy') != 'user' or not record.get('approvedOn') or not record.get('sourceCommit'):
+            raise ValueError(f'{key}: incomplete human approval record')
+        with Image.open(src) as image:
+            image.load()
+            if image.size != (SIZE, SIZE) or image.mode != 'RGBA':
+                raise ValueError(f'{key}: expected reviewed 512-square RGBA image')
+        dst = OUT / (key + '.webp')
+        if dst.exists() and dst.read_bytes() != data:
+            raise ValueError(f'{key}: refusing to overwrite a different production asset')
+        pending.append((dst, data))
+    # Validate the complete request before writing anything. Repeating after interruption is safe.
+    for dst, data in pending:
+        atomic_bytes(dst, data)
+        print(f'promoted exact reviewed bytes: {dst.name}')
+
+
 def main(manifest_only=False):
     approved = json.loads((ROOT / 'art' / 'approved.json').read_text(encoding='utf-8'))['approved']
     OUT.mkdir(parents=True, exist_ok=True)
@@ -100,7 +151,7 @@ def main(manifest_only=False):
         kind = kind_of(name)
         src = RAW / f'{name}.png'
         dst = OUT / f'{name}.webp'
-        if src.exists() and not manifest_only:
+        if src.exists() and not dst.exists() and not manifest_only:
             img = Image.open(src).convert('RGB')
             if kind == 'backdrop':
                 out = fit_backdrop(img)
@@ -132,12 +183,15 @@ def main(manifest_only=False):
     for pid in sorted(props):
         lines.append(f"    '{pid}': {props[pid]},")
     lines.append('});')
-    MANIFEST.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    atomic_bytes(MANIFEST, ('\n'.join(lines) + '\n').encode('utf-8'))
     print(f'manifest：角色 {len(assets)}、背景板 {len(backdrops)}、道具 {len(props)}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--manifest-only', action='store_true', help='Regenerate the manifest from approved processed images without re-encoding them')
+    parser.add_argument('--promote-candidates', nargs='+', help='Copy exact admitted candidate bytes with an explicit human approval record')
     args = parser.parse_args()
-    main(manifest_only=args.manifest_only)
+    if args.promote_candidates:
+        promote_candidates(args.promote_candidates)
+    main(manifest_only=args.manifest_only or bool(args.promote_candidates))

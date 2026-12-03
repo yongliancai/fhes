@@ -15,7 +15,7 @@ Every visual asset shipped by the app is listed here with its origin and licence
 
 ## ComfyUI local pilot — 2026-12-01
 
-`assets/candidates/land-02_adult.webp`, `land-02_young.webp` and `bg-land.webp` are **review_pending, not cleared for publication**. The puppy is a pairing experiment only. No candidate has entered the approval list or production manifest.
+Historical pilot status: the three files originally entered review_pending, with the puppy restricted to a pairing experiment. **The user approved the revised adult dog and puppy from `84f974d` on 2026-12-03.** `bg-land` remains review_pending. Approval and promotion evidence below supersede the earlier pilot restriction for this exact dog pair only.
 
 | Component | Official source | Licence / use |
 |---|---|---|
@@ -27,6 +27,15 @@ Every visual asset shipped by the app is listed here with its origin and licence
 Repositories, revisions, sizes and SHA-256 are pinned in `art/workflows/models.lock.json`. Seeds, prompts, workflow/reference/output hashes and times are recorded in `pilot-evidence.json` and local per-attempt records. No weights, raw images or API keys are committed.
 
 Apache-2.0 permits commercial model use subject to its terms; it does not prove a particular output is free of third-party IP claims. Human output/IP review and the reference-image licence review remain required. No franchise names were added to prompts. SDXL and Qwen-Image-Edit-2511 were researched but not downloaded or used.
+
+## Human-approved ComfyUI dog pair — 2026-12-03
+
+使用者於 **2026-12-03 核准** `84f974d` 的兩張修正版。Both were generated locally on **2026-12-02 UTC** with FLUX.2 Klein 4B distilled FP8, the pinned Qwen3 encoder and Klein VAE listed above (**Apache-2.0**). Original prompts, model/reference/workflow hashes and seeds remain in `art/approved.json` approval provenance and the historical pilot evidence. `chroma-warm` postprocessing removes the reviewed spill while preserving the original PNG; promotion copies the exact reviewed WebP bytes. This approval does not authorize merging or deployment. The existing Antigravity reference-provenance notice remains applicable.
+
+| Key / production file | Generated at (UTC) | Reviewed PNG SHA-256 | Reviewed / production WebP SHA-256 |
+|---|---|---|---|
+| `land-02_adult` / `assets/creatures/land-02_adult.webp` | 2026-12-02T04:06:58.073Z | `3ada4e4875c65f1e2d949f9a18f1c700d05ed151bc7e9089df2e6f36e03c9f46` | `63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb` |
+| `land-02_young` / `assets/creatures/land-02_young.webp` | 2026-12-02T04:11:47.867Z | `dce3c3a22b6edb73cdff60a947140a9433090623d308af0380f364f06ce455f0` | `b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525` |
 
 ## Character content provenance
 - Land-world roster and rarities: confirmed by the user (see `src/data/catalog.js`, `confirm: 'U'`/`'UE'`).

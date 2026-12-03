@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { CATALOG } from '../src/data/catalog.js';
 import { assertWithinDir, buildBatchPlan, keyOf, reconcileState, releaseLock, ROOT, sha256File } from '../scripts/art-pipeline.mjs';
-import { acquireGenerationLock, apiRequest, beginCalibration, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
+import { acquireGenerationLock, apiRequest, beginCalibration, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, readStyleProfile, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
 import { makeWorkflow, sha256, toUIWorkflow, validateWorkflow } from '../scripts/art-comfy-workflow.mjs';
 import { artUrl } from '../src/art/sprites.js';
 
@@ -23,11 +24,12 @@ function ctx() {
 }
 
 function sandbox() {
-    const base = resolve(ROOT, 'art/raw');
-    mkdirSync(base, { recursive: true });
-    const root = mkdtempSync(resolve(base, '_comfy-test-'));
+    const root = mkdtempSync(resolve(tmpdir(), 'fhes-comfy-test-'));
+    assert.equal(root.startsWith(ROOT), false, 'ephemeral fixtures must not race the repository guardrails scanner');
     for (const dir of ['art/prompts', 'art/raw', 'assets/candidates', 'src/data']) mkdirSync(resolve(root, dir), { recursive: true });
-    for (const file of ['art/prompts/prompts.json', 'art/approved.json', 'src/data/art-manifest.js']) copyFileSync(resolve(ROOT, file), resolve(root, file));
+    for (const file of ['art/prompts/prompts.json', 'src/data/art-manifest.js']) copyFileSync(resolve(ROOT, file), resolve(root, file));
+    // Historical calibration/recovery scenarios own their approval fixture, independent of later human promotions.
+    writeFileSync(resolve(root, 'art/approved.json'), JSON.stringify({ approved }));
     writeFileSync(resolve(root, 'art/candidates.json'), JSON.stringify({ candidates: [] }));
     return root;
 }
@@ -69,6 +71,30 @@ test('real node schema rejects missing nodes, broken connections, wrong inputs a
     assert.throws(() => validateWorkflow(api, schemas), /No output/);
     assert.throws(() => makeWorkflow(prompts[0], [], 3), /reference/);
     assert.throws(() => makeWorkflow(prompts[0], styleRefs, 3, { width: 512 }), /1024/);
+});
+
+test('production style profile requires the exact human-approved dog pair and preserves all six original land prompts', () => {
+    const profile = readStyleProfile(ROOT, 'approved-dogs-v1', 'land-03_adult');
+    assert.deepEqual(profile.references.map(r => r.key), ['land-02_adult', 'land-02_young']);
+    assert.throws(() => readStyleProfile(ROOT, '../escape', 'land-03_adult'), /Unknown style profile/);
+    assert.throws(() => readStyleProfile(ROOT, profile.id, 'land-03_young'), /does not permit/);
+    for (const key of profile.allowedKeys) {
+        const item = prompts.find(p => keyOf(p) === key);
+        const graph = makeWorkflow(item, styleRefs.slice(0, 2), 42, { styleProfile: profile });
+        validateWorkflow(graph.api, schemas);
+        assert.equal(graph.originalPrompt, item.prompt);
+        assert.ok(graph.api['4'].inputs.text.endsWith(item.prompt));
+        assert.match(graph.instruction, /Never transfer dog ears/);
+        assert.equal(graph.api['21'].inputs.megapixels, 0.25);
+        assert.equal(graph.api['26'].inputs.megapixels, 0.125);
+        assert.equal(toUIWorkflow(graph.api, schemas, { version: graph.version }).extra.fhes.workflowVersion, graph.version);
+    }
+    const root = sandbox();
+    try {
+        mkdirSync(resolve(root, 'art/workflows'), { recursive: true });
+        copyFileSync(resolve(ROOT, 'art/workflows/approved-dogs-v1.json'), resolve(root, 'art/workflows/approved-dogs-v1.json'));
+        assert.throws(() => readStyleProfile(root, profile.id, 'land-03_adult'), /Human-approved style reference/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('human UI graph retains every API connection, sampler seed, widgets and output', () => {
@@ -280,6 +306,8 @@ from PIL import Image
 spec=importlib.util.spec_from_file_location('process','scripts/art-process.py')
 mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
 base=Path(sys.argv[1]);mod.ROOT=base;mod.RAW=base/'art/raw';mod.OUT=base/'assets/creatures';mod.MANIFEST=base/'src/data/art-manifest.js'
+import json
+(base/'art/approved.json').write_text(json.dumps({'approved':['land-01_adult','ocean-07_adult','tech-10_adult']}))
 mod.OUT.mkdir(parents=True)
 for name in ['land-01_adult','ocean-07_adult','tech-10_adult']:
     Image.new('RGB',(16,16),(190,80,60)).save(mod.OUT/(name+'.webp'),'WEBP')
@@ -298,9 +326,46 @@ print('PASS: protected image bytes unchanged')
 });
 
 test('candidate files never activate production art or replace SVG fallback', () => {
-    assert.equal(artUrl('land-02', 0), null);
-    assert.equal(artUrl('land-02', 3), null);
+    assert.equal(artUrl('land-03', 0), null);
+    assert.equal(artUrl('land-03', 3), null);
+    assert.equal(artUrl('land-02', 0), 'assets/creatures/land-02_young.webp');
+    assert.equal(artUrl('land-02', 3), 'assets/creatures/land-02_adult.webp');
     assert.equal(artUrl('land-01', 3), 'assets/creatures/land-01_adult.webp');
+});
+
+test('human promotion checks exact raw and reviewed hashes, rejects unapproved requests and never re-encodes existing art', () => {
+    const root = sandbox();
+    try {
+        const code = `
+import importlib.util,sys,json,hashlib
+from pathlib import Path
+from PIL import Image
+spec=importlib.util.spec_from_file_location('process','scripts/art-process.py')
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+b=Path(sys.argv[1]);m.ROOT=b;m.RAW=b/'art/raw';m.OUT=b/'assets/creatures';m.MANIFEST=b/'src/data/art-manifest.js'
+m.OUT.mkdir(parents=True)
+key='land-02_adult';raw=m.RAW/(key+'.png');candidate=b/'assets/candidates'/ (key+'.webp')
+Image.new('RGB',(1024,1024),(0,255,0)).save(raw)
+image=Image.new('RGBA',(512,512),(180,100,50,255));image.putpixel((0,0),(0,0,0,0));image.save(candidate,'WEBP',lossless=True)
+digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+record={'approvedBy':'user','approvedOn':'2026-12-03','sourceCommit':'84f974d','rawSha256':digest(raw),'webpSha256':digest(candidate)}
+approvals={'approved':[key],'approvals':{key:record}}
+(b/'art/approved.json').write_text(json.dumps(approvals))
+(b/'art/candidates.json').write_text(json.dumps({'candidates':[{'key':key,'webp':'assets/candidates/'+key+'.webp','rawSha256':digest(raw),'provenance':{'webpSha256':digest(candidate)},'validation':{'verify':'PASS','check-diff':'PASS'}}]}))
+try:m.promote_candidates(['land-03_adult']);raise AssertionError('unapproved image accepted')
+except ValueError as e:assert 'human approval' in str(e)
+record['webpSha256']='0'*64;(b/'art/approved.json').write_text(json.dumps(approvals))
+try:m.promote_candidates([key]);raise AssertionError('changed image accepted')
+except ValueError as e:assert 'SHA-256 mismatch' in str(e)
+assert not (m.OUT/(key+'.webp')).exists()
+record['webpSha256']=digest(candidate);(b/'art/approved.json').write_text(json.dumps(approvals))
+m.promote_candidates([key]);m.promote_candidates([key]);m.main()
+assert (m.OUT/(key+'.webp')).read_bytes()==candidate.read_bytes()
+assert "'land-02'" in m.MANIFEST.read_text()
+print('PASS promotion, rejection, idempotence and original-byte preservation')
+`;
+        assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code, root], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } }), /PASS promotion/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('registered ComfyUI candidates have matching bytes, provenance and successful admission checks', () => {

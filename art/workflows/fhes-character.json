@@ -1,6 +1,6 @@
 {
-  "last_node_id": 39,
-  "last_link_id": 41,
+  "last_node_id": 29,
+  "last_link_id": 27,
   "nodes": [
     {
       "id": 1,
@@ -91,9 +91,7 @@
           "links": [
             12,
             16,
-            23,
-            30,
-            37
+            23
           ],
           "slot_index": 0
         }
@@ -141,7 +139,7 @@
         "Node name for S&R": "CLIPTextEncode"
       },
       "widgets_values": [
-        "FHES style-reference instruction:\nThe FIRST reference is a proportional layout guide for this exact requested dog. Preserve its head SIZE relative to its body, its silhouette and pose. Re-render it seamlessly as one coherent matte vinyl figure, repairing the neck transition. Do NOT enlarge the head. The other three images provide MATERIAL STYLE ONLY, not anatomy, identity or head size. Requested subject: A 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. This is a fully GROWN dog, not a puppy. Deliberately rebuild adult anatomy: a SMALLER head, crown-to-chin about 30-33 percent of the complete crown-to-paws height, a substantial longer torso, deeper adult chest and sturdy longer legs. The body and legs together occupy about TWO THIRDS of total height. Do not use the oversized baby head or enormous baby eyes of the style references. Keep expressive friendly eyes, floppy ears, warm brown fur, a cream muzzle and chest, and a genuinely SHORT stub tail. Calm standing pose with all four anatomically correct dog legs visible. Color and lighting: warm brown fur and warm ivory cream (#F5E1B8), neutral WHITE studio illumination only. The green background is a separately composited UNLIT key plate: absolutely no green bounce light, no green reflections, no lime/yellow-green tint in the muzzle, chest, eyes, paws or shadows. Matte vinyl, no colored floor, no floor shadow. The reference images show only the shared FHES collectible figure art direction: matte soft vinyl, soft upper-left studio light, sculpted detail, expressive eyes, and three-quarter left-facing camera. Transfer that art direction to the single subject described above. Do not reproduce the reference species, robot, accessories, or multiple figures. Follow the original subject, colors, age, pose, and flat key background specified above.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a friendly dog with warm brown fur, a cream chest, floppy ears and a short tail. Stylized semi-chibi proportions: head about one third of body height. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, simple calm standing pose, no accessories. This is the fully grown, final form of the character. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image."
+        "FHES style-reference instruction:\nThe TWO references are human-approved FHES dogs and define MATERIAL, LIGHTING, CAMERA and SERIES STYLE ONLY. The FIRST is the mature adult proportion benchmark. The SECOND shows consistent baby/adult material rendering only; do NOT copy its baby proportions or seated pose. Replace both dogs with exactly ONE ADULT of the requested species in the unchanged original prompt. Preserve the requested species anatomy, head shape, muzzle, ears, limbs, colors, markings, tail and rarity accessory. Never transfer dog ears, dog muzzle, dog markings, dog tail, dog posture, or dog anatomy to a different species. Use mature semi-chibi proportions with a modest head near one third of total standing height, a substantial torso and species-correct adult limbs. Keep a confident friendly expression, softly sculpted detail, matte soft-touch vinyl, subtle ambient occlusion and neutral WHITE upper-left studio lighting. Match the left-facing three-quarter camera. All of the single subject must be visible. Render the requested flat key color as a separate UNLIT background plate, without key-color bounce, key-color reflections, tinted fur, floor, cast shadow, gradient or vignette. The original species, pose and key color always govern. Do not add text, borders, logos, extra figures or unrelated accessories. Requested subject: A 3D rendered collectible vinyl toy figure of a capybara with a chunky barrel-shaped body, warm brown fur, a blunt square snout, tiny round ears and a calm relaxed expression.\n\nOriginal FHES prompt (unchanged):\nA 3D rendered collectible vinyl toy figure of a capybara with a chunky barrel-shaped body, warm brown fur, a blunt square snout, tiny round ears and a calm relaxed expression. Stylized semi-chibi proportions: head about one third of body height. Clean simple shapes with a clear, instantly readable silhouette and anatomically correct limb count for the species. Smooth matte soft-touch vinyl material, large expressive eyes with a single white highlight, confident friendly expression that feels cool rather than babyish (target audience: 11-12 year old students). Three-quarter view, the character faces to the LEFT side of the image, full body fully visible, character fills about 80% of the frame, centered. Soft studio lighting from the top-left with a gentle rim light and subtle ambient occlusion. Natural warm colors; fur suggested by softly sculpted grooves rather than individual hairs. Plain matte finish, simple calm standing pose, no accessories. This is the fully grown, final form of the character. Background: one perfectly flat solid pure green color (#00FF00) filling the whole image, no gradient, no vignette, no floor, no cast shadow, no reflection. Exactly one character. No text, no letters, no numbers, no logo, no watermark, no frame, no border. Original character design; do not imitate any existing cartoon, game, toy line or brand character. Square image."
       ]
     },
     {
@@ -535,7 +533,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "fhes-14447596a3204bc787d75867f38066d0752e64bd3ca5094ee3d3953715abba02.png",
+        "fhes-b61bc251458bb28a0c466b6b7c4f4ce340ee1a87a988f59120608cb5b6dd82ce.png",
         "image"
       ]
     },
@@ -738,7 +736,7 @@
         "Node name for S&R": "LoadImage"
       },
       "widgets_values": [
-        "fhes-510df6fdf8cfdb1cf12f23dc5e7502fe529ba19067e426a8926a833d24adcd70.png",
+        "fhes-7f77de5bd4ddb39fe1729c08692cbad58378372550606a0a876f0ec98537912c.png",
         "image"
       ]
     },
@@ -855,7 +853,7 @@
           "name": "CONDITIONING",
           "type": "CONDITIONING",
           "links": [
-            31
+            4
           ],
           "slot_index": 0
         }
@@ -889,412 +887,6 @@
           "name": "latent",
           "type": "LATENT",
           "link": 27
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            33
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ReferenceLatent"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 30,
-      "type": "LoadImage",
-      "pos": [
-        1640,
-        1080
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 23,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            28
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [],
-          "slot_index": 1
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "LoadImage"
-      },
-      "widgets_values": [
-        "fhes-b0f3bd788b05c7aeee38a88535bf5e4b2e46157183464d11be05b339bf67ae5c.png",
-        "image"
-      ]
-    },
-    {
-      "id": 31,
-      "type": "ImageScaleToTotalPixels",
-      "pos": [
-        1640,
-        1440
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 24,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 28
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            29
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ImageScaleToTotalPixels"
-      },
-      "widgets_values": [
-        "lanczos",
-        0.125,
-        16
-      ]
-    },
-    {
-      "id": 32,
-      "type": "VAEEncode",
-      "pos": [
-        2050,
-        0
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 25,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pixels",
-          "type": "IMAGE",
-          "link": 29
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 30
-        }
-      ],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "LATENT",
-          "links": [
-            32,
-            34
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "VAEEncode"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 33,
-      "type": "ReferenceLatent",
-      "pos": [
-        2050,
-        360
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 26,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "link": 31
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": 32
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            38
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ReferenceLatent"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 34,
-      "type": "ReferenceLatent",
-      "pos": [
-        2050,
-        720
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 27,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "link": 33
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": 34
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            40
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ReferenceLatent"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 35,
-      "type": "LoadImage",
-      "pos": [
-        2050,
-        1080
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 28,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            35
-          ],
-          "slot_index": 0
-        },
-        {
-          "name": "MASK",
-          "type": "MASK",
-          "links": [],
-          "slot_index": 1
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "LoadImage"
-      },
-      "widgets_values": [
-        "fhes-04409a29abdfb34ed3c7eeac11f97ba2d24447b38789b3fe5b22e60c45047537.png",
-        "image"
-      ]
-    },
-    {
-      "id": 36,
-      "type": "ImageScaleToTotalPixels",
-      "pos": [
-        2050,
-        1440
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 29,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "image",
-          "type": "IMAGE",
-          "link": 35
-        }
-      ],
-      "outputs": [
-        {
-          "name": "IMAGE",
-          "type": "IMAGE",
-          "links": [
-            36
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ImageScaleToTotalPixels"
-      },
-      "widgets_values": [
-        "lanczos",
-        0.125,
-        16
-      ]
-    },
-    {
-      "id": 37,
-      "type": "VAEEncode",
-      "pos": [
-        2460,
-        0
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 30,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "pixels",
-          "type": "IMAGE",
-          "link": 36
-        },
-        {
-          "name": "vae",
-          "type": "VAE",
-          "link": 37
-        }
-      ],
-      "outputs": [
-        {
-          "name": "LATENT",
-          "type": "LATENT",
-          "links": [
-            39,
-            41
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "VAEEncode"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 38,
-      "type": "ReferenceLatent",
-      "pos": [
-        2460,
-        360
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 31,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "link": 38
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": 39
-        }
-      ],
-      "outputs": [
-        {
-          "name": "CONDITIONING",
-          "type": "CONDITIONING",
-          "links": [
-            4
-          ],
-          "slot_index": 0
-        }
-      ],
-      "properties": {
-        "Node name for S&R": "ReferenceLatent"
-      },
-      "widgets_values": []
-    },
-    {
-      "id": 39,
-      "type": "ReferenceLatent",
-      "pos": [
-        2460,
-        720
-      ],
-      "size": [
-        380,
-        300
-      ],
-      "flags": {},
-      "order": 32,
-      "mode": 0,
-      "inputs": [
-        {
-          "name": "conditioning",
-          "type": "CONDITIONING",
-          "link": 40
-        },
-        {
-          "name": "latent",
-          "type": "LATENT",
-          "link": 41
         }
       ],
       "outputs": [
@@ -1340,7 +932,7 @@
     ],
     [
       4,
-      38,
+      28,
       0,
       10,
       1,
@@ -1348,7 +940,7 @@
     ],
     [
       5,
-      39,
+      29,
       0,
       10,
       2,
@@ -1529,118 +1121,6 @@
       29,
       1,
       "LATENT"
-    ],
-    [
-      28,
-      30,
-      0,
-      31,
-      0,
-      "IMAGE"
-    ],
-    [
-      29,
-      31,
-      0,
-      32,
-      0,
-      "IMAGE"
-    ],
-    [
-      30,
-      3,
-      0,
-      32,
-      1,
-      "VAE"
-    ],
-    [
-      31,
-      28,
-      0,
-      33,
-      0,
-      "CONDITIONING"
-    ],
-    [
-      32,
-      32,
-      0,
-      33,
-      1,
-      "LATENT"
-    ],
-    [
-      33,
-      29,
-      0,
-      34,
-      0,
-      "CONDITIONING"
-    ],
-    [
-      34,
-      32,
-      0,
-      34,
-      1,
-      "LATENT"
-    ],
-    [
-      35,
-      35,
-      0,
-      36,
-      0,
-      "IMAGE"
-    ],
-    [
-      36,
-      36,
-      0,
-      37,
-      0,
-      "IMAGE"
-    ],
-    [
-      37,
-      3,
-      0,
-      37,
-      1,
-      "VAE"
-    ],
-    [
-      38,
-      33,
-      0,
-      38,
-      0,
-      "CONDITIONING"
-    ],
-    [
-      39,
-      37,
-      0,
-      38,
-      1,
-      "LATENT"
-    ],
-    [
-      40,
-      34,
-      0,
-      39,
-      0,
-      "CONDITIONING"
-    ],
-    [
-      41,
-      37,
-      0,
-      39,
-      1,
-      "LATENT"
     ]
   ],
   "groups": [],
@@ -1648,7 +1128,7 @@
   "version": 0.4,
   "extra": {
     "fhes": {
-      "workflowVersion": "fhes-flux2-klein-reference-v5",
+      "workflowVersion": "fhes-flux2-klein-reference-v5-approved-dogs-v1",
       "review": "technical QC is not human approval",
       "postprocessing": "scripts/art-qc.py; background crop requires before/after visual review"
     }

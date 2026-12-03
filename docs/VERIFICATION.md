@@ -1,5 +1,17 @@
 # Verification
 
+## Round 2 / phase 3 — human-approved dog promotion, 2026-12-03
+
+- Human authorization: the user approved the exact `84f974d` adult/young dog pair on 2026-12-03. `bg-land` remains pending. No other approval is inferred.
+- Promotion regression cases: **PASS 2/2** (manifest preservation and explicit promotion). The initial synthetic fixture was fully opaque, so WebP correctly decoded as RGB and the RGBA guard rejected it; the fixture now includes a transparent corner. The production guard was retained.
+- Original/null fallback assertions now use unapproved `land-03`; positive assertions check both approved dog stages. Historical retry/calibration tests explicitly own their original three-approved-image fixture so later human approvals cannot change the scenario.
+- Full verify: **PASS 294/294**, zero skipped. Focused real student production-image proof: **PASS 1/1**, covering both dog stages on desktop/phone; PNGs are `test-results/approved-dog-{adult,young}-{desktop,phone}-{chromium,firefox,webkit}.png`. All three full browser suites pass. The existing main tests are retained.
+- Full Chromium (Chrome): **PASS 55/55**, zero skipped, 229.99s. The additional case checks the actual production dog images in the student zoo; all prior 54 E2E cases remain. Compressed review copies of all four screenshots are `assets/candidates/approved-dog-student-{adult,young}-{desktop,phone}.webp`; only synthetic data is shown.
+- Full Firefox: **PASS 55/55**, zero skipped, 311.90s. WebKit: **PASS 55/55**, zero skipped, 441.20s. An audit of latest main's 34 test files found no missing existing test declarations.
+- Production preflight: official ComfyUI remains `v0.46.4`; all three installed weight files match the pinned sizes and SHA-256 in `models.lock.json`. No download or inference was submitted during promotion. The explicit six-key dry-run selects only `land-03_adult` through `land-08_adult`.
+- Manual promotion scope audit: **PASS, 26 files**. Six exact human-authorized paths (approval list, generated manifest, two dog WebP files, promotion tool and student production-image test) use the user's explicit promotion authorization. All remaining changes pass the existing automatic candidate whitelist and sensitive-text checks. Original prompts/catalog and all three baseline image hashes remain unchanged. The automatic generator's protected-path guard was not widened.
+- Push/CI sequencing: GitHub CI can evaluate only a pushed commit. Local full verification precedes any push; the new commit must pass CI before production inference starts. PR #3 stays Draft.
+
 ## Round 2 / phase 0 — integrate latest main, 2026-12-03
 
 - Incoming main is `2751c2778f88da5377771a339647f3a61be7004d`, fetched at the start; merge direction is main into `feat/v6.2-art` only.
@@ -9,6 +21,7 @@
 - Chromium (Chrome): **PASS 54/54**, 226.55s. Firefox: **PASS 54/54**, 307.35s. WebKit: **PASS 54/54**, 436.01s. All three have zero skipped tests. The actual latest main includes more E2E cases than the request's earlier 51-case summary; none were removed. CI for the merge commit is tracked in [Draft PR #3 checks](https://github.com/yongliancai/fhes/pull/3/checks).
 - Regenerated lock initially reintroduced vulnerable cross-spawn from main. Compatible transitive update to 7.1.2 restored **zero npm audit findings**; direct dependency ranges retained.
 - No dog promotion or batch inference occurs in phase 0. Original prompts, catalog, approved list and three original approved WebP files remain unchanged.
+- Merge commit `741d6a9`: [PR CI 47041860891](https://github.com/yongliancai/fhes/actions/runs/47041860891) **PASS**. Windows/Linux/macOS each 292/292; Chrome/Firefox/WebKit each 54/54, zero skipped. Both responsiveness diagnostics succeeded; the preserved WebKit reduced-motion full-suite experiment also passed 54/54. No workflow steps were removed or repeated.
 
 ## Dog revision — 2026-12-02
 

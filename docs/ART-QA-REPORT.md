@@ -1,6 +1,16 @@
 # FHES ComfyUI 試作 QA — 2026-12-01
 
-## 2026-12-02：狗狗比例與綠色反光修版（最新候審）
+## 2026-12-03：使用者核准狗圖，完成本機升格驗收
+
+**使用者於 2026-12-03 核准** `84f974d` 的 `land-02_adult` 與 `land-02_young`：成年頭高約 35%、幼犬約 48%，採已審過的去綠色反光版本。這項明確核准取代下方歷史紀錄的候審／配對實驗限制，只限這兩個確切雜湊。`bg-land` 仍是 `review_pending`，不得加入正式背景清單。
+
+升格前以既有 QC 重新後製，兩張均 PASS，輸出 SHA 與已核准候選逐位元組相同。`art-process.py --promote-candidates` 核對人工核准紀錄、原 PNG、已驗證候選與兩種 SHA，直接複製已審 WebP，再由產生器建立 manifest；既有正式圖不重新編碼。未核准 key、SHA 不符及覆蓋不同正式圖片均拒絕。三張原風格基準仍須保持原始 SHA。
+
+桌機／手機學生園區的定向驗收：**PASS 1/1**，涵蓋成年／幼犬各兩種尺寸。新增測試使用真正學生頁、測試 API 和合成帳號，檢查正確階段 href、HTTP 回應 SHA、512×512 解碼、圖片可見範圍及未核准水豚的 SVG fallback；沒有候選路由替換。四種 Chrome 截圖均已目視確認狗圖確實顯示。截圖為 `test-results/approved-dog-{adult,young}-{desktop,phone}-{chromium,firefox,webkit}.png`，PR 可見 WebP 證據位於 `assets/candidates/approved-dog-student-{adult,young}-{desktop,phone}.webp`。完整 verify 294/294；Chrome、Firefox、WebKit 各 55/55，零略過。CI 結果見 `docs/VERIFICATION.md`。
+
+下方 2026-12-02 與 12-01 段落為歷史候審狀態，並非本輪核准決策。
+
+## 2026-12-02：狗狗比例與綠色反光修版（歷史候審）
 
 使用者要求只修成年狗與幼犬，維持少量候審。本輪新增 **3 次推論**：成年第 1 張被 QC 擋下，成年第 2 張及幼犬第 1 張進入候審。歷史合計 9 次，沒有重新生成背景或其他圖位。新版與舊版對照：`assets/candidates/dog-review-20261202.webp`。
 

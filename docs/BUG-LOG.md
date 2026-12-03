@@ -2,6 +2,15 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-005 — transient art test fixtures raced the repository guardrails scan (2026-12-03)
+
+- **DETECT / REPRODUCE**: promotion verification reached 293/294; `the real repository passes all guardrails` threw ENOENT reading a temporary `_comfy-test-…/art/approved.json` while the independent art test worker removed it.
+- **ROOT_CAUSE**: ComfyUI and legacy record/recovery sandbox helpers placed transient JSON/module trees inside the checkout's `art/raw`. The guardrails test recursively scans the checkout concurrently with other Node test files. A directory entry could disappear between enumeration and read.
+- **FIX**: move those self-contained sandbox trees to unique OS temporary directories with `mkdtempSync`, then clean only their own returned paths. Image QC's explicitly sandboxed PNG tests retain their allowed-root checks.
+- **PREVENT**: both helpers assert their temporary root is outside the checkout. This assertion fails with the old fixture location. The guardrails scanner, all security rules, test concurrency, test assertions and image QC thresholds remain unchanged.
+- **PROVE**: full `npm run verify` **294/294**, zero skipped. No unchanged CI job was re-run to obtain green.
+- **ADDITIONAL LOCAL FINDINGS**: the new schema test initially supplied an image name absent from its captured `LoadImage` choices; it now uses valid synthetic fixture choices, retaining choice validation. The new student screenshot test initially waited for an animated SVG image to become stationary; it now scrolls the stationary scene and retains SHA/decode/image-visibility assertions. The focused real-student-image test passes for adult/young on desktop/phone; no timeout/retry was extended.
+
 ## ART-004 — merging main restored an obsolete transitive lock entry (2026-12-03)
 
 - **DETECT**: fresh lock reconciliation after merging main reported one critical npm audit finding for cross-spawn 7.0.6.
