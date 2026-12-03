@@ -21,7 +21,10 @@ def relative(path):
 
 def references(style_profile=None):
     approved = json.loads((ROOT / 'art/approved.json').read_text(encoding='utf-8'))['approved']
-    profile = json.loads((ROOT / 'art/workflows/approved-dogs-v1.json').read_text(encoding='utf-8')) if style_profile else None
+    profile = json.loads((ROOT / 'art/workflows/approved-dogs-v1.json').read_text(encoding='utf-8')) if style_profile == 'approved-dogs-v1' else None
+    if style_profile in ('round3-white-none', 'round3-white-background'):
+        config = json.loads((ROOT / 'art/workflows/round3-controlled.json').read_text(encoding='utf-8'))
+        profile = config['profiles'][style_profile]
     result = []
     for key in ([ref['key'] for ref in profile['references']] if profile else STYLE_REFS):
         if key not in approved:
@@ -257,11 +260,76 @@ def review_land_batch():
     (ROOT / 'assets/candidates/land-adults-20261203-review.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
+def round3_sheets(batch=False):
+    """Review-only exports; never writes approval, production assets or manifest."""
+    state = json.loads((ROOT / 'art/raw/comfy-experiments/round3-controlled-white-v1/state.json').read_text(encoding='utf-8'))
+    try:
+        font = ImageFont.truetype('msjh.ttc', 23)
+        small = ImageFont.truetype('msjh.ttc', 19)
+    except OSError:
+        font, small = [ImageFont.load_default(size=n) for n in (23, 19)]
+    def tile(sheet, path, xy, size, background):
+        if not path or not (ROOT / path).exists():
+            return
+        with Image.open(ROOT / path) as image:
+            image = image.convert('RGBA'); image.thumbnail(size, Image.Resampling.LANCZOS)
+            plate = Image.new('RGBA', size, background)
+            plate.alpha_composite(image, ((size[0] - image.width) // 2, (size[1] - image.height) // 2))
+            sheet.paste(plate.convert('RGB'), xy)
+    entries = []
+    if not batch:
+        sheet = Image.new('RGB', (1800, 1190), '#edf1f6'); draw = ImageDraw.Draw(sheet)
+        draw.text((20, 12), '水豚參考圖實驗｜同原 prompt / seed 72785233836267｜全組白底校準｜未人工核准', font=font, fill='#182132')
+        arms = [('no_reference', 'A 無參考圖'), ('non_animal_background', 'B 已核准陸地背景'), ('dog_lower_strength', 'C 狗低強度：SKIPPED'), ('approved_dog', '已核准成年狗（風格比對）')]
+        for col, (arm, label) in enumerate(arms):
+            x = col * 450; draw.text((x + 12, 58), label, font=small, fill='#182132')
+            meta = state['records'].get(f'{arm}-1', {})
+            raw = f'{meta["folder"]}/raw.png' if meta else None
+            processed = meta.get('qc', {}).get('webp_path')
+            if arm == 'approved_dog': raw = processed = 'assets/creatures/land-02_adult.webp'
+            for row, (path, background) in enumerate([(raw, '#ffffff'), (processed, '#edf1f6'), (processed, '#152033')]):
+                if arm == 'dog_lower_strength':
+                    draw.text((x + 18, 155 + row * 330), '無原生強度參數\n未送出生成', font=font, fill='#59667a')
+                else: tile(sheet, path, (x + 8, 95 + row * 330), (434, 310), background)
+            if meta:
+                public = {k: meta.get(k) for k in ['key', 'arm', 'seed', 'seconds', 'sampledPeakVramMiB', 'rawSha256', 'promptSha256', 'conditioningTextSha256', 'workflowSha256', 'workflowVersion', 'profileId', 'referenceHashes', 'engineeringReview', 'cutoutMethod', 'validation']}
+                public['technical_status'] = meta.get('qc', {}).get('technical_status'); public['issues'] = meta.get('qc', {}).get('issues'); public['inspection'] = meta.get('inspection')
+                entries.append(public)
+                draw.text((x + 10, 1100), f'{public["technical_status"]} | {meta.get("seconds")}s\n{meta.get("engineeringReview",{}).get("status", "NOT_VERIFIED")}', font=small, fill='#182132')
+        stem = 'round3-capybara-controls'
+        sheet.save(ROOT / f'assets/candidates/{stem}.webp', 'WEBP', quality=93, method=6)
+        print(f'assets/candidates/{stem}.webp')
+    else:
+        prompts = json.loads((ROOT / 'art/prompts/prompts.json').read_text(encoding='utf-8'))['items']
+        candidates = json.loads((ROOT / 'art/candidates.json').read_text(encoding='utf-8'))['candidates']
+        pipeline = json.loads((ROOT / 'art/raw/pipeline-state.json').read_text(encoding='utf-8'))['items']
+        for n in range(3, 9):
+            key = f'land-{n:02d}_adult'; item = next(p for p in prompts if f'{p["id"]}_{p["stage"]}' == key)
+            candidate = next((c for c in candidates if c['key'] == key), {})
+            entry = pipeline.get(key, {}); meta = entry.get('comfy', {})
+            entries.append({'key': key, 'species': item['name'], 'world': item['world'], 'rarity': item['rarity'], 'status': candidate.get('status', entry.get('status', 'NOT_VERIFIED')), 'webp': candidate.get('webp'), 'seconds': meta.get('seconds'), 'sampledPeakVramMiB': meta.get('sampledPeakVramMiB'), 'attempt': entry.get('attempt'), 'qc': meta.get('qc', {}).get('technical_status'), 'failureKind': entry.get('failureKind'), 'manualReviewRequired': True})
+        for theme, bg, fg in [('light', '#edf1f6', '#182132'), ('dark', '#152033', '#f1f5fa')]:
+            sheet = Image.new('RGB', (1800, 1420), bg); draw = ImageDraw.Draw(sheet)
+            draw.text((20, 16), 'FHES 第三輪｜陸地成年 03～08｜全部候審；右側為已核准狗圖', font=font, fill=fg)
+            for i, entry in enumerate(entries):
+                x, y = (i % 2) * 900, 75 + (i // 2) * 440
+                draw.text((x + 12, y), f'{entry["key"]}｜{entry["species"]}｜陸地｜{entry["rarity"]}', font=font, fill=fg)
+                for c, path in enumerate([entry['webp'], 'assets/creatures/land-02_adult.webp', 'assets/creatures/land-02_young.webp']):
+                    tile(sheet, path, (x + c * 294 + 8, y + 42), (282, 310), bg)
+                draw.text((x + 12, y + 364), f'{entry["status"]} | QC {entry["qc"]} | {entry["seconds"]}s | VRAM {entry["sampledPeakVramMiB"]}MiB', font=small, fill=fg)
+            stem = f'round3-land-adults-{theme}'
+            sheet.save(ROOT / f'assets/candidates/{stem}.webp', 'WEBP', quality=93, method=6)
+            print(f'assets/candidates/{stem}.webp')
+        stem = 'round3-land-adults'
+    report = {'humanApprovalRequired': True, 'finalHumanApproval': False, 'fixedSeed': state['fixedSeed'], 'configSha256': state['configSha256'], 'selection': state.get('selection'), 'skipped': {k: {x: v.get(x) for x in ['status', 'reason', 'actualInputs']} for k, v in state.get('skipped', {}).items()}, 'diagnosticInferences': len(state['records']), 'entries': entries}
+    (ROOT / f'assets/candidates/{stem}.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'review-land-batch', 'inspect', 'gallery', 'compare-cutouts'])
+    parser.add_argument('action', choices=['references', 'paired-reference', 'proportion-guide', 'review-pair', 'review-land-batch', 'review-round3-controls', 'review-round3-batch', 'inspect', 'gallery', 'compare-cutouts'])
     parser.add_argument('path', nargs='?', type=Path)
-    parser.add_argument('--style-profile', choices=['approved-dogs-v1'])
+    parser.add_argument('--style-profile', choices=['approved-dogs-v1', 'round3-white-none', 'round3-white-background'])
     args = parser.parse_args()
     if args.action == 'references':
         references(args.style_profile)
@@ -273,6 +341,8 @@ def main():
         review_pair()
     elif args.action == 'review-land-batch':
         review_land_batch()
+    elif args.action in ('review-round3-controls', 'review-round3-batch'):
+        round3_sheets(batch=args.action == 'review-round3-batch')
     elif args.action == 'inspect':
         inspect(args.path)
     elif args.action == 'compare-cutouts':

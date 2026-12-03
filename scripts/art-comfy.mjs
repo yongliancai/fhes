@@ -168,9 +168,11 @@ async function uploadImage(root, server, file) {
 
 export function readStyleProfile(root, id, key) {
     if (!id) return undefined;
-    if (id !== 'approved-dogs-v1') throw new Error('Unknown style profile');
-    const path = resolve(root, `art/workflows/${id}.json`);
-    const profile = readJson(path);
+    const controlled = ['round3-white-none', 'round3-white-background'].includes(id);
+    if (id !== 'approved-dogs-v1' && !controlled) throw new Error('Unknown style profile');
+    const path = resolve(root, controlled ? 'art/workflows/round3-controlled.json' : `art/workflows/${id}.json`);
+    const data = readJson(path);
+    const profile = controlled ? { id, instruction: data.commonInstruction, references: data.profiles[id].references, allowedKeys: data.allowedKeys, arm: data.profiles[id].arm } : data;
     if (profile.id !== id || !profile.allowedKeys.includes(key)) throw new Error('Style profile does not permit this key');
     const approvals = readJson(resolve(root, 'art/approved.json'));
     for (const ref of profile.references) {
@@ -180,7 +182,13 @@ export function readStyleProfile(root, id, key) {
     return { ...profile, sha256: sha256File(path) };
 }
 
-async function referencesFor(root, server, item, approved, pairedTest, styleProfile) {
+export function validateProductionSelection(root, profile) {
+    if (!profile?.id.startsWith('round3-white-')) return;
+    const selected = readJson(resolve(root, 'art/raw/comfy-experiments/round3-controlled-white-v1/state.json'), {}).selection;
+    if (selected?.status !== 'FEASIBLE' || selected.profileId !== profile.id || selected.configSha256 !== profile.sha256) throw new Error('Production requires the successful, visually checked diagnostic method');
+}
+
+export async function referencesFor(root, server, item, approved, pairedTest, styleProfile) {
     if (item.stage === 'young') {
         const key = `${item.id}_adult`;
         if (!approved.includes(key) && !(pairedTest && key === 'land-02_adult')) throw new Error(`Adult approval required: ${key}`);
@@ -241,6 +249,8 @@ async function produce(root, server, key, { pairedTest, timeoutMs, retryFailed, 
     const item = ctx.prompts.find(p => keyOf(p) === key);
     if (ctx.approved.includes(key)) throw new Error(`Approved original is protected: ${key}`);
     const previous = ctx.state.items[key];
+    const activeProfile = profileId || previous.comfy?.styleProfile?.id;
+    if (activeProfile?.startsWith('round3-white-')) validateProductionSelection(root, readStyleProfile(root, activeProfile, key));
     let metadata = previous.comfy;
     const resume = metadata && (['prepared', 'submitted', 'generated'].includes(metadata.phase) || reprocess) && !retryFailed;
     let attempt = previous.attempt;

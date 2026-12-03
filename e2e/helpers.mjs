@@ -267,7 +267,17 @@ export const overflow = (page) => page.evaluate(() => {
     }
     return out;
 });
+// Wait for actual finite screen fades, rather than assuming wall-clock sleep
+// means a loaded WebKit compositor has presented its final opacity frame.
+export const settleScreenTransitions = (page) => page.evaluate(async () => {
+    await Promise.all(document.getAnimations().filter(a =>
+        a.effect?.target?.matches?.('.app-screen.active, .tab-content.active')
+        && Number.isFinite(a.effect.getComputedTiming().endTime)
+    ).map(a => a.finished));
+});
+
 export const axe = async (page, include) => {
+    await settleScreenTransitions(page);
     await page.addScriptTag({ content: AXE });
     return page.evaluate(async (inc) => {
         const r = await window.axe.run(inc ? { include: [inc] } : document, { resultTypes: ['violations'], rules: { 'color-contrast': { enabled: true } } });

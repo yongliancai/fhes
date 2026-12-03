@@ -8,9 +8,10 @@ import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { CATALOG } from '../src/data/catalog.js';
 import { assertWithinDir, buildBatchPlan, keyOf, reconcileState, releaseLock, ROOT, sha256File } from '../scripts/art-pipeline.mjs';
-import { acquireGenerationLock, apiRequest, beginCalibration, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, readStyleProfile, recoverTransaction, selectKeys, waitForJob } from '../scripts/art-comfy.mjs';
+import { acquireGenerationLock, apiRequest, beginCalibration, classifyError, commitOutcome, findSubmission, localServer, PILOT_KEYS, readStyleProfile, recoverTransaction, selectKeys, validateProductionSelection, waitForJob } from '../scripts/art-comfy.mjs';
 import { makeWorkflow, sha256, toUIWorkflow, validateWorkflow } from '../scripts/art-comfy-workflow.mjs';
 import { artUrl } from '../src/art/sprites.js';
+import { diagnosticSlot, runDiagnostic } from '../scripts/art-comfy-experiment.mjs';
 
 const prompts = JSON.parse(readFileSync(resolve(ROOT, 'art/prompts/prompts.json'), 'utf8')).items;
 const schemas = JSON.parse(readFileSync(resolve(ROOT, 'tests/fixtures/comfy-node-schema.json'), 'utf8')).schemas;
@@ -71,6 +72,72 @@ test('real node schema rejects missing nodes, broken connections, wrong inputs a
     assert.throws(() => validateWorkflow(api, schemas), /No output/);
     assert.throws(() => makeWorkflow(prompts[0], [], 3), /reference/);
     assert.throws(() => makeWorkflow(prompts[0], styleRefs, 3, { width: 512 }), /1024/);
+});
+
+test('controlled reference ablation fixes text, original prompt, seed, model and sampler; only reference conditioning changes', () => {
+    const config = JSON.parse(readFileSync(resolve(ROOT, 'art/workflows/round3-controlled.json')));
+    const item = prompts.find(p => keyOf(p) === config.diagnosticKey);
+    const none = readStyleProfile(ROOT, 'round3-white-none', config.diagnosticKey);
+    const background = readStyleProfile(ROOT, 'round3-white-background', config.diagnosticKey);
+    const a = makeWorkflow(item, [], config.fixedSeed, { styleProfile: none });
+    const b = makeWorkflow(item, [styleRefs[0]], config.fixedSeed, { styleProfile: background });
+    validateWorkflow(a.api, schemas); validateWorkflow(b.api, schemas);
+    assert.equal(a.api['4'].inputs.text, b.api['4'].inputs.text);
+    assert.ok(a.api['4'].inputs.text.includes(`Original FHES prompt (unchanged):\n${item.prompt}`));
+    assert.match(a.api['4'].inputs.text, /WHITE \(#FFFFFF\)/);
+    assert.equal(a.api['9'].inputs.noise_seed, 72785233836267);
+    assert.equal(b.api['9'].inputs.noise_seed, 72785233836267);
+    assert.equal(a.api['7'].inputs.steps, 4); assert.equal(a.api['10'].inputs.cfg, 1);
+    assert.equal(Object.values(a.api).filter(n => n.class_type === 'LoadImage').length, 0);
+    assert.equal(Object.values(a.api).filter(n => n.class_type === 'ReferenceLatent').length, 0);
+    const normalized = structuredClone(b.api);
+    for (const id of Object.keys(normalized)) if (Number(id) >= 20) delete normalized[id];
+    normalized['10'].inputs.positive = ['4', 0]; normalized['10'].inputs.negative = ['5', 0];
+    assert.deepEqual(normalized, a.api, 'reference nodes/edges are the sole model-input variable');
+    assert.equal(background.references[0].key, 'bg-land');
+    assert.equal(toUIWorkflow(a.api, schemas).nodes.length, Object.keys(a.api).length);
+});
+
+test('diagnostic controls bound six submissions, two per arm, immutable seed and idempotent resume; no fake strength control', () => {
+    const config = JSON.parse(readFileSync(resolve(ROOT, 'art/workflows/round3-controlled.json')));
+    const state = { records: {} };
+    const first = diagnosticSlot(config, state, 'no_reference');
+    assert.equal(first.seed, 72785233836267); assert.equal(first.resume, false);
+    state.records[first.slot] = { phase: 'submitted' };
+    assert.equal(diagnosticSlot(config, state, 'no_reference').resume, true);
+    assert.throws(() => diagnosticSlot(config, state, 'no_reference', 3), /at most two/);
+    assert.throws(() => diagnosticSlot(config, state, 'non_animal_background', 2), /first repetition/);
+    assert.throws(() => diagnosticSlot(config, state, 'invented'), /Unknown/);
+    const skip = diagnosticSlot(config, state, 'dog_lower_strength');
+    assert.equal(skip.skipped, true); assert.match(skip.reason, /no reference-strength parameter/);
+    const full = { records: Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`saved-${i}`, {}])) };
+    assert.throws(() => diagnosticSlot(config, full, 'no_reference'), /six-inference cap/);
+    assert.deepEqual(Object.keys({ ...schemas.ReferenceLatent.input.required, ...schemas.ReferenceLatent.input.optional }).sort(), ['conditioning', 'latent']);
+});
+
+test('controlled non-animal reference requires human-approved backdrop bytes and disallows young or out-of-round keys', () => {
+    assert.throws(() => readStyleProfile(ROOT, 'round3-white-none', 'land-03_young'), /does not permit/);
+    assert.throws(() => readStyleProfile(ROOT, 'round3-white-background', 'land-09_adult'), /does not permit/);
+    const root = sandbox();
+    try {
+        mkdirSync(resolve(root, 'art/workflows'), { recursive: true });
+        copyFileSync(resolve(ROOT, 'art/workflows/round3-controlled.json'), resolve(root, 'art/workflows/round3-controlled.json'));
+        assert.throws(() => readStyleProfile(root, 'round3-white-background', 'land-03_adult'), /Human-approved style reference/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('production cannot use a controlled method before successful visual selection or after controls change', () => {
+    const root = sandbox();
+    try {
+        const profile = { id: 'round3-white-none', sha256: 'original-controls' };
+        assert.throws(() => validateProductionSelection(root, profile), /successful, visually checked/);
+        const folder = resolve(root, 'art/raw/comfy-experiments/round3-controlled-white-v1'); mkdirSync(folder, { recursive: true });
+        const path = resolve(folder, 'state.json');
+        writeFileSync(path, JSON.stringify({ selection: { status: 'FEASIBLE', profileId: profile.id, configSha256: profile.sha256 } }));
+        assert.doesNotThrow(() => validateProductionSelection(root, profile));
+        assert.throws(() => validateProductionSelection(root, { ...profile, sha256: 'changed-controls' }), /successful, visually checked/);
+        assert.throws(() => validateProductionSelection(root, { ...profile, id: 'round3-white-background' }), /successful, visually checked/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test('production style profile requires the exact human-approved dog pair and preserves all six original land prompts', () => {
@@ -457,6 +524,76 @@ test('temporary fixture roots resolve system temp aliases before strict path com
         assert.equal(root, realpathSync(root), 'fixture root must use the canonical location, including macOS temp aliases');
         assert.equal(assertWithinDir('art/raw/inside/new.png', root), resolve(root, 'art/raw/inside/new.png'));
     } finally { rmSync(base, { recursive: true, force: true }); }
+});
+
+test('diagnostic lost receipt resumes one submission, records CUDA OOM and never blindly resubmits', async () => {
+    const root = sandbox();
+    let posted = null; let submissions = 0; let published = false;
+    const server = createServer(async (req, res) => {
+        if (req.method === 'POST' && req.url === '/prompt') {
+            const chunks = []; for await (const chunk of req) chunks.push(chunk);
+            posted = JSON.parse(Buffer.concat(chunks)); submissions++;
+            req.socket.destroy(); return;
+        }
+        let value = {};
+        if (req.url === '/queue') value = { queue_running: [], queue_pending: [] };
+        else if (req.url === '/object_info') value = schemas;
+        else if (req.url === '/object_info/LoadImage') value = { LoadImage: schemas.LoadImage };
+        else if (req.url.startsWith('/history') && published) value = { receipt: {
+            prompt: [0, 'receipt', posted.prompt, posted.extra_data],
+            status: { completed: false, status_str: 'error', messages: [['execution_error', { exception_type: 'torch.cuda.OutOfMemoryError', exception_message: 'CUDA out of memory' }]] },
+        } };
+        res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value));
+    });
+    try {
+        for (const dir of ['art/workflows', 'scripts', 'assets/creatures']) mkdirSync(resolve(root, dir), { recursive: true });
+        for (const file of ['art/workflows/round3-controlled.json', 'art/workflows/models.lock.json', 'art/approved.json', 'art/prompts/PROMPTS.md', 'src/data/catalog.js', 'scripts/art-comfy-images.py']) copyFileSync(resolve(ROOT, file), resolve(root, file));
+        const human = JSON.parse(readFileSync(resolve(root, 'art/approved.json'), 'utf8'));
+        for (const key of human.approved) copyFileSync(resolve(ROOT, `assets/creatures/${key}.webp`), resolve(root, `assets/creatures/${key}.webp`));
+        writeFileSync(resolve(root, 'art/raw/pipeline-state.json'), JSON.stringify(ctx().state));
+        const approvalHash = sha256File(resolve(root, 'art/approved.json'));
+        server.listen(0, '127.0.0.1'); await once(server, 'listening');
+        const options = { arm: 'no_reference', server: `http://127.0.0.1:${server.address().port}` };
+        await assert.rejects(runDiagnostic(root, options), e => classifyError(e) === 'API_INTERRUPTED');
+        await assert.rejects(runDiagnostic(root, options), e => e.kind === 'SUBMISSION_AMBIGUOUS');
+        published = true;
+        await assert.rejects(runDiagnostic(root, options), e => classifyError(e) === 'CUDA_OOM');
+        await assert.rejects(runDiagnostic(root, options), /already failed/);
+        assert.equal(submissions, 1);
+        const state = JSON.parse(readFileSync(resolve(root, 'art/raw/comfy-experiments/round3-controlled-white-v1/state.json'), 'utf8'));
+        assert.equal(Object.keys(state.records).length, 1);
+        assert.equal(state.records['no_reference-1'].promptId, 'receipt');
+        assert.equal(state.records['no_reference-1'].failure.kind, 'CUDA_OOM');
+        assert.equal(state.records['no_reference-1'].phase, 'failed');
+        assert.equal(sha256File(resolve(root, 'art/approved.json')), approvalHash);
+        assert.deepEqual(JSON.parse(readFileSync(resolve(root, 'art/candidates.json'), 'utf8')).candidates, []);
+    } finally {
+        if (server.listening) await new Promise(done => server.close(done));
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('white connected matte preserves enclosed white highlights and pale colored foreground', () => {
+    const code = `
+import importlib.util
+from PIL import Image,ImageDraw
+s=importlib.util.spec_from_file_location('qc','scripts/art-qc.py')
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+im=Image.new('RGB',(100,100),'white');d=ImageDraw.Draw(im)
+d.rectangle((15,15,85,85),fill=(170,100,50))
+d.rectangle((30,30,45,45),fill='white')
+d.rectangle((55,30,70,45),fill=(252,245,222))
+d.rectangle((30,60,45,75),fill=(80,130,230))
+before=im.tobytes();old=m.remove_bg(im,(255,255,255));new=m.remove_bg_white_connected(im,(255,255,255))
+assert old.getpixel((37,37))[3]==0
+for xy in [(37,37),(62,37),(37,67)]:assert new.getpixel(xy)==(*im.getpixel(xy),255)
+assert new.getpixel((0,0))[3]==0 and new.getpixel((50,50))[3]==255
+assert im.tobytes()==before
+try:m.remove_bg_white_connected(im,(0,255,0));raise AssertionError('colored plate accepted')
+except ValueError as e:assert 'neutral_white_plate' in str(e)
+print('PASS white details retained; background removed; original immutable')
+`;
+    assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8' }), /PASS white details/);
 });
 
 test('a complete model .part file survives a crash before rename without another download', () => {

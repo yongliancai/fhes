@@ -20,7 +20,8 @@ export const PILOT_CALIBRATION = Object.freeze({
 export const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
 export function makeWorkflow(item, references, seed, { width, height, steps = 4, styleProfile } = {}) {
-    if (references.length < 1) throw new Error('A real reference image is required');
+    const controlled = ['round3-white-none', 'round3-white-background'].includes(styleProfile?.id);
+    if (references.length < 1 && !(controlled && styleProfile.id === 'round3-white-none')) throw new Error('A real reference image is required');
     const kind = item.type === 'backdrop' ? 'background' : item.stage === 'young' ? 'young' : item.type === 'prop' ? 'prop' : 'character';
     const w = width ?? (kind === 'background' ? 2048 : 1024);
     const h = height ?? (kind === 'background' ? 1152 : 1024);
@@ -37,13 +38,13 @@ export function makeWorkflow(item, references, seed, { width, height, steps = 4,
             ? `Create a completely EMPTY environment. Remove and exclude ALL reference figures. Requested environment: ${target}.`
             : `Replace ALL reference subjects with exactly ONE newly designed requested subject. Do not retain the cat, turtle or robot from the style references. Requested subject: ${target}.`;
     const key = item.type === 'character' ? `${item.id}_${item.stage}` : item.id;
-    if (styleProfile && (styleProfile.id !== 'approved-dogs-v1' || !styleProfile.allowedKeys.includes(key) || references.length !== styleProfile.references.length)) throw new Error('Style profile does not permit this key or reference count');
+    if (styleProfile && ((!controlled && styleProfile.id !== 'approved-dogs-v1') || !styleProfile.allowedKeys.includes(key) || references.length !== styleProfile.references.length)) throw new Error('Style profile does not permit this key or reference count');
     const instruction = styleProfile ? `${styleProfile.instruction} Requested subject: ${target}.` : [task, PILOT_CALIBRATION[key], STYLE_INSTRUCTIONS[kind]].filter(Boolean).join(' ');
     const nodes = {
         '1': { class_type: 'UNETLoader', inputs: { unet_name: MODEL_NAMES.diffusion, weight_dtype: 'default' } },
         '2': { class_type: 'CLIPLoader', inputs: { clip_name: MODEL_NAMES.encoder, type: 'flux2', device: 'default' } },
         '3': { class_type: 'VAELoader', inputs: { vae_name: MODEL_NAMES.vae } },
-        '4': { class_type: 'CLIPTextEncode', inputs: { text: `FHES style-reference instruction:\n${instruction}\n\nOriginal FHES prompt (unchanged):\n${item.prompt}`, clip: ['2', 0] } },
+        '4': { class_type: 'CLIPTextEncode', inputs: { text: controlled ? `Original FHES prompt (unchanged):\n${item.prompt}\n\nShared controlled style/background instruction (separate from original):\n${instruction}` : `FHES style-reference instruction:\n${instruction}\n\nOriginal FHES prompt (unchanged):\n${item.prompt}`, clip: ['2', 0] } },
         '5': { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['4', 0] } },
         '6': { class_type: 'EmptyFlux2LatentImage', inputs: { width: w, height: h, batch_size: 1 } },
         '7': { class_type: 'Flux2Scheduler', inputs: { steps, width: w, height: h } },

@@ -203,6 +203,27 @@ def remove_bg_chroma(img: Image.Image, key, protect_warm=False):
     return rgba
 
 
+def remove_bg_white_connected(img, key):
+    """White plates: remove only border-connected neutral white, preserving enclosed white eyes/details."""
+    if min(key) < 200 or max(key) - min(key) > 20:
+        raise ValueError('white_connected_requires_a_neutral_white_plate')
+    rgba = img.convert('RGBA')
+    eligible = Image.new('L', rgba.size, 0)
+    pixels, mask = rgba.load(), eligible.load()
+    for y in range(rgba.height):
+        for x in range(rgba.width):
+            rgb = pixels[x, y][:3]
+            distance = sum((c - k) ** 2 for c, k in zip(rgb, key)) ** 0.5
+            if distance <= 30 and max(rgb) - min(rgb) <= 20:
+                mask[x, y] = 255
+    for x, y in [(0, 0), (rgba.width - 1, 0), (0, rgba.height - 1), (rgba.width - 1, rgba.height - 1)]:
+        if eligible.getpixel((x, y)) == 255:
+            ImageDraw.floodfill(eligible, (x, y), 128)
+    alpha = eligible.point(lambda value: 0 if value == 128 else 255).filter(ImageFilter.MinFilter(3))
+    rgba.putalpha(alpha)
+    return rgba
+
+
 def neutral_warm_despill(image):
     """Explicit warm-dog color calibration; never alters alpha or source PNG."""
     result = image.copy()
@@ -319,16 +340,19 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         if max_dev > 45:
             issues.append(f'uneven_background_or_gradient:dev={max_dev}')
         use_chroma = cutout_method in ('chroma', 'chroma-warm')
+        use_white = cutout_method == 'white-connected'
         if cutout_method == 'chroma-warm' and key not in ('land-02_adult', 'land-02_young'):
             raise ValueError('warm_despill_is_limited_to_dog_pilot')
-        cut = remove_bg_chroma(img, bg_rgb, protect_warm=cutout_method == 'chroma-warm') if use_chroma else remove_bg(img, bg_rgb)
+        cut = remove_bg_white_connected(img, bg_rgb) if use_white else remove_bg_chroma(img, bg_rgb, protect_warm=cutout_method == 'chroma-warm') if use_chroma else remove_bg(img, bg_rgb)
+        if use_white:
+            meta['matte_version'] = 'border-connected-neutral-white-v1'
         if cutout_method == 'chroma-warm':
             meta['matte_version'] = 'adaptive-key-warm-foreground-v3'
             cut, meta['enclosed_foreground_pixels_restored'] = restore_enclosed_foreground(img, cut)
         if cutout_method == 'chroma-warm':
             cut, meta['warm_despill_pixels'] = neutral_warm_despill(cut)
         try:
-            fit = fit_square_alpha if use_chroma else fit_square
+            fit = fit_square_alpha if use_chroma or use_white else fit_square
             out_img, box = fit(cut) if kind == 'character' else fit_prop(cut)
         except ValueError as exc:
             webp_path.unlink(missing_ok=True)
@@ -337,7 +361,7 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         if box[0] <= 2 or box[1] <= 2 or box[2] >= w - 3 or box[3] >= h - 3:
             issues.append(f'subject_touches_frame_edge:{list(box)}')
         if not issues:
-            if use_chroma:
+            if use_chroma or use_white:
                 atomic_save_image(out_img, webp_path, 'WEBP', lossless=True, exact=True, method=6)
             else:
                 atomic_save_image(out_img, webp_path, 'WEBP', quality=86, method=6)
@@ -419,7 +443,7 @@ def main():
         out_dir = resolve_writable_out_dir(parse_flag(args, '--out-dir'))
         from_jpg = parse_flag(args, '--from-jpg')
         cutout_method = parse_flag(args, '--cutout-method') or 'distance'
-        if cutout_method not in ('distance', 'chroma', 'chroma-warm'):
+        if cutout_method not in ('distance', 'chroma', 'chroma-warm', 'white-connected'):
             raise ValueError('invalid_cutout_method')
         report = inspect_and_process(key, raw_path, out_dir, from_jpg=from_jpg, cutout_method=cutout_method)
     except ValueError as exc:

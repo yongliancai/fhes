@@ -2,6 +2,27 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-009 — WebKit accessibility measurement raced the collection fade (2026-12-03)
+
+- **DETECT**: bg-land promotion commit `bab645d`, [CI 47129624968](https://github.com/yongliancai/fhes/actions/runs/47129624968), formal WebKit **56/57 FAIL**. The collection badge was measured at foreground #233342 / background #6e937c, contrast 3.77 instead of required 4.5. Three OS verify, Chrome and Firefox passed. The later reduced-motion diagnostic 57/57 is evidence only and does not make the failed formal run pass.
+- **ROOT_CAUSE**: the screen uses finite CSS `fadeIn`; a fixed 650ms wall-clock sleep did not ensure the loaded compositor had presented the final opacity. The measured foreground differs from the actual opaque CSS #0b1530. This is consistent with the reduced-motion control; no image/QC assertion failed.
+- **FIX**: await actual finite active-screen animation `finished` promises before axe. Do not finish/cancel animations, change CSS/colors, disable motion, change assertions, add retries or extend timeouts.
+- **PREVENT**: a browser regression restarts the real collection fade at a deliberate two-second duration, proves measurement begins below full opacity, then requires full opacity and unchanged axe contrast checks after the barrier. Without the barrier that final-opacity assertion fails. First regression setup attempted the class-only tab from the dashboard; corrected by entering the synthetic class, without changing assertions. Focused WebKit regression plus original axe test **2/2 PASS**.
+- **PROVE**: full local/CI results recorded in VERIFICATION. No round-three inference is allowed until the corrected commit passes CI. Failed run retained; no rerun requested.
+
+## ART-010 — revisiting a failed diagnostic could overwrite its original failure category (2026-12-03)
+
+- **DETECT / REPRODUCE**: pre-inference HTTP-fixture recovery test passed a lost POST receipt, an ambiguous resume and a recovered CUDA OOM, then revisited that failed slot. The refusal exception replaced CUDA_OOM with generic EXECUTION_ERROR (301/302 local verification). No real GPU inference was involved.
+- **FIX**: retain terminal failed metadata when refusing to run it again; only nonterminal work records a newly encountered failure. Existing errors, quota and no-resubmission guard stay strict.
+- **PREVENT / PROVE**: the regression requires exactly one POST through all four calls, one diagnostic slot, original CUDA_OOM retained, no candidate admission and unchanged human approval bytes. Original failing assertions unchanged. Full results in VERIFICATION.
+
+## ART-011 — student Google test mistook an account button for login readiness (2026-12-03)
+
+- **DETECT**: after the contrast fix, full local WebKit **56/57 FAIL** at P3 Google login's expected student greeting. Contrast and all other cases passed. Unmodified diagnostic P3 alone passed; this does not erase the full-run failure.
+- **REPRODUCE / ROOT_CAUSE**: logout awaits its API response before replacing the account screen. That screen also has `#fake-gsi-btn` for password reset. The test's generic button wait can resolve before logout finishes, so the next click can invoke password reset instead of login. Hold the synthetic logout request and prove the old selector is visible in `#stu-g-reset` while `#stu-user` does not exist.
+- **FIX**: release the held request, wait for the actual login form and its scoped Google button, then continue the same original login/password/security assertions. No application authentication behavior, timeout, retry or assertion is relaxed.
+- **PREVENT / PROVE**: the original P3 case now includes this deterministic held-request regression and retains all prior assertions. Focused WebKit **1/1 PASS**; other engines and full acceptance results in VERIFICATION.
+
 ## ART-008 — student habitats did not consume approved backdrop assets (2026-12-03)
 
 - **DETECT**: user approved bg-land, but student sceneSVG only rendered its original procedural habitat and never read BACKDROPS.

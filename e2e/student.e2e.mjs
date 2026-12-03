@@ -731,8 +731,21 @@ test('P3 Google (simulated, switch on): new student signs up with Google and joi
     await S.page.click('#fake-gsi-btn');
     await S.page.waitForSelector('text=已經連結 Google。');
     await S.snap('v62-p3-account-google');
-    await S.page.click('#stu-logout');
-    await S.page.waitForSelector('#fake-gsi-btn');
+    // A reset-password Google button is still present while logout is in flight.
+    // Prove the old generic selector is not a login-readiness signal, using an
+    // explicitly held synthetic logout request rather than a timing assumption.
+    await S.page.waitForSelector('#stu-g-reset #fake-gsi-btn');
+    let releaseLogout;
+    const logoutGate = new Promise(done => { releaseLogout = done; });
+    await S.page.route('**/api/student/logout', async route => { await logoutGate; await route.continue(); }, { times: 1 });
+    try {
+        await S.page.click('#stu-logout');
+        await S.page.waitForSelector('#fake-gsi-btn');
+        assert.equal(await S.page.locator('#stu-g-reset #fake-gsi-btn').count(), 1, 'old selector matches the account reset button during logout');
+        assert.equal(await S.page.locator('#stu-user').count(), 0, 'login has not rendered while logout is held');
+    } finally { releaseLogout(); }
+    await S.page.waitForSelector('#stu-user');
+    await S.page.waitForSelector('#stu-google #fake-gsi-btn');
     // 用 Google 登入 → 同一個人、同一個班
     await pick(LINK);
     await S.page.click('#fake-gsi-btn');

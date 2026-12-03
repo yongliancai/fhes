@@ -1,0 +1,17 @@
+{
+  "id": "round3-controlled-white-v1",
+  "fixedSeed": 72785233836267,
+  "diagnosticKey": "land-03_adult",
+  "maxTotalInferences": 6,
+  "maxPerArm": 2,
+  "cutoutMethod": "white-connected",
+  "allowedKeys": ["land-03_adult", "land-04_adult", "land-05_adult", "land-06_adult", "land-07_adult", "land-08_adult"],
+  "commonInstruction": "Render exactly ONE fully grown individual of the species described in the original FHES prompt. Preserve that species' anatomy, snout, ears, limbs, tail, colors, markings, pose and requested rarity accessory. Use a 3D rendered collectible with smooth matte soft-touch vinyl and subtle clay-sculpted surface, clean rounded volumes, softly sculpted detail, large expressive eyes with one white highlight, and a confident friendly adult expression. Mature semi-chibi proportions: crown-to-chin head height near one third of complete crown-to-feet height, with a substantial adult torso. Use soft neutral WHITE studio illumination from the upper left and a left-facing three-quarter camera. Keep the complete single figure visible, centered, filling about 80 percent of the square. Any supplied image provides MATERIAL AND LIGHTING ONLY: exclude its objects, identities, silhouettes, scenery, trees, pond, clouds and composition. Experimental background override, explicitly authorized for this round: use a perfectly flat solid WHITE (#FFFFFF) background, even where the archived original prompt specifies a chroma color. No floor, no cast shadow, no gradient, no vignette, no colored bounce light. No text, logo, watermark, border or extra figures. The archived original prompt is unchanged; this separate instruction controls rendering style and the experimental white background only.",
+  "profiles": {
+    "round3-white-none": {"arm": "no_reference", "references": []},
+    "round3-white-background": {"arm": "non_animal_background", "references": [{"key": "bg-land", "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18", "megapixels": 0.25}]}
+  },
+  "thirdArm": {"arm": "dog_lower_strength", "status": "SKIPPED", "reason": "Installed native ReferenceLatent exposes conditioning and optional latent only; no reference-strength parameter. CFG and image resolution are not substituted for strength.", "source": "https://github.com/Comfy-Org/ComfyUI/blob/v0.46.4/comfy_extras/nodes_edit_model.py"},
+  "officialTextToImageSource": "https://docs.comfy.org/tutorials/flux/flux-2-klein",
+  "humanApprovalRequired": true
+}
