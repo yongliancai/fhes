@@ -393,12 +393,17 @@ print('PASS: protected image bytes unchanged')
 });
 
 test('candidate files never activate production art or replace SVG fallback', () => {
-    assert.equal(artUrl('ocean-01', 0), null);
-    assert.equal(artUrl('ocean-01', 3), null);
+    assert.equal(artUrl('ocean-09', 0), null);
+    assert.equal(artUrl('ocean-09', 3), null);
+    assert.equal(artUrl('fantasy-12', 3), null);
     assert.equal(artUrl('land-02', 0), 'assets/creatures/land-02_young.webp');
     assert.equal(artUrl('land-02', 3), 'assets/creatures/land-02_adult.webp');
     for (let i = 1; i <= 12; i++) {
         const id = `land-${String(i).padStart(2, '0')}`;
+        assert.equal(artUrl(id, 3), `assets/creatures/${id}_adult.webp`);
+    }
+    for (const i of [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12]) {
+        const id = `ocean-${String(i).padStart(2, '0')}`;
         assert.equal(artUrl(id, 3), `assets/creatures/${id}_adult.webp`);
     }
 });

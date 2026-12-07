@@ -58,6 +58,23 @@ Apache-2.0 permits commercial model use subject to its terms; it does not prove 
 | `land-11_adult` / `assets/creatures/land-11_adult.webp` | `7a1a9da654eb68152d3dd3e0ed6839268e0376171073f550a52acb47770709a2` | `6beb3da4018222cfccc2251f3825011e36eb741d6494424128592c0458aa9b5d` |
 | `land-12_adult` / `assets/creatures/land-12_adult.webp` | `b5ed6f8ef2ec679135cf7413d4e2e21e2c3528b1f89a2e7d40a594b2157ab6a9` | `25bbbb99dbf7659ef6027705d75f66150303b7ee08f68d76570dcda2be57cde3` |
 
+## Chief-approved (on behalf of user) ComfyUI ocean batch 3 & 4 — rounds 6–7, 2026-12-07
+
+**Chief 依主人 2026-12-07 授權代審核准** 10 張海洋世界成年角色（第三批：`ocean-01_adult` 小丑魚、`ocean-02_adult` 海星、`ocean-03_adult` 寄居蟹、`ocean-04_adult` 海馬、`ocean-05_adult` 河豚、`ocean-06_adult` 水母；第四批：`ocean-08_adult` 章魚、`ocean-10_adult` 虎鯨、`ocean-11_adult` 鯨鯊、`ocean-12_adult` 藍鯨；`ocean-09_adult` 魟魚未核准，不收錄；連同基準 `ocean-07_adult` 共 11/12 隻海洋成年角色）。Generated locally on **2026-12-07** via pure text-to-image (zero reference images) with the pinned FLUX.2 Klein 4B distilled FP8, Qwen3-4B encoder and Klein VAE (**Apache-2.0**), reprocessed from original PNGs with `scripts/art-qc.py` (`white-connected` / `white-connected-coral` for `ocean-02_adult`), verified on dark/light sheets (`ocean-02` cyan rim and `ocean-03` foot shadow removed), recorded in `art/approved.json` (`approvedBy: "chief-on-behalf-of-user"`, `approvedOn: "2026-12-07"`), and rebuilt into `src/data/art-manifest.js` via `scripts/art-process.py --manifest-only`.
+
+| Key / production file | Original PNG SHA-256 | Production WebP SHA-256 |
+|---|---|---|
+| `ocean-01_adult` / `assets/creatures/ocean-01_adult.webp` | `3837521e5ae2fa83a0dfb3a9102f4775adf142a036fd93ab284a8227c2c8e6f8` | `a5c4bde07f99b8018ebd3164e402963a7e8463b2ead2be1e38d535e00c6d2298` |
+| `ocean-02_adult` / `assets/creatures/ocean-02_adult.webp` | `8c3d35839ab07ce6bedec3b1dfe4a3dd76f2b7cf97ad2f25a9eb6fefb5e66210` | `51cb848786fb0f4771b263d4654990a41282a89e91615e53069fef597101ee79` |
+| `ocean-03_adult` / `assets/creatures/ocean-03_adult.webp` | `2410d5be4442be825cd6e61ccacccce4fccf16fd1448d9ab52b0167b07d3fd5a` | `544b5a0c2f4cb07c2a16565f5b37099a2519d35543f2a25f5928a98f56388722` |
+| `ocean-04_adult` / `assets/creatures/ocean-04_adult.webp` | `f9fb2d335b323e0df4ef8e21c76945879399097966c0d491244b5252a03a1d95` | `1754fdb589ace3a8a4c071dd060c205c9e09072089fa214c990d1c1e025ccbfc` |
+| `ocean-05_adult` / `assets/creatures/ocean-05_adult.webp` | `653d05dbc064b9ead641e195f7a31f3386d4df9a8de194e6cd0568b05d4b3464` | `2f664e2fb56dd3f4ef73158abeef617053798066f865849731ec3727c4a2eec9` |
+| `ocean-06_adult` / `assets/creatures/ocean-06_adult.webp` | `44106de7ffcab6ad8196a8431b2f7ae1e3399e04aaf5329a1229abab9588c617` | `1da1b14f60c83b7ab78bd9406418af7f2162d338e155414567989d0f5713d07d` |
+| `ocean-08_adult` / `assets/creatures/ocean-08_adult.webp` | `d3ff88fc91d0dada80c5cc3108fdc9f0556bf94a17176e20b02b984243c8b188` | `91d0306349eced1329e87bf525db3702a3fa0f1d8336a9cba3b2410d8fed5574` |
+| `ocean-10_adult` / `assets/creatures/ocean-10_adult.webp` | `9a162d26654c7a952ca7bc50f7112215d986bd943d82ecce30de269435aa0670` | `04e09cf5fd302b0879f4ba05df113818a9e9b38860051fed74d08390e81a9545` |
+| `ocean-11_adult` / `assets/creatures/ocean-11_adult.webp` | `4c658305650fa5222203d2f8bbf1fd1a2672940f0d8af6c5c20b9e56fec721f1` | `9e071c793dd6cd10c447a66e9075ad8fd37e3bedbdf8b8dca95f37627a9b03d6` |
+| `ocean-12_adult` / `assets/creatures/ocean-12_adult.webp` | `b44446e4d7bb8fb215f42a0350d49a800bcbb8eca3b36ccb7165ecb071269043` | `d8da37744fdc8bba5f518a62f403b00843a607e563a17d36ab05a20909e4d1da` |
+
 
 2026-12-03 first-land attempt: `land-03_adult` generated locally with the same pinned Apache-2.0 components, then **rejected for wrong species / reference identity leakage**. It is not a shipped or pending candidate. PNG SHA `25140c3831cbfc85a6bbf27077bfa5b69490aabf390db355ad1ebe3d23f0d8d8`; rejected WebP SHA `351de3427c7b58a333332f189cb0f47b300b02ef10ffadadb22f5cc7db4f4bd2`. Images stay local; the public report contains metadata only. Public overview sheets display approved references and empty/rejected slots, not the failed output. Other five planned images were not generated. No new licence clearance/human approval is inferred.
 

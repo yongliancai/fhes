@@ -105,7 +105,7 @@ test('human-approved adult dog and puppy display real production pixels in the s
         const seeded = await seedViaApi(A, fx => {
             fx.events = [];
             fx.xpEvents = stage === 'adult' ? [{ id: 'art-adult-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: Date.now(), voided: false }] : [];
-            fx.grants.push({ id: 'g|cls-a|group|1|ocean-01', classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: 'ocean-01', special: false, source: 'xp', cost: 20, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
+            fx.grants.push({ id: 'g|cls-a|group|1|fantasy-12', classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: 'fantasy-12', special: false, source: 'xp', cost: 20, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
             return fx;
         }, { name: `合成狗圖驗收 ${stage}`, account });
         const acc = seeded.accounts.get('cls-a-s1');
@@ -129,7 +129,7 @@ test('human-approved adult dog and puppy display real production pixels in the s
             assert.deepEqual(await backdrop.evaluate(async el => { const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return [im.naturalWidth, im.naturalHeight]; }), [1920, 864]);
             assert.equal(await backdrop.evaluate(el => Boolean(el.compareDocumentPosition(el.closest('svg.scene').querySelector('.scene-creatures')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'backdrop stays behind the animals');
             assert.equal(await S.page.locator('.stu-scene .scene-actor .creature-img').count(), 2, 'approved cat and dog use images');
-            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved ocean-01 retains SVG fallback');
+            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved fantasy-12 retains SVG fallback');
             for (const [device, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 812 }]]) {
                 await S.page.setViewportSize(viewport);
                 // The animal bobs continuously; scroll its stationary scene, then assert actual image visibility.

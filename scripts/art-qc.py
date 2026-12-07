@@ -226,6 +226,7 @@ def remove_bg_white_connected(img, key):
         fg_top, fg_bot = fg_box[1], fg_box[3]
         fg_h = max(1, fg_bot - fg_top)
         shadow_top = fg_bot - int(fg_h * 0.18)
+        pastel_shadow_top = fg_bot - int(fg_h * 0.24)
         lower_half_top = fg_top + int(fg_h * 0.45)
         queue = deque()
         for y in range(h):
@@ -236,7 +237,7 @@ def remove_bg_white_connected(img, key):
                 ):
                     queue.append((x, y))
         # Also detect large pure-white pockets in the lower half (leg gaps sealed by a dark contact shadow)
-        min_pocket = max(250, int(w * h * 0.0008))
+        min_pocket = max(250, int(w * h * 0.00035))
         p_seen = bytearray(w * h)
         for y in range(lower_half_top, fg_bot):
             row_off = y * w
@@ -270,7 +271,9 @@ def remove_bg_white_connected(img, key):
                     sat = max(r, g, b) - min(r, g, b)
                     distance = ((r - key[0]) ** 2 + (g - key[1]) ** 2 + (b - key[2]) ** 2) ** 0.5
                     is_white = distance <= 36 and sat <= 20
-                    is_ground_shadow = ny >= shadow_top and sat <= 14 and min(r, g, b) >= 170 and distance <= 150
+                    is_ground_shadow = (ny >= shadow_top and sat <= 14 and min(r, g, b) >= 170 and distance <= 150) or (
+                        ny >= pastel_shadow_top and sat <= 26 and min(r, g, b) >= 168 and distance <= 145
+                    )
                     if is_white or is_ground_shadow:
                         mask[nx, ny] = 128
                         queue.append((nx, ny))
@@ -286,11 +289,11 @@ def remove_bg_white_connected(img, key):
                     sat = max(r, g, b) - min(r, g, b)
                     if distance <= 55 and sat <= 16:
                         to_fade.append((x, y, 0))
-                    elif distance <= 95 and sat <= 20:
+                    elif distance <= 95 and sat <= 22:
                         to_fade.append((x, y, max(0, min(255, int(255 * (distance - 45) / 50)))))
         for x, y, na in to_fade:
             apx[x, y] = min(apx[x, y], na)
-    # Remove tiny disconnected shadow specks (< 0.2% of largest foreground component)
+    # Remove disconnected shadow islands / specks (< 2% of largest foreground component)
     visited = bytearray(w * h)
     components = []
     for y in range(h):
@@ -312,13 +315,79 @@ def remove_bg_white_connected(img, key):
                 components.append(comp)
     if len(components) > 1:
         max_size = max(len(c) for c in components)
-        min_keep = max(16, int(max_size * 0.002))
+        min_keep = max(16, int(max_size * 0.02))
         for comp in components:
             if len(comp) < min_keep:
                 for cx, cy in comp:
                     apx[cx, cy] = 0
     rgba.putalpha(alpha)
     return rgba
+
+
+def clean_coral_cyan_rim(rgba: Image.Image) -> Image.Image:
+    """Opt-in cyan/aqua rim-spill cleanup for warm coral figures (e.g. ocean-02 starfish)."""
+    res = rgba.copy()
+    px = res.load()
+    w, h = res.size
+    q = deque()
+    seen = bytearray(w * h)
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if px[x, y][3] == 0:
+                continue
+            if px[x - 1, y][3] == 0 or px[x + 1, y][3] == 0 or px[x, y - 1][3] == 0 or px[x, y + 1][3] == 0:
+                r, g, b, _ = px[x, y]
+                if g > r + 25 and b > r + 20 and r < 140:
+                    seen[y * w + x] = 1
+                    q.append((x, y))
+    while q:
+        cx, cy = q.popleft()
+        px[cx, cy] = (0, 0, 0, 0)
+        for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+            if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and px[nx, ny][3] > 0:
+                r, g, b, _ = px[nx, ny]
+                if g > r + 20 and b > r + 15 and r < 145:
+                    seen[ny * w + nx] = 1
+                    q.append((nx, ny))
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0 or min(r, g, b) > 235:
+                continue
+            if (g > r + 4 or b > r + 4) and max(g, b) > 80:
+                lum = max(r, g, b)
+                nr = min(255, max(r, int(lum * 0.96)))
+                ng = min(nr, int(r * 0.62 + min(g, lum) * 0.20 + 20))
+                nb = min(ng, int(r * 0.50 + min(b, lum) * 0.16 + 14))
+                t = min(1.0, max(g - r, b - r) / 28.0)
+                px[x, y] = (int(r * (1 - t) + nr * t), int(g * (1 - t) + ng * t), int(b * (1 - t) + nb * t), a)
+    apx = res.getchannel('A').load()
+    visited = bytearray(w * h)
+    comps = []
+    for y in range(h):
+        ro = y * w
+        for x in range(w):
+            if apx[x, y] > 0 and not visited[ro + x]:
+                comp = []
+                st = [(x, y)]
+                visited[ro + x] = 1
+                while st:
+                    cx, cy = st.pop()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < w and 0 <= ny < h:
+                            idx = ny * w + nx
+                            if not visited[idx] and apx[nx, ny] > 0:
+                                visited[idx] = 1
+                                st.append((nx, ny))
+                comps.append(comp)
+    if len(comps) > 1:
+        keep = max(16, int(max(len(c) for c in comps) * 0.02))
+        for c in comps:
+            if len(c) < keep:
+                for cx, cy in c:
+                    px[cx, cy] = (0, 0, 0, 0)
+    return res
 
 
 def neutral_warm_despill(image):
@@ -437,10 +506,12 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
         if max_dev > 45:
             issues.append(f'uneven_background_or_gradient:dev={max_dev}')
         use_chroma = cutout_method in ('chroma', 'chroma-warm')
-        use_white = cutout_method == 'white-connected'
+        use_white = cutout_method in ('white-connected', 'white-connected-coral')
         if cutout_method == 'chroma-warm' and key not in ('land-02_adult', 'land-02_young'):
             raise ValueError('warm_despill_is_limited_to_dog_pilot')
         cut = remove_bg_white_connected(img, bg_rgb) if use_white else remove_bg_chroma(img, bg_rgb, protect_warm=cutout_method == 'chroma-warm') if use_chroma else remove_bg(img, bg_rgb)
+        if cutout_method == 'white-connected-coral':
+            cut = clean_coral_cyan_rim(cut)
         if use_white:
             meta['matte_version'] = 'border-connected-neutral-white-v2'
         if cutout_method == 'chroma-warm':
@@ -540,7 +611,7 @@ def main():
         out_dir = resolve_writable_out_dir(parse_flag(args, '--out-dir'))
         from_jpg = parse_flag(args, '--from-jpg')
         cutout_method = parse_flag(args, '--cutout-method') or 'distance'
-        if cutout_method not in ('distance', 'chroma', 'chroma-warm', 'white-connected'):
+        if cutout_method not in ('distance', 'chroma', 'chroma-warm', 'white-connected', 'white-connected-coral'):
             raise ValueError('invalid_cutout_method')
         report = inspect_and_process(key, raw_path, out_dir, from_jpg=from_jpg, cutout_method=cutout_method)
     except ValueError as exc:

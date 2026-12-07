@@ -170,7 +170,7 @@ test('student page under /fhes/ subpath: page 200, approved art & backdrop 200, 
     fx.events = [];
     fx.xpEvents = [{ id: 'subpath-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: Date.now(), voided: false }];
     fx.grants.find((g) => g.classId === 'cls-a' && g.itemId === 'land-03').revoked = false;
-    for (const id of ['land-04', 'land-05', 'land-06', 'land-07', 'land-08', 'land-09', 'land-10', 'land-11', 'land-12', 'ocean-01']) {
+    for (const id of ['land-04', 'land-05', 'land-06', 'land-07', 'land-08', 'land-09', 'land-10', 'land-11', 'land-12', 'fantasy-12']) {
         fx.grants.push({ id: `g|cls-a|group|1|${id}`, classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: id, special: false, source: 'xp', cost: 20, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
     }
     const projection = buildClassProjection(classData(fx, 'cls-a'), { today: new Intl.DateTimeFormat('sv', { timeZone: 'Asia/Taipei' }).format(new Date()) });
@@ -233,7 +233,7 @@ test('student page under /fhes/ subpath: page 200, approved art & backdrop 200, 
             assert.match(a.resolved, new RegExp(`^${origin}${SUBPATH}assets/creatures/land-(?:0[1-9]|1[0-2])_adult\\.webp$`));
             assert.deepEqual([a.w, a.h], [512, 512]);
         }
-        assert.equal(loaded.fallbackCount, 1, 'unapproved ocean-01 retains SVG fallback');
+        assert.equal(loaded.fallbackCount, 1, 'unapproved fantasy-12 retains SVG fallback');
         assert.deepEqual(badStatic, [], `unexpected 4xx/5xx under /fhes/: ${badStatic.join(', ')}`);
         assert.deepEqual(errors, [], `unexpected student page errors: ${errors.join(', ')}`);
     } finally {

@@ -16,7 +16,17 @@
     "land-09_adult",
     "land-10_adult",
     "land-11_adult",
-    "land-12_adult"
+    "land-12_adult",
+    "ocean-01_adult",
+    "ocean-02_adult",
+    "ocean-03_adult",
+    "ocean-04_adult",
+    "ocean-05_adult",
+    "ocean-06_adult",
+    "ocean-08_adult",
+    "ocean-10_adult",
+    "ocean-11_adult",
+    "ocean-12_adult"
   ],
   "approvals": {
     "land-01_adult": {
@@ -526,6 +536,306 @@
         "attempt": 2,
         "rawSha256": "b5ed6f8ef2ec679135cf7413d4e2e21e2c3528b1f89a2e7d40a594b2157ab6a9",
         "webpSha256": "25bbbb99dbf7659ef6027705d75f66150303b7ee08f68d76570dcda2be57cde3"
+      }
+    },
+    "ocean-01_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-01_adult/attempt-1/raw.png",
+      "rawSha256": "3837521e5ae2fa83a0dfb3a9102f4775adf142a036fd93ab284a8227c2c8e6f8",
+      "webpSha256": "a5c4bde07f99b8018ebd3164e402963a7e8463b2ead2be1e38d535e00c6d2298",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60110120261207,
+        "seconds": 8.67,
+        "sampledPeakVramMiB": 7308,
+        "promptSha256": "8fd62554414a15a206ab6f735a5b4c8db253ad9792fdc99d7ff5001145556cd5",
+        "workflowSha256": "45b70aa9f46a897c34188bf4379ca1600d1467e7b719e69c3fcaf1acdb074a90",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "3837521e5ae2fa83a0dfb3a9102f4775adf142a036fd93ab284a8227c2c8e6f8",
+        "webpSha256": "a5c4bde07f99b8018ebd3164e402963a7e8463b2ead2be1e38d535e00c6d2298"
+      }
+    },
+    "ocean-02_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-02_adult/attempt-1/raw.png",
+      "rawSha256": "8c3d35839ab07ce6bedec3b1dfe4a3dd76f2b7cf97ad2f25a9eb6fefb5e66210",
+      "webpSha256": "51cb848786fb0f4771b263d4654990a41282a89e91615e53069fef597101ee79",
+      "processing": "white-connected-coral (border-connected-neutral-white-v2); ground shadow, leg-gap & cyan rim cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60210120261207,
+        "seconds": 8.65,
+        "sampledPeakVramMiB": 7212,
+        "promptSha256": "8207e94558c292aee99f3acc106346e46a0251b9d8a7d393ac979703add49cfe",
+        "workflowSha256": "ca989d8d20c11325b94829ae5fbc3b00f549db83b91e598730cabb9e5ca4d364",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "8c3d35839ab07ce6bedec3b1dfe4a3dd76f2b7cf97ad2f25a9eb6fefb5e66210",
+        "webpSha256": "51cb848786fb0f4771b263d4654990a41282a89e91615e53069fef597101ee79"
+      }
+    },
+    "ocean-03_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-03_adult/attempt-2/raw.png",
+      "rawSha256": "2410d5be4442be825cd6e61ccacccce4fccf16fd1448d9ab52b0167b07d3fd5a",
+      "webpSha256": "544b5a0c2f4cb07c2a16565f5b37099a2519d35543f2a25f5928a98f56388722",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60320220261207,
+        "seconds": 8.6,
+        "sampledPeakVramMiB": 7052,
+        "promptSha256": "656c8d3475086350581806fc57e02e9ffa83df10b461d54b77c78d7d228b0e83",
+        "workflowSha256": "4beca98f5dba583ec0216a02fd53c395c0a090ba6fcdd1a433b511cef0f45005",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "2410d5be4442be825cd6e61ccacccce4fccf16fd1448d9ab52b0167b07d3fd5a",
+        "webpSha256": "544b5a0c2f4cb07c2a16565f5b37099a2519d35543f2a25f5928a98f56388722"
+      }
+    },
+    "ocean-04_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-04_adult/attempt-1/raw.png",
+      "rawSha256": "f9fb2d335b323e0df4ef8e21c76945879399097966c0d491244b5252a03a1d95",
+      "webpSha256": "1754fdb589ace3a8a4c071dd060c205c9e09072089fa214c990d1c1e025ccbfc",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60410120261207,
+        "seconds": 8.58,
+        "sampledPeakVramMiB": 7276,
+        "promptSha256": "29bce9c4d4fa0e0892dff047307465a981b28b72ce5e649b50c6d7ede6e90053",
+        "workflowSha256": "e21144d04dd8aaf6882d3afb328e85b03d1a9e1c09167209931b36a4334168ec",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "f9fb2d335b323e0df4ef8e21c76945879399097966c0d491244b5252a03a1d95",
+        "webpSha256": "1754fdb589ace3a8a4c071dd060c205c9e09072089fa214c990d1c1e025ccbfc"
+      }
+    },
+    "ocean-05_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-05_adult/attempt-1/raw.png",
+      "rawSha256": "653d05dbc064b9ead641e195f7a31f3386d4df9a8de194e6cd0568b05d4b3464",
+      "webpSha256": "2f664e2fb56dd3f4ef73158abeef617053798066f865849731ec3727c4a2eec9",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60510120261207,
+        "seconds": 8.62,
+        "sampledPeakVramMiB": 7276,
+        "promptSha256": "83238eb9e42cef759eccb7d8efea5cbfe69cffaa54291e92e7655d93ecdeeaa4",
+        "workflowSha256": "a4650c91ef4c7f3e46368aaeea08587dc2225b5646b1f378441218c656d24c39",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "653d05dbc064b9ead641e195f7a31f3386d4df9a8de194e6cd0568b05d4b3464",
+        "webpSha256": "2f664e2fb56dd3f4ef73158abeef617053798066f865849731ec3727c4a2eec9"
+      }
+    },
+    "ocean-06_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round6-20261207",
+      "rawPath": "art/raw/round6-20261207/ocean-06_adult/attempt-1/raw.png",
+      "rawSha256": "44106de7ffcab6ad8196a8431b2f7ae1e3399e04aaf5329a1229abab9588c617",
+      "webpSha256": "1da1b14f60c83b7ab78bd9406418af7f2162d338e155414567989d0f5713d07d",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:40:35+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round6-20261207",
+        "seed": 60610120261207,
+        "seconds": 8.84,
+        "sampledPeakVramMiB": 7148,
+        "promptSha256": "736f31c22f3d36ae047e13ca1c3eee44e2681f4cca36ae5c780b62cd9222d17f",
+        "workflowSha256": "852c9d5632921373d363b354ba396875614bf1b2ea81949e62c06c43273fa046",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "44106de7ffcab6ad8196a8431b2f7ae1e3399e04aaf5329a1229abab9588c617",
+        "webpSha256": "1da1b14f60c83b7ab78bd9406418af7f2162d338e155414567989d0f5713d07d"
+      }
+    },
+    "ocean-08_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round7-20261207",
+      "rawPath": "art/raw/round7-20261207/ocean-08_adult/attempt-1/raw.png",
+      "rawSha256": "d3ff88fc91d0dada80c5cc3108fdc9f0556bf94a17176e20b02b984243c8b188",
+      "webpSha256": "91d0306349eced1329e87bf525db3702a3fa0f1d8336a9cba3b2410d8fed5574",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:53:10+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round7-20261207",
+        "seed": 70810120261207,
+        "seconds": 8.58,
+        "sampledPeakVramMiB": 7276,
+        "promptSha256": "5f75bf611a10aaf7ff824dffad3efefc3b534ac5ef25d33c80d1a8730636270a",
+        "workflowSha256": "60f25bf7765b4393b89ad081a63421eaacaabc82834671bb29ae8e604abb6b14",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "d3ff88fc91d0dada80c5cc3108fdc9f0556bf94a17176e20b02b984243c8b188",
+        "webpSha256": "91d0306349eced1329e87bf525db3702a3fa0f1d8336a9cba3b2410d8fed5574"
+      }
+    },
+    "ocean-10_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round7-20261207",
+      "rawPath": "art/raw/round7-20261207/ocean-10_adult/attempt-2/raw.png",
+      "rawSha256": "9a162d26654c7a952ca7bc50f7112215d986bd943d82ecce30de269435aa0670",
+      "webpSha256": "04e09cf5fd302b0879f4ba05df113818a9e9b38860051fed74d08390e81a9545",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:53:10+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round7-20261207",
+        "seed": 71020220261207,
+        "seconds": 8.58,
+        "sampledPeakVramMiB": 7340,
+        "promptSha256": "874270c3afb9fc33cf39f26fda23945daf203781cc5a3ac9c51c0640a7e732d1",
+        "workflowSha256": "044b7d0d748b0f9617f3a2c4b8c8a2e3e7fcafe1481b2f89117c1fba14bed1ac",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "9a162d26654c7a952ca7bc50f7112215d986bd943d82ecce30de269435aa0670",
+        "webpSha256": "04e09cf5fd302b0879f4ba05df113818a9e9b38860051fed74d08390e81a9545"
+      }
+    },
+    "ocean-11_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round7-20261207",
+      "rawPath": "art/raw/round7-20261207/ocean-11_adult/attempt-1/raw.png",
+      "rawSha256": "4c658305650fa5222203d2f8bbf1fd1a2672940f0d8af6c5c20b9e56fec721f1",
+      "webpSha256": "9e071c793dd6cd10c447a66e9075ad8fd37e3bedbdf8b8dca95f37627a9b03d6",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:53:10+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round7-20261207",
+        "seed": 71110120261207,
+        "seconds": 8.57,
+        "sampledPeakVramMiB": 7340,
+        "promptSha256": "9281591d59be2baf1529ff86fc77da790ae91974d6e5fee9d27c685b03e9abb7",
+        "workflowSha256": "446fc9c402dfd74cb7250a265ed1f4264bcf191867514be433a65a113be2ff03",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "4c658305650fa5222203d2f8bbf1fd1a2672940f0d8af6c5c20b9e56fec721f1",
+        "webpSha256": "9e071c793dd6cd10c447a66e9075ad8fd37e3bedbdf8b8dca95f37627a9b03d6"
+      }
+    },
+    "ocean-12_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round7-20261207",
+      "rawPath": "art/raw/round7-20261207/ocean-12_adult/attempt-2/raw.png",
+      "rawSha256": "b44446e4d7bb8fb215f42a0350d49a800bcbb8eca3b36ccb7165ecb071269043",
+      "webpSha256": "d8da37744fdc8bba5f518a62f403b00843a607e563a17d36ab05a20909e4d1da",
+      "processing": "white-connected (border-connected-neutral-white-v2); ground shadow & floating island cleanup",
+      "generatedAt": "2026-12-07T21:53:10+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round7-20261207",
+        "seed": 71220220261207,
+        "seconds": 8.61,
+        "sampledPeakVramMiB": 7148,
+        "promptSha256": "c11f243aa6904685407c4697ad079c12f7e11566e9c1b7377301922ce28c2198",
+        "workflowSha256": "56b02aff85c51fc601c5de06d608378ba6fe00bd247089e9acec6683b90051e1",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "b44446e4d7bb8fb215f42a0350d49a800bcbb8eca3b36ccb7165ecb071269043",
+        "webpSha256": "d8da37744fdc8bba5f518a62f403b00843a607e563a17d36ab05a20909e4d1da"
       }
     }
   }
