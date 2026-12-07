@@ -6,6 +6,7 @@
 //   - 小組 XP、成長階段沿用 xpLedger／growthStage；照顧值不在這裡，也不會影響這裡的任何數字。
 import { computeTotals } from './score.js';
 import { projectRecords, getRecord, typeName, SUBMISSION, CORRECTION } from './homework.js';
+import { extensionWindows, EXTEND_FIELD } from './hw-extend.js';
 import { xpLedger, xpOf, groupKey } from './xp.js';
 import { activeGrants, growthStage } from './collection.js';
 import { addDays } from './dates.js';
@@ -39,6 +40,10 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
         .sort((a, b) => (b.assignedDate || '').localeCompare(a.assignedDate || '') || String(a.id).localeCompare(String(b.id)))
         .slice(0, LIMITS.homework);
     const records = projectRecords(mine(data.hwEvents), assignments);
+    // v6.4 延長時間：每格最後一段延長的結束時刻（學生端只在還沒到期時顯示）
+    const extCells = new Map();
+    for (const e of mine(data.hwEvents)) if (e.field === EXTEND_FIELD) { const k = `${e.assignmentId}|${e.studentId}`; if (!extCells.has(k)) extCells.set(k, []); extCells.get(k).push(e); }
+    const extendUntil = (aid, sid) => { const w = extensionWindows(extCells.get(`${aid}|${sid}`) || []); return w.length ? w[w.length - 1].end : null; };
     const specials = new Map(mine(data.specialItems).map(s => [s.id, s]));
     const groupCount = Math.min(Number(cls.groupCount) || 0, LIMITS.groups);
 
@@ -56,7 +61,7 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
                 return {
                     assignmentId: String(a.id), title: clip(a.title || typeName(cls, a.typeId), LIMITS.title), type: clip(typeName(cls, a.typeId), LIMITS.text),
                     assignedDate: a.assignedDate || null, dueDate: a.dueDate || null,
-                    submission: r.submission, correction: r.correction, late: !!r.late,
+                    submission: r.submission, correction: r.correction, late: !!r.late, extendUntil: extendUntil(a.id, s.id),
                 };
             }),
         };
@@ -138,13 +143,14 @@ export const validateProjection = (p) => {
         if (!Array.isArray(s.homework) || s.homework.length > LIMITS.homework) { err.push(`${at}.homework`); return; }
         s.homework.forEach((h, j) => {
             const hat = `${at}.homework[${j}]`;
-            if (!onlyKeys(h, ['assignmentId', 'title', 'type', 'assignedDate', 'dueDate', 'submission', 'correction', 'late'])) { err.push(hat); return; }
+            if (!onlyKeys(h, ['assignmentId', 'title', 'type', 'assignedDate', 'dueDate', 'submission', 'correction', 'late', 'extendUntil'])) { err.push(hat); return; }
             if (!isStr(h.assignmentId, 64) || !isStr(h.title, LIMITS.title) || !isStr(h.type, LIMITS.text)) err.push(hat);
             if (!isDate(h.assignedDate) || !isDate(h.dueDate)) err.push(`${hat}.date`);
             if (!(h.submission in SUBMISSION)) err.push(`${hat}.submission`);
             if (h.correction !== null && !(h.correction in CORRECTION)) err.push(`${hat}.correction`);
             if (h.correction !== null && h.submission !== 'submitted') err.push(`${hat}.correction 只能用在已交`);
             if (typeof h.late !== 'boolean') err.push(`${hat}.late`);
+            if (h.extendUntil !== undefined && h.extendUntil !== null && !isInt(h.extendUntil)) err.push(`${hat}.extendUntil`);
         });
     });
     return err;

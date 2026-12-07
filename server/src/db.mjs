@@ -2,7 +2,7 @@
 // 不存：明文密碼、session id 原文、教師 email 或 Google sub 原文。
 import Database from 'better-sqlite3';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const MIGRATIONS = [
     // v1
@@ -281,6 +281,15 @@ const MIGRATIONS = [
     ALTER TABLE users ADD COLUMN kind TEXT CHECK (kind IN ('student', 'staff'));
     UPDATE users SET kind = 'staff' WHERE id IN (SELECT user_id FROM teachers WHERE user_id IS NOT NULL) OR id IN (SELECT user_id FROM platform_admins);
     UPDATE users SET kind = 'student' WHERE kind IS NULL AND (id IN (SELECT user_id FROM password_credentials) OR id IN (SELECT user_id FROM student_accounts) OR id IN (SELECT user_id FROM join_requests));
+    `,
+    // v6（v6.5）：管理員在管理頁加入的老師名單（完整 email 或 @網域，一律小寫）。和設定檔 FHES_TEACHER_ALLOW 合併使用；
+    // 只有新增，不改動任何舊資料，所以舊版備份還原後升級也不受影響。
+    `
+    CREATE TABLE teacher_allow (
+        entry TEXT PRIMARY KEY CHECK (entry = lower(entry) AND length(entry) BETWEEN 3 AND 254),
+        added_by TEXT REFERENCES users(id),
+        created_at INTEGER NOT NULL
+    );
     `,
 ];
 

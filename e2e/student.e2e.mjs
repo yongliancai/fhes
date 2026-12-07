@@ -258,6 +258,7 @@ test('student zoo: care is decided by the server (3 per day), names with HTML st
     assert.deepEqual(await overflow(S.page), [], 'growth page fits at 320px');
     await S.page.click('.stu-tab[data-tab="homework"]');
     await S.page.waitForSelector('.stu-hw');
+    assert.match(await S.page.textContent('.stu-hw-alert'), /你有 1 項要訂正/, 'v6.4 reminder at the top of 我的作業');
     assert.deepEqual(await overflow(S.page), [], 'homework page fits at 320px');
     await S.page.setViewportSize({ width: 390, height: 844 });
     assert.ok(await S.page.isVisible('.stu-badge[data-state="submitted"]:text("繳交")'));
@@ -503,6 +504,20 @@ test('P2 admin page: only the platform owner gets in; approves a reset request (
     assert.equal(A.db.prepare('SELECT COUNT(*) n FROM password_credentials WHERE username = ?').get(gone.username).n, 0);
     assert.equal(A.db.prepare('SELECT COUNT(*) n FROM student_accounts WHERE id = ?').get(gone.accountId).n, 0);
     assert.equal((await studentClient(A).call('POST', '/api/student/login', { username: gone.username, password: gone.initialPassword })).status, 401);
+    // v6.5：直接在管理頁加入老師（不用改伺服器設定）；公用網域被擋；設定檔的項目沒有移除按鈕；加入的可以移除
+    const newEntry = 'new.teacher@school.example.org';
+    await page.fill('#adm-allow-input', '@gmail.com');
+    await page.click('#adm-allow-add');
+    await page.waitForFunction(() => /公用信箱網域/.test(document.querySelector('#adm-msg')?.textContent || ''));
+    await page.fill('#adm-allow-input', ` New.Teacher@School.example.org `);
+    await page.click('#adm-allow-add');
+    const added = page.locator(`#adm-allow-list tr[data-allow="${newEntry}"]`);
+    await added.waitFor();
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM teacher_allow WHERE entry = ?').get(newEntry).n, 1);
+    assert.equal(await page.locator(`#adm-allow-list tr[data-allow="@example.test"] button`).count(), 0, 'config entries cannot be removed here');
+    await added.locator('button:text("移除")').click();
+    await added.waitFor({ state: 'detached' });
+    assert.equal(A.db.prepare('SELECT COUNT(*) n FROM teacher_allow').get().n, 0);
     // 管理工作階段沒有寫進任何儲存空間
     const stored = await page.evaluate(() => JSON.stringify({ ls: { ...localStorage }, ss: { ...sessionStorage }, ck: document.cookie }));
     assert.ok(!/token|Bearer/i.test(stored.replace(/fhes_google_client_id/g, '')), stored);

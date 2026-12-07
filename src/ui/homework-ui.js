@@ -4,6 +4,7 @@ import {
     SUBMISSION, CORRECTION, SIMPLE, SIMPLE_ICON, simpleState, simpleLabel, buildSimpleChange, projectRecords, getRecord, buildChangeEvents, buildUndoBatch, buildResolveEvent,
     assignmentStats, followUpLists, studentHistory, lastUndoableBatch, addHwType, renameHwType, setHwTypeActive, canDeleteHwType, typeName, makeAssignment, copyAssignments,
 } from '../core/homework.js';
+import { EXTEND_FIELD, EXTEND_REASONS, EXTEND_DAY_OPTIONS, addSchoolDays, untilEndOf, activeExtensionsByCell, buildExtendEvents } from '../core/hw-extend.js';
 
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 
@@ -25,6 +26,11 @@ export const initHomeworkUI = (app) => {
     const refreshRecords = (c) => { records = projectRecords(eventsOf(c), assignmentsOf(c)); return records; };
     const ctx = () => { const now = Date.now(); return { uid: app.uid, now, date: app.localDate(now), deviceId: app.deviceId() }; };
     const aLabel = (c, a) => `${typeName(c, a.typeId)}${a.title ? ` ${a.title}` : ''}`;
+    /** v6.4 延長中的格子：Map(`${assignmentId}|${studentId}` → { until, reason }) */
+    const extensionsOf = (c) => activeExtensionsByCell(eventsOf(c), Date.now());
+    const untilLabel = (ms) => `${app.mdLabel(app.localDate(ms))} ${app.localTime(ms)}`;
+    const showSeats = (c) => c.hwShowSeats !== false;
+    const shortMD = (ms) => { const d = app.localDate(ms); return `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`; };
 
     const writeEvents = async (events) => {
         if (!events.length) return;
@@ -77,16 +83,17 @@ export const initHomeworkUI = (app) => {
 
         const banner = teacherView
             ? h('p', { class: 'hw-banner teacher', role: 'status', text: '🔒 教師檢視：畫面會顯示學生姓名與未交紀錄，請勿投影給全班。' })
-            : h('p', { class: 'hw-banner public', role: 'status', text: '📽️ 投影模式：只顯示匿名統計，不會出現任何學生姓名。' });
+            : h('p', { class: 'hw-banner public', role: 'status', text: showSeats(c) ? '📽️ 投影模式：不會出現任何學生姓名；還沒交、還沒訂正的同學只顯示座號（⚙️ 作業設定可以關閉）。' : '📽️ 投影模式：只顯示匿名統計，不會出現任何學生姓名。' });
 
+        const ext = extensionsOf(c);
         const cards = todays.length
-            ? h('div', { class: 'hw-cards' }, todays.map(a => assignmentCard(c, a, sids)))
+            ? h('div', { class: 'hw-cards' }, todays.map(a => assignmentCard(c, a, students, ext)))
             : h('p', { class: 'hw-empty', text: teacherView ? `${app.mdLabel(date)} 還沒有作業。按「＋ 新增作業」或「📋 複製前一天」。` : `${app.mdLabel(date)} 沒有作業紀錄。` });
 
         const parts = [toolbar, banner, cards];
         if (teacherView) {
             const visible = todays.filter(a => !a.archived);
-            if (visible.length) parts.push(matrix(c, visible, students));
+            if (visible.length) parts.push(matrix(c, visible, students, ext));
             parts.push(followUp(c, sids));
             const archivedCount = all.filter(a => a.assignedDate === date && a.archived).length;
             if (archivedCount || showArchived) parts.push(h('label', { class: 'hw-archived-toggle' },
@@ -97,8 +104,22 @@ export const initHomeworkUI = (app) => {
     };
 
     const statBar = (label, value, cls = '') => h('div', { class: 'hw-stat ' + cls }, h('span', { class: 'hw-stat-v', text: value }), h('span', { class: 'hw-stat-l', text: label }));
-    const assignmentCard = (c, a, sids) => {
+    /** v6.4 還沒交／還沒訂正的座號（投影也安全：只有座號，沒有姓名）；延長中的號碼另外標示 */
+    const seatList = (c, a, students, ext, pick, cls, title) => {
+        const list = students.filter(s => pick(getRecord(records, a.id, s.id))).sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999));
+        if (!list.length) return null;
+        return h('div', { class: `hw-todo ${cls}`, dataset: { todo: cls } },
+            h('p', { class: 'hw-todo-title', text: `${title} ${list.length} 人` }),
+            h('ul', { class: 'hw-seats', 'aria-label': `${title}的座號` }, list.map(s => {
+                const x = ext.get(`${a.id}|${s.id}`);
+                return h('li', { class: 'hw-seat' + (x ? ' paused' : ''), dataset: { seat: String(s.seat ?? '') },
+                    title: x ? `延長到 ${untilLabel(x.until)}` : null, 'aria-label': `${s.seat ?? '?'}號${x ? '（延長中）' : ''}`, text: String(s.seat ?? '?') });
+            })));
+    };
+    const assignmentCard = (c, a, students, ext) => {
+        const sids = students.map(s => s.id);
         const st = assignmentStats(records, a.id, sids);
+        const seats = showSeats(c) && !a.archived;
         const bonusId = `hwbonus|${a.id}`;
         const bonusGiven = S.xpEvents.some(x => x.id === bonusId && !x.voided);
         return h('div', { class: 'hw-card' + (a.archived ? ' archived' : ''), dataset: { aid: a.id } },
@@ -115,9 +136,13 @@ export const initHomeworkUI = (app) => {
                 statBar('已登記', pct(st.coverage)),
                 statBar('訂正完成', pct(st.correctionRate)),
                 st.late ? statBar('補交', String(st.late)) : null),
+            seats ? seatList(c, a, students, ext, r => r.submission === 'submitted' && r.correction === 'needs', 'needs', '✎ 還沒訂正') : null,
+            seats ? seatList(c, a, students, ext, r => r.submission === 'missing', 'missing', '✗ 還沒交') : null,
+            seats && [...ext.keys()].some(k => k.startsWith(`${a.id}|`)) ? h('p', { class: 'hw-seat-note', text: '虛線＋⏸ 的號碼：老師已經延長時間，暫時不會加愛心。' }) : null,
             teacherView ? h('div', { class: 'hw-card-actions' },
                 h('button', { class: 'btn btn-secondary row-btn', text: '✏️ 編輯', onclick: () => openAssignmentEditor(c, a) }),
                 h('button', { class: 'btn btn-secondary row-btn', text: a.archived ? '↩ 還原' : '🗄 封存', onclick: () => toggleArchive(c, a) }),
+                !a.archived ? h('button', { class: 'btn btn-secondary row-btn', dataset: { extendAll: a.id }, text: '⏸ 全班延長…', onclick: () => openExtend(c, a, sids, `全班（${sids.length} 人）`) }) : null,
                 c.hwReward?.enabled && st.allIn && !bonusGiven
                     ? h('button', { class: 'btn btn-success row-btn', text: `🎉 全班交齊：全班 XP +${c.hwReward.xp}`, onclick: () => grantBonus(c, a) }) : null,
                 bonusGiven ? h('span', { class: 'hw-tag good', text: '🎉 已頒發全班交齊獎勵' }) : null) : null,
@@ -129,7 +154,7 @@ export const initHomeworkUI = (app) => {
     /** 批次的名稱用 4 個按鈕的說法（「未訂正」那一批的最後一筆是訂正事件） */
     const batchLabel = (field, value) => field === 'submission' ? simpleLabel(value) : value === 'ungraded' ? SIMPLE.submitted : value === 'none' ? CORRECTION.none : simpleLabel(value);
     const cellText = (r) => { const st = simpleState(r); return [`${STATE_ICON[st] || ''} ${simpleLabel(st)}`, '']; };
-    const matrix = (c, list, students) => {
+    const matrix = (c, list, students, ext) => {
         const allSel = students.length > 0 && students.every(s => selected.has(s.id));
         const head = h('tr', {},
             h('th', {}, h('input', { type: 'checkbox', 'aria-label': '全選', checked: allSel ? true : null, onchange: (e) => { students.forEach(s => e.target.checked ? selected.add(s.id) : selected.delete(s.id)); render(c); } })),
@@ -150,11 +175,13 @@ export const initHomeworkUI = (app) => {
             list.map(a => {
                 const r = getRecord(records, a.id, s.id);
                 const [t1, t2] = cellText(r);
+                const x = ext.get(`${a.id}|${s.id}`);
                 return h('td', {}, h('button', {
                     class: `hw-cell sub-${r.submission}${r.correction ? ` cor-${r.correction}` : ''} st-${simpleState(r)}${r.conflict ? ' conflict' : ''}`,
-                    dataset: { aid: a.id, sid: s.id }, 'aria-label': `${s.name} ${aLabel(c, a)}：${t1}${t2 ? `，${t2}` : ''}${r.conflict ? '，同步衝突' : ''}`,
+                    dataset: { aid: a.id, sid: s.id }, 'aria-label': `${s.name} ${aLabel(c, a)}：${t1}${t2 ? `，${t2}` : ''}${x ? `，延長到 ${untilLabel(x.until)}` : ''}${r.conflict ? '，同步衝突' : ''}`,
                     onclick: () => openCell(c, a, s),
-                }, h('span', { text: t1 }), t2 ? h('small', { text: t2 }) : null, r.late ? h('small', { class: 'late', text: '補交' }) : null, r.conflict ? h('small', { class: 'warn', text: '⚠ 衝突' }) : null));
+                }, h('span', { text: t1 }), t2 ? h('small', { text: t2 }) : null, r.late ? h('small', { class: 'late', text: '補交' }) : null,
+                x ? h('small', { class: 'paused', text: `⏸ 到 ${shortMD(x.until)}` }) : null, r.conflict ? h('small', { class: 'warn', text: '⚠ 衝突' }) : null));
             })));
         const batch = h('div', { class: 'hw-batch', hidden: selected.size ? null : true },
             h('span', { text: `已選 ${selected.size} 位` }),
@@ -162,6 +189,11 @@ export const initHomeworkUI = (app) => {
             ...Object.entries(SIMPLE).map(([k, v]) => h('button', { class: 'btn btn-secondary mini', dataset: { batch: k }, text: `${SIMPLE_ICON[k]} ${v}`, onclick: () => applyBatch(c, list, 'simple', k) })),
             h('span', { class: 'sep' }),
             ...[['exempt', '免交'], ['unchecked', '清除登記']].map(([k, v]) => h('button', { class: 'btn btn-secondary mini', dataset: { batch: k }, text: v, onclick: () => applyBatch(c, list, 'submission', k) })),
+            h('span', { class: 'sep' }),
+            h('button', { class: 'btn btn-secondary mini', dataset: { batch: 'extend' }, text: '⏸ 一起延長…', onclick: () => {
+                const aid = list.length > 1 ? document.getElementById('hw-batch-assign').value : list[0].id;
+                openExtend(c, list.find(a => a.id === aid), [...selected], `已勾選 ${selected.size} 人`);
+            } }),
             h('button', { class: 'btn btn-secondary mini', text: '取消選取', onclick: () => { selected.clear(); render(c); } }));
         const lb = lastUndoableBatch(eventsOf(c), app.localDate());
         const lbLabel = lb ? `${batchLabel(lb.field, lb.value)} × ${lb.n}` : '';
@@ -211,14 +243,16 @@ export const initHomeworkUI = (app) => {
                     h('button', { class: `btn reason-btn ${r.submission === 'unchecked' ? 'btn-primary' : 'btn-secondary'}`, dataset: { sub: 'unchecked' }, 'aria-pressed': r.submission === 'unchecked' ? 'true' : 'false', text: '· 清除登記（未登記）', onclick: () => set('submission', 'unchecked') }),
                     h('button', { class: `btn reason-btn ${r.correction === 'none' ? 'btn-primary' : 'btn-secondary'}`, dataset: { cor: 'none' }, 'aria-pressed': r.correction === 'none' ? 'true' : 'false',
                         disabled: r.submission === 'submitted' ? null : true, text: '◇ 不需訂正', onclick: () => set('correction', 'none') }))),
+            extendSection(c, a, [s.id], () => { cellModal.close(); render(c); }),
             r.submittedDate ? h('p', { class: 'muted', text: `交件：${app.mdLabel(r.submittedDate)} ${app.localTime(r.submittedAt)}${r.late ? '（補交）' : ''}${r.correctedAt ? `・訂正完成：${app.localTime(r.correctedAt)}` : ''}` }) : null,
             hist.length ? h('details', { class: 'hw-hist' }, h('summary', { text: `歷程（${hist.length}）` }),
-                h('ul', {}, hist.map(e => h('li', { text: `${app.mdLabel(e.date)} ${app.localTime(e.ts)}　${e.field === 'submission' ? '繳交' : '訂正'}：${label(e.field, e.prev)} → ${label(e.field, e.value)}${e.reason ? `（${e.reason}）` : ''}` })))) : null,
+                h('ul', {}, hist.map(e => h('li', { text: `${app.mdLabel(e.date)} ${app.localTime(e.ts)}　${fieldName(e.field)}：${label(e.field, e.prev)} → ${label(e.field, e.value)}${e.reason ? `（${e.reason}）` : ''}` })))) : null,
             h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', text: '關閉', onclick: () => cellModal.close() })));
         cellModal.open();
         cellModal.card.querySelector('[aria-pressed="true"]')?.focus();
     };
-    const label = (field, v) => v == null ? '—' : (field === 'submission' ? SUBMISSION : CORRECTION)[v] || v;
+    const label = (field, v) => field === EXTEND_FIELD ? (Number.isFinite(v) ? `延長到 ${untilLabel(v)}` : '沒有延長') : v == null ? '—' : (field === 'submission' ? SUBMISSION : CORRECTION)[v] || v;
+    const fieldName = (field) => field === 'submission' ? '繳交' : field === EXTEND_FIELD ? '延長' : '訂正';
 
     // ---------------------------------------------------------------- follow-up lists (teacher)
     const followUp = (c, sids) => {
@@ -298,6 +332,52 @@ export const initHomeworkUI = (app) => {
         render(c);
     };
 
+    // ---------------------------------------------------------------- v6.4 延長時間（暫停自動愛心）
+    /**
+     * 延長的操作區：+1／+2／+3 上課日、到指定日期、原因；也可以取消延長。
+     * sids 一位（格子視窗）或多位（批次、全班）。done：寫入後呼叫
+     */
+    const extendSection = (c, a, sids, done) => {
+        const now = Date.now();
+        const ext = extensionsOf(c);
+        const cur = sids.length === 1 ? ext.get(`${a.id}|${sids[0]}`) : null;
+        const pausedCount = sids.filter(sid => ext.has(`${a.id}|${sid}`)).length;
+        let reason = EXTEND_REASONS[0];
+        const holidays = new Set(c.hwAutoHeart?.holidays || []);
+        const dateIn = h('input', { type: 'date', class: 'hw-ext-date', 'aria-label': '延長到哪一天', min: app.localDate(now) });
+        const apply = async (until) => {
+            try {
+                const out = buildExtendEvents({ hwEvents: eventsOf(c), classId: c.id, assignmentId: a.id, studentIds: sids, until, reason }, ctx());
+                await writeEvents(out.events);
+                app.notify(until === null ? `已取消 ${out.events.length} 位的延長` : `已延長 ${out.events.length} 位到 ${untilLabel(until)}${out.unchanged ? `（${out.unchanged} 位原本就是）` : ''}`, 3500);
+                done();
+            } catch (err) { alert(err.message); }
+        };
+        const reasonBtns = EXTEND_REASONS.map((r, i) => h('button', { type: 'button', class: 'hw-pill' + (i === 0 ? ' on' : ''), 'aria-pressed': i === 0 ? 'true' : 'false', dataset: { reason: r }, text: r,
+            onclick: (e) => { reason = r; e.currentTarget.parentElement.querySelectorAll('.hw-pill').forEach(b => { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); } }));
+        return h('section', { class: 'hw-extend', 'aria-label': '延長時間' },
+            h('h3', { text: '⏸ 延長時間（暫停加愛心）' }),
+            cur ? h('p', { class: 'hw-ext-now', role: 'status', text: `目前延長到 ${untilLabel(cur.until)}${cur.reason ? `（${cur.reason}）` : ''}` })
+                : pausedCount ? h('p', { class: 'hw-ext-now', role: 'status', text: `其中 ${pausedCount} 位已經在延長中，會改成新的時間。` }) : null,
+            h('div', { class: 'hw-pills', role: 'group', 'aria-label': '原因' }, h('span', { class: 'muted', text: '原因：' }), reasonBtns),
+            h('div', { class: 'hw-pills', role: 'group', 'aria-label': '延長多久' },
+                EXTEND_DAY_OPTIONS.map(n => h('button', { type: 'button', class: 'btn btn-secondary mini', dataset: { extDays: String(n) }, text: `+${n} 天`, onclick: () => apply(addSchoolDays(Date.now(), n, holidays)) })),
+                dateIn,
+                h('button', { type: 'button', class: 'btn btn-secondary mini', dataset: { extDate: '1' }, text: '延長到這天', onclick: () => { const u = untilEndOf(dateIn.value); if (!u) { alert('請先選日期'); return; } apply(u); } })),
+            h('p', { class: 'muted hw-ext-help', text: '只算上課日（週末、放假日自動跳過）。延長期間不會加愛心，結束後接著原本累計的時間繼續算；延長之前已經加的愛心不會收回。' }),
+            cur || pausedCount ? h('button', { type: 'button', class: 'btn btn-secondary mini', dataset: { extCancel: '1' }, text: '取消延長', onclick: () => apply(null) }) : null);
+    };
+    const extendModal = makeModal('hw-extend-modal', { label: '延長時間' });
+    const openExtend = (c, a, sids, who) => {
+        if (!a || !sids.length) return;
+        fill(extendModal.card,
+            h('h2', { text: `⏸ 延長：${who}` }),
+            h('p', { class: 'modal-sub', text: `${aLabel(c, a)}${a.dueDate ? `（期限 ${app.mdLabel(a.dueDate)}）` : ''}` }),
+            extendSection(c, a, sids, () => { extendModal.close(); selected.clear(); render(c); }),
+            h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', text: '關閉', onclick: () => extendModal.close() })));
+        extendModal.open();
+    };
+
     // ---------------------------------------------------------------- student history (teacher)
     const studentModal = makeModal('hw-student-modal', { wide: true, label: '學生作業歷程' });
     const openStudent = (c, s) => {
@@ -314,7 +394,7 @@ export const initHomeworkUI = (app) => {
                 h('thead', {}, h('tr', {}, ['日期', '時間', '作業', '項目', '變更', '備註'].map(t => h('th', { text: t })))),
                 h('tbody', {}, evs.length ? evs.map(e => { const a = byId.get(e.assignmentId); return h('tr', {},
                     h('td', { text: app.mdLabel(e.date) }), h('td', { text: app.localTime(e.ts) }), h('td', { class: 'left', text: a ? aLabel(c, a) : '（已刪除）' }),
-                    h('td', { text: e.field === 'submission' ? '繳交' : '訂正' }), h('td', { text: `${label(e.field, e.prev)} → ${label(e.field, e.value)}` }), h('td', { class: 'muted', text: e.reason || '' })); })
+                    h('td', { text: fieldName(e.field) }), h('td', { text: `${label(e.field, e.prev)} → ${label(e.field, e.value)}` }), h('td', { class: 'muted', text: e.reason || '' })); })
                     : h('tr', {}, h('td', { colspan: '6', class: 'muted', text: '還沒有作業紀錄' }))))),
             h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-primary', text: '關閉', onclick: () => studentModal.close() })));
         studentModal.open();
@@ -383,6 +463,7 @@ export const initHomeworkUI = (app) => {
         const ah = c.hwAutoHeart || {};
         const autoOn = h('input', { type: 'checkbox', id: 'hw-auto-on', checked: ah.enabled !== false ? true : null });
         const autoHours = h('input', { type: 'number', id: 'hw-auto-hours', min: '1', max: '168', value: ah.hours ?? 24, style: 'max-width:5em' });
+        const seatsOn = h('input', { type: 'checkbox', id: 'hw-show-seats', checked: showSeats(c) ? true : null });
         const autoHolidays = h('textarea', { id: 'hw-auto-holidays', rows: '3', placeholder: '2027-01-01', text: (ah.holidays || []).join('\n') });
         fill(settingsModal.card, 
             h('h2', { text: '⚙️ 作業設定' }),
@@ -398,11 +479,14 @@ export const initHomeworkUI = (app) => {
                     newName.value = '';
                 } catch (err) { alert(err.message); }
             } })),
+            h('h3', { class: 'hw-sec', text: '📽️ 班級畫面' }),
+            h('p', { class: 'modal-sub', text: '在作業卡片上列出「還沒交」和「還沒訂正」同學的座號（不顯示姓名），學生看投影就知道自己要補什麼。' }),
+            h('label', { class: 'inline-check' }, seatsOn, ' 班級畫面顯示座號名單'),
             h('h3', { class: 'hw-sec', text: '🎉 正向獎勵（預設關閉）' }),
             h('p', { class: 'modal-sub', text: '作業預設不影響個人分數或 XP。開啟後，某份作業「應交的同學全部交齊」時，老師可以按按鈕頒發全班 XP（不會因個別同學未交而扣分）。' }),
             h('label', { class: 'inline-check' }, rewardOn, ' 開啟「全班交齊」獎勵，每份作業全班 XP +', rewardXp),
             h('h3', { class: 'hw-sec', text: '❤️ 逾期自動愛心' }),
-            h('p', { class: 'modal-sub', text: '「未繳交」或「未訂正」從被登記的那一刻開始計時，只算上課日（週六、週日和下面的放假日不算）。每滿設定的時數加一顆愛心，一直沒改就每天再加一顆。之後補交或訂正，已加的愛心會保留，可以在學生卡片上手動消除。' }),
+            h('p', { class: 'modal-sub', text: '「未繳交」或「未訂正」從被登記的那一刻開始計時，只算上課日（週六、週日和下面的放假日不算）。每滿設定的時數加一顆愛心，一直沒改就每天再加一顆。之後補交或訂正，已加的愛心會保留，可以在學生卡片上手動消除。請假、生病時可以在作業格子裡「⏸ 延長時間」，延長期間不計時，結束後接著原本累計的時間繼續算。' }),
             h('label', { class: 'inline-check' }, autoOn, ' 開啟，每滿 ', autoHours, ' 小時（上課日）加一顆愛心'),
             h('div', { class: 'field' }, h('label', { for: 'hw-auto-holidays', text: '放假日（不計時）：每行一個日期，例如 2027-01-01' }), autoHolidays),
             h('div', { class: 'modal-actions' },
@@ -430,6 +514,7 @@ export const initHomeworkUI = (app) => {
                         if (badDay) throw new Error(`放假日格式不正確：${badDay}（請用 2027-01-01 這種格式）`);
                         const wasOn = c.hwAutoHeart?.enabled !== false;
                         c.hwTypes = next.hwTypes; c.hwReward = { enabled: rewardOn.checked, xp: xp >= 1 ? xp : 5 };
+                        c.hwShowSeats = seatsOn.checked;
                         // 重新開啟時從現在開始算（關閉期間不補記）
                         c.hwAutoHeart = { enabled: autoOn.checked, hours: hours >= 1 ? hours : 24, holidays: holidays.sort(), since: autoOn.checked && !wasOn ? Date.now() : (c.hwAutoHeart?.since ?? Date.now()) };
                         pendingAdds.length = 0;

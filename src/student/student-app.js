@@ -234,6 +234,9 @@ const renderGrowth = async (body, get) => {
 
 
 const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'todo', needs: 'todo', unchecked: 'muted', exempt: 'muted' };
+// v6.4 老師延長時間：還沒到期才顯示
+const extended = (x) => Number.isInteger(x.extendUntil) && x.extendUntil > Date.now();
+const untilText = (ms) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
 const renderHomework = async (body, get) => {
     const d = await get('homework');
     if (!d.published) return notPublished(body);
@@ -244,11 +247,18 @@ const renderHomework = async (body, get) => {
         fill(list, items.length ? items.map(x => h('li', { class: 'stu-hw' },
             h('div', { class: 'stu-hw-title' }, h('strong', { text: x.title }), h('span', { class: 'stu-hw-type', text: x.type })),
             h('div', { class: 'stu-hw-dates', text: `${x.assignedDate || ''}${x.dueDate ? ` · 期限 ${x.dueDate}` : ''}` }),
-            h('div', { class: 'stu-hw-badges' }, (() => { const st = simpleOf(x.submission, x.correction); return h('span', { class: `stu-badge stu-badge-${STATE_CLASS[st] || 'muted'}`, dataset: { state: st }, text: `${simpleLabel(st)}${x.late ? '（補交）' : ''}` }); })()))) : h('li', { class: 'stu-hw-empty', text: '這裡沒有作業。' }));
+            h('div', { class: 'stu-hw-badges' }, (() => { const st = simpleOf(x.submission, x.correction); return h('span', { class: `stu-badge stu-badge-${STATE_CLASS[st] || 'muted'}`, dataset: { state: st }, text: `${simpleLabel(st)}${x.late ? '（補交）' : ''}` }); })(),
+                extended(x) ? h('span', { class: 'stu-badge stu-badge-paused', text: `⏸ 延長到 ${untilText(x.extendUntil)}` }) : null))) : h('li', { class: 'stu-hw-empty', text: '這裡沒有作業。' }));
     };
     const chip = (id, label) => h('button', { type: 'button', class: 'stu-chip', 'aria-pressed': String(filter === id), onclick: (e) => { filter = id; e.currentTarget.parentElement.querySelectorAll('.stu-chip').forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); draw(); } }, label);
     draw();
+    const needs = d.homework.filter(x => simpleOf(x.submission, x.correction) === 'needs').length;
+    const missing = d.homework.filter(x => x.submission === 'missing').length;
     fill(body, h('h2', { text: '我的作業' }),
+        needs || missing ? h('div', { class: 'stu-hw-alert', role: 'status' },
+            needs ? h('p', { text: `✎ 你有 ${needs} 項要訂正` }) : null,
+            missing ? h('p', { text: `✗ 你有 ${missing} 項還沒交` }) : null,
+            h('p', { class: 'stu-sub', text: '交給老師登記後就會消失。' })) : null,
         h('p', { class: 'stu-sub', text: '「未登記」是老師還沒登記，不代表沒交。' }),
         h('div', { class: 'stu-chips', role: 'group', 'aria-label': '篩選' }, chip('all', '全部'), chip('missing', '未繳交'), chip('needs', '未訂正')),
         list, staleNote(d.publishedAt));

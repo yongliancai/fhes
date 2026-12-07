@@ -17,7 +17,7 @@ import { backup, restore } from '../server/backup.mjs';
 const key = (tag) => `${tag}-${Math.random().toString(36).slice(2, 12)}`;
 const mid = (C, local) => C.accounts.get(local).accountId;
 const TABLES = ['users', 'password_credentials', 'auth_identities', 'teachers', 'classes', 'student_accounts', 'student_projections', 'group_projections',
-    'group_care_events', 'hw_registrations', 'class_invitations', 'join_requests', 'claim_codes', 'password_reset_requests'];
+    'group_care_events', 'hw_registrations', 'class_invitations', 'join_requests', 'claim_codes', 'password_reset_requests', 'teacher_allow'];
 /** 整個資料庫（除了 sessions、audit、限流這些「記錄」表）的快照：用來證明攻擊沒有改到任何資料 */
 const snapshot = (db) => JSON.stringify(Object.fromEntries(TABLES.map(t => [t, db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all()])));
 
