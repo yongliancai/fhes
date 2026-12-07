@@ -14,7 +14,7 @@
 <body>
 <main id="auth-gate" class="adm-gate" aria-labelledby="adm-title">
     <h1 id="adm-title">學生系統管理</h1>
-    <p class="adm-muted">只有平台管理員能使用。處理老師送來的「忘記密碼」重設申請、老師停權，以及查看稽核紀錄。</p>
+    <p class="adm-muted">只有平台管理員能使用。加入可以使用學生系統的老師、處理老師送來的「忘記密碼」重設申請、老師停權，以及查看稽核紀錄。</p>
     <div id="gsi-button" class="adm-gsi"></div>
     <p id="auth-status" class="adm-status" role="status"></p>
 </main>
@@ -24,6 +24,10 @@
         <button id="adm-logout" type="button" class="adm-btn">登出</button>
     </header>
     <p id="adm-msg" class="adm-msg" role="status"></p>
+    <section aria-labelledby="adm-allow-title">
+        <h2 id="adm-allow-title">可以使用學生系統的老師</h2>
+        <div id="adm-allow"></div>
+    </section>
     <section aria-labelledby="adm-resets-title">
         <h2 id="adm-resets-title">重設密碼申請</h2>
         <div id="adm-resets"></div>

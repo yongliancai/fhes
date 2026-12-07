@@ -31,8 +31,8 @@ cd /srv/fhes-student/app && sudo -u fhes npm ci --omit=dev
 | 變數 | 填什麼 | 例子 |
 |---|---|---|
 | `FHES_TEACHER_SIGNUP` | `allowlist`（預設：只有下一列名單裡的老師）或 `open`（任何 email 已驗證的 Google 帳號都能自助註冊成老師；只拿得到自己開的班）。改成 `open` 前，Google Cloud 的 OAuth 同意畫面要是「正式版、外部」。要收回就改回 `allowlist` 再重新啟動 | `allowlist` |
-| `FHES_TEACHER_ALLOW` | 可以使用學生系統的老師。寫完整 email，或 `@學校網域`（該網域所有已驗證帳號）。多個用逗號隔開。allowlist 模式下**不在名單上的 Google 帳號一律被拒絕**；open 模式可以留空 | `wang@school.edu.tw,@school.edu.tw` |
-| `FHES_ADMIN_EMAIL` | 平台管理員（處理忘記密碼的重設申請、老師停權、看稽核）。只寫你自己的 Google 帳號；第一次登入 `admin.html` 後只認這個帳號的身分。留空＝管理功能關閉 | `owner@school.edu.tw` |
+| `FHES_TEACHER_ALLOW` | 可以使用學生系統的老師。寫完整 email，或 `@學校網域`（該網域所有已驗證帳號）。多個用逗號隔開。allowlist 模式下**不在名單上的 Google 帳號一律被拒絕**；open 模式可以留空。v6.5 起，平台管理員也可以直接在 `admin.html` 的「可以使用學生系統的老師」加入或移除（存在資料庫，和這裡的名單合併；這裡的項目在管理頁只能看）。公用信箱網域（如 `@gmail.com`）不能整個加入 | `wang@school.edu.tw,@school.edu.tw` |
+| `FHES_ADMIN_EMAIL` | 平台管理員（加入可以使用的老師、處理忘記密碼的重設申請、老師停權、看稽核）。只寫你自己的 Google 帳號；第一次登入 `admin.html` 後只認這個帳號的身分。留空＝管理功能關閉 | `owner@school.edu.tw` |
 | `FHES_ADMIN_ORIGINS` | 選填：管理頁的來源；預設和 `FHES_TEACHER_ORIGINS` 相同（`admin.html` 和教師端在同一個網站） | |
 | `FHES_CODE_PEPPER` | 選填：邀請碼與綁定碼 HMAC 的金鑰；不設就由 `FHES_IP_SALT` 分開推導 | |
 | `FHES_STUDENT_GOOGLE` | 學生 Google 登入：`off`（預設）或 `on`。打開前要先做到：①學校的 Google Workspace 管理員把本 App 設成「信任」（未滿 18 歲的學生預設不能登入第三方 App）；②Google Cloud 的 OAuth 用戶端把學生網站加進「已授權的 JavaScript 來源」。③Google Cloud 的 OAuth 同意畫面發布狀態是「正式版」（「測試」時只有測試使用者能登入，其他學生按 Google 按鈕會看到「存取遭封鎖」）。打開後學生頁面的 CSP 只多允許 Google 登入元件（`script-src`、`frame-src`、`connect-src` 是 `https://accounts.google.com/gsi/`；`style-src` 另外允許 inline 樣式，BUG-039）。帳密登入一直可以用 | `off` |

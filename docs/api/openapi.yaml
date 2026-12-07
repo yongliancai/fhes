@@ -228,6 +228,11 @@ paths:
     post: { security: [{ adminBearer: [] }], summary: 停權（立即登出；他的邀請碼與綁定碼失效）, responses: { "200": { description: "{ id, status }" }, "404": { description: 找不到 } } }
   /api/admin/teachers/{teacherId}/unsuspend:
     post: { security: [{ adminBearer: [] }], summary: 恢復, responses: { "200": { description: "{ id, status }" }, "404": { description: 找不到 } } }
+  /api/admin/teacher-allow:
+    get: { security: [{ adminBearer: [] }], summary: "v6.5 可以使用學生系統的老師名單（設定檔 FHES_TEACHER_ALLOW＋管理頁加入的）", responses: { "200": { description: "{ signupMode, entries: [{ entry, source: config|admin, createdAt }] }" } } }
+    post: { security: [{ adminBearer: [] }], summary: "加入完整 email 或 @網域（小寫儲存；公用信箱網域拒絕）", requestBody: { content: { application/json: { schema: { type: object, additionalProperties: false, required: [entry], properties: { entry: { type: string, minLength: 3, maxLength: 254 } } } } } }, responses: { "200": { description: "{ entry, source }" }, "400": { description: "格式不對或公用網域（bad_entry）" }, "409": { description: "已在名單（exists）或名單已滿（full）" } } }
+  /api/admin/teacher-allow/remove:
+    post: { security: [{ adminBearer: [] }], summary: "移除管理頁加入的項目（不刪老師或班級資料；設定檔的項目不能移除）", requestBody: { content: { application/json: { schema: { type: object, additionalProperties: false, required: [entry], properties: { entry: { type: string, minLength: 3, maxLength: 254 } } } } } }, responses: { "200": { description: "{ removed }" }, "404": { description: 不在名單 }, "409": { description: "設定檔的項目（config_entry）" } } }
   /api/admin/audit:
     get: { security: [{ adminBearer: [] }], summary: "最近 200 筆稽核（不含 IP 雜湊）", parameters: [{ name: before, in: query, required: false, schema: { type: string, pattern: "^[0-9]{1,15}$" } }], responses: { "200": { description: "{ events: [{ id, ts, actorKind, actorId, action, target, detail }] }" } } }
   /api/student/login:

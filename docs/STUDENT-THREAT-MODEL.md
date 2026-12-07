@@ -14,7 +14,7 @@
 - A2 拿到別人密碼或共用裝置上殘留 Session 的人。
 - A3 網路上的匿名攻擊者（猜密碼、掃描、CSRF、XSS）。
 - A4 另一位老師（有合法教師帳號，但不屬於這個班）。
-- A6 任何擁有 Google 帳號的人（Client ID 是公開的）：沒有在 `FHES_TEACHER_ALLOW` 名單上就不能成為老師。
+- A6 任何擁有 Google 帳號的人（Client ID 是公開的）：沒有在 `FHES_TEACHER_ALLOW` 名單、或平台管理員在管理頁加入的名單（v6.5，`teacher_allow` 資料表）上就不能成為老師。只有 `platform_admins` 能改名單；公用信箱網域不能整個加入；每次加入／移除都寫稽核。
 - A5 伺服器資料外洩（備份檔、資料庫檔被拿走）。
 
 ## 威脅與對策
