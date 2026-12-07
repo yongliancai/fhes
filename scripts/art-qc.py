@@ -6,6 +6,7 @@ import json
 import os
 import re
 import sys
+from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -204,22 +205,118 @@ def remove_bg_chroma(img: Image.Image, key, protect_warm=False):
 
 
 def remove_bg_white_connected(img, key):
-    """White plates: remove only border-connected neutral white, preserving enclosed white eyes/details."""
+    """White plates: remove border-connected neutral white and ground contact shadows, preserving enclosed white eyes/details."""
     if min(key) < 200 or max(key) - min(key) > 20:
         raise ValueError('white_connected_requires_a_neutral_white_plate')
     rgba = img.convert('RGBA')
-    eligible = Image.new('L', rgba.size, 0)
+    w, h = rgba.size
+    eligible = Image.new('L', (w, h), 0)
     pixels, mask = rgba.load(), eligible.load()
-    for y in range(rgba.height):
-        for x in range(rgba.width):
+    for y in range(h):
+        for x in range(w):
             rgb = pixels[x, y][:3]
             distance = sum((c - k) ** 2 for c, k in zip(rgb, key)) ** 0.5
             if distance <= 30 and max(rgb) - min(rgb) <= 20:
                 mask[x, y] = 255
-    for x, y in [(0, 0), (rgba.width - 1, 0), (0, rgba.height - 1), (rgba.width - 1, rgba.height - 1)]:
+    for x, y in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]:
         if eligible.getpixel((x, y)) == 255:
             ImageDraw.floodfill(eligible, (x, y), 128)
+    fg_box = eligible.point(lambda v: 0 if v == 128 else 255).getbbox()
+    if fg_box:
+        fg_top, fg_bot = fg_box[1], fg_box[3]
+        fg_h = max(1, fg_bot - fg_top)
+        shadow_top = fg_bot - int(fg_h * 0.18)
+        lower_half_top = fg_top + int(fg_h * 0.45)
+        queue = deque()
+        for y in range(h):
+            for x in range(w):
+                if mask[x, y] == 128 and (
+                    (x > 0 and mask[x - 1, y] != 128) or (x + 1 < w and mask[x + 1, y] != 128)
+                    or (y > 0 and mask[x, y - 1] != 128) or (y + 1 < h and mask[x, y + 1] != 128)
+                ):
+                    queue.append((x, y))
+        # Also detect large pure-white pockets in the lower half (leg gaps sealed by a dark contact shadow)
+        min_pocket = max(250, int(w * h * 0.0008))
+        p_seen = bytearray(w * h)
+        for y in range(lower_half_top, fg_bot):
+            row_off = y * w
+            for x in range(w):
+                if mask[x, y] == 255 and not p_seen[row_off + x]:
+                    r, g, b = pixels[x, y][:3]
+                    if ((r - key[0]) ** 2 + (g - key[1]) ** 2 + (b - key[2]) ** 2) ** 0.5 <= 20 and max(r, g, b) - min(r, g, b) <= 10:
+                        comp = []
+                        st = [(x, y)]
+                        p_seen[row_off + x] = 1
+                        while st:
+                            cx, cy = st.pop()
+                            comp.append((cx, cy))
+                            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                                if 0 <= nx < w and lower_half_top <= ny < fg_bot:
+                                    idx = ny * w + nx
+                                    if not p_seen[idx] and mask[nx, ny] == 255:
+                                        nr, ng, nb = pixels[nx, ny][:3]
+                                        if ((nr - key[0]) ** 2 + (ng - key[1]) ** 2 + (nb - key[2]) ** 2) ** 0.5 <= 20 and max(nr, ng, nb) - min(nr, ng, nb) <= 10:
+                                            p_seen[idx] = 1
+                                            st.append((nx, ny))
+                        if len(comp) >= min_pocket:
+                            for cx, cy in comp:
+                                mask[cx, cy] = 128
+                                queue.append((cx, cy))
+        while queue:
+            cx, cy = queue.popleft()
+            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                if 0 <= nx < w and 0 <= ny < h and mask[nx, ny] != 128:
+                    r, g, b = pixels[nx, ny][:3]
+                    sat = max(r, g, b) - min(r, g, b)
+                    distance = ((r - key[0]) ** 2 + (g - key[1]) ** 2 + (b - key[2]) ** 2) ** 0.5
+                    is_white = distance <= 36 and sat <= 20
+                    is_ground_shadow = ny >= shadow_top and sat <= 14 and min(r, g, b) >= 170 and distance <= 150
+                    if is_white or is_ground_shadow:
+                        mask[nx, ny] = 128
+                        queue.append((nx, ny))
     alpha = eligible.point(lambda value: 0 if value == 128 else 255).filter(ImageFilter.MinFilter(3))
+    apx = alpha.load()
+    for _ in range(2):
+        to_fade = []
+        for y in range(1, h - 1):
+            for x in range(1, w - 1):
+                if apx[x, y] > 0 and (apx[x - 1, y] == 0 or apx[x + 1, y] == 0 or apx[x, y - 1] == 0 or apx[x, y + 1] == 0):
+                    r, g, b = pixels[x, y][:3]
+                    distance = ((r - key[0]) ** 2 + (g - key[1]) ** 2 + (b - key[2]) ** 2) ** 0.5
+                    sat = max(r, g, b) - min(r, g, b)
+                    if distance <= 55 and sat <= 16:
+                        to_fade.append((x, y, 0))
+                    elif distance <= 95 and sat <= 20:
+                        to_fade.append((x, y, max(0, min(255, int(255 * (distance - 45) / 50)))))
+        for x, y, na in to_fade:
+            apx[x, y] = min(apx[x, y], na)
+    # Remove tiny disconnected shadow specks (< 0.2% of largest foreground component)
+    visited = bytearray(w * h)
+    components = []
+    for y in range(h):
+        row_off = y * w
+        for x in range(w):
+            if apx[x, y] > 0 and not visited[row_off + x]:
+                comp = []
+                stack = [(x, y)]
+                visited[row_off + x] = 1
+                while stack:
+                    cx, cy = stack.pop()
+                    comp.append((cx, cy))
+                    for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
+                        if 0 <= nx < w and 0 <= ny < h:
+                            idx = ny * w + nx
+                            if not visited[idx] and apx[nx, ny] > 0:
+                                visited[idx] = 1
+                                stack.append((nx, ny))
+                components.append(comp)
+    if len(components) > 1:
+        max_size = max(len(c) for c in components)
+        min_keep = max(16, int(max_size * 0.002))
+        for comp in components:
+            if len(comp) < min_keep:
+                for cx, cy in comp:
+                    apx[cx, cy] = 0
     rgba.putalpha(alpha)
     return rgba
 
@@ -345,7 +442,7 @@ def inspect_and_process(key: str, raw_path: Path, out_dir: Path, from_jpg: str |
             raise ValueError('warm_despill_is_limited_to_dog_pilot')
         cut = remove_bg_white_connected(img, bg_rgb) if use_white else remove_bg_chroma(img, bg_rgb, protect_warm=cutout_method == 'chroma-warm') if use_chroma else remove_bg(img, bg_rgb)
         if use_white:
-            meta['matte_version'] = 'border-connected-neutral-white-v1'
+            meta['matte_version'] = 'border-connected-neutral-white-v2'
         if cutout_method == 'chroma-warm':
             meta['matte_version'] = 'adaptive-key-warm-foreground-v3'
             cut, meta['enclosed_foreground_pixels_restored'] = restore_enclosed_foreground(img, cut)

@@ -8,7 +8,7 @@ export const pickArtFile = (manifest, id, stage = 3) => {
     const st = manifest?.[id];
     if (!st?.length) return null;
     const pick = stage <= 1 && st.includes('young') ? 'young' : st.includes('adult') ? 'adult' : st[0];
-    return `/assets/creatures/${id}_${pick}.webp`;
+    return `assets/creatures/${id}_${pick}.webp`;
 };
 
 const NS = 'http://www.w3.org/2000/svg';

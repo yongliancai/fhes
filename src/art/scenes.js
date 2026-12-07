@@ -71,7 +71,7 @@ export const sceneSVG = (world, { decorLevel = 0, label = '', backdrops = BACKDR
         ...(SCENES[world] || SCENES.land)(id));
     // Keep the original habitat beneath approved art, so missing/failed art retains the SVG scene.
     if (backdrops.includes(world)) svg.append(el('image', {
-        class: 'scene-backdrop', href: `/assets/creatures/bg-${world}.webp`,
+        class: 'scene-backdrop', href: `assets/creatures/bg-${world}.webp`,
         x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'xMidYMid meet',
         'aria-hidden': 'true', 'pointer-events': 'none',
     }));

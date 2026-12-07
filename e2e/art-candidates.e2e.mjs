@@ -19,13 +19,10 @@ test('candidate WebP pair and cropped backdrop render in the real zoo without ch
     page.on('pageerror', error => errors.push(error.message));
     try {
         await page.goto(url + 'tests/fixtures/backup-v4.json');
-        const fallback = await page.evaluate(async () => (await import('/src/art/sprites.js')).artUrl('land-03', 3));
-        assert.equal(fallback, null, 'production still uses SVG for the unapproved capybara');
+        const fallback = await page.evaluate(async () => (await import('/src/art/sprites.js')).artUrl('ocean-01', 3));
+        assert.equal(fallback, null, 'production still uses SVG for unapproved creatures');
         // A fresh document/module graph gets a test-only manifest. This is not a publication.
         await context.route('**/src/data/art-manifest.js', route => route.fulfill({ contentType: 'text/javascript', body: "export const ART_ASSETS=Object.freeze({'land-01':Object.freeze(['adult']),'land-02':Object.freeze(['adult','young'])}); export const BACKDROPS=Object.freeze(['land']); export const PROPS=Object.freeze({});" }));
-        for (const key of ['land-02_adult', 'land-02_young', 'bg-land']) {
-            await context.route(`**/assets/creatures/${key}.webp`, route => route.fulfill({ path: resolve(ROOT, `assets/candidates/${key}.webp`), contentType: 'image/webp' }));
-        }
         await page.reload();
         await page.evaluate(async () => {
             document.body.replaceChildren();

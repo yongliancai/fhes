@@ -3,6 +3,16 @@
 export const ART_ASSETS = Object.freeze({
     'land-01': Object.freeze(["adult"]),
     'land-02': Object.freeze(["adult", "young"]),
+    'land-03': Object.freeze(["adult"]),
+    'land-04': Object.freeze(["adult"]),
+    'land-05': Object.freeze(["adult"]),
+    'land-06': Object.freeze(["adult"]),
+    'land-07': Object.freeze(["adult"]),
+    'land-08': Object.freeze(["adult"]),
+    'land-09': Object.freeze(["adult"]),
+    'land-10': Object.freeze(["adult"]),
+    'land-11': Object.freeze(["adult"]),
+    'land-12': Object.freeze(["adult"]),
     'ocean-07': Object.freeze(["adult"]),
     'tech-10': Object.freeze(["adult"]),
 });

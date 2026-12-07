@@ -105,7 +105,7 @@ test('human-approved adult dog and puppy display real production pixels in the s
         const seeded = await seedViaApi(A, fx => {
             fx.events = [];
             fx.xpEvents = stage === 'adult' ? [{ id: 'art-adult-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: Date.now(), voided: false }] : [];
-            fx.grants.find(g => g.classId === 'cls-a' && g.itemId === 'land-03').revoked = false;
+            fx.grants.push({ id: 'g|cls-a|group|1|ocean-01', classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: 'ocean-01', special: false, source: 'xp', cost: 20, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
             return fx;
         }, { name: `合成狗圖驗收 ${stage}`, account });
         const acc = seeded.accounts.get('cls-a-s1');
@@ -114,22 +114,22 @@ test('human-approved adult dog and puppy display real production pixels in the s
             await studentLogin(S.page, acc.username, acc.initialPassword);
             await changePassword(S.page, acc.initialPassword, 'Art-Garden-2026');
             await S.page.click('.stu-tab[data-tab="zoo"]');
-            const href = `/assets/creatures/land-02_${stage}.webp`;
+            const href = `assets/creatures/land-02_${stage}.webp`;
             const image = S.page.locator(`.stu-scene .scene-actor image[href="${href}"]`);
             await image.waitFor({ state: 'visible' });
-            const response = await S.context.request.get(A.url + href);
+            const response = await S.context.request.get(`${A.url}/${href}`);
             assert.equal(response.status(), 200);
             assert.equal(createHash('sha256').update(await response.body()).digest('hex'), hashes[stage], 'actual served image matches human-reviewed bytes');
             const backdrop = S.page.locator('.stu-scene .scene-backdrop');
             await backdrop.waitFor({ state: 'visible' });
-            assert.equal(await backdrop.getAttribute('href'), '/assets/creatures/bg-land.webp');
+            assert.equal(await backdrop.getAttribute('href'), 'assets/creatures/bg-land.webp');
             const bgResponse = await S.context.request.get(A.url + '/assets/creatures/bg-land.webp');
             assert.equal(bgResponse.status(), 200);
             assert.equal(createHash('sha256').update(await bgResponse.body()).digest('hex'), '6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18', 'served background matches user-approved f2373aa bytes');
             assert.deepEqual(await backdrop.evaluate(async el => { const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return [im.naturalWidth, im.naturalHeight]; }), [1920, 864]);
             assert.equal(await backdrop.evaluate(el => Boolean(el.compareDocumentPosition(el.closest('svg.scene').querySelector('.scene-creatures')) & Node.DOCUMENT_POSITION_FOLLOWING)), true, 'backdrop stays behind the animals');
             assert.equal(await S.page.locator('.stu-scene .scene-actor .creature-img').count(), 2, 'approved cat and dog use images');
-            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved capybara retains SVG fallback');
+            assert.equal(await S.page.locator('.stu-scene .scene-actor .creature:not(.creature-img)').count(), 1, 'unapproved ocean-01 retains SVG fallback');
             for (const [device, viewport] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 375, height: 812 }]]) {
                 await S.page.setViewportSize(viewport);
                 // The animal bobs continuously; scroll its stationary scene, then assert actual image visibility.

@@ -393,11 +393,14 @@ print('PASS: protected image bytes unchanged')
 });
 
 test('candidate files never activate production art or replace SVG fallback', () => {
-    assert.equal(artUrl('land-03', 0), null);
-    assert.equal(artUrl('land-03', 3), null);
+    assert.equal(artUrl('ocean-01', 0), null);
+    assert.equal(artUrl('ocean-01', 3), null);
     assert.equal(artUrl('land-02', 0), 'assets/creatures/land-02_young.webp');
     assert.equal(artUrl('land-02', 3), 'assets/creatures/land-02_adult.webp');
-    assert.equal(artUrl('land-01', 3), 'assets/creatures/land-01_adult.webp');
+    for (let i = 1; i <= 12; i++) {
+        const id = `land-${String(i).padStart(2, '0')}`;
+        assert.equal(artUrl(id, 3), `assets/creatures/${id}_adult.webp`);
+    }
 });
 
 test('human promotion checks exact raw and reviewed hashes, rejects unapproved requests and never re-encodes existing art', () => {
@@ -620,6 +623,33 @@ except ValueError as e:assert 'neutral_white_plate' in str(e)
 print('PASS white details retained; background removed; original immutable')
 `;
     assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8' }), /PASS white details/);
+});
+
+test('white connected matte removes neutral ground contact shadow and leg-gap pocket while preserving upper pale cheeks', () => {
+    const code = `
+import importlib.util
+from PIL import Image,ImageDraw
+s=importlib.util.spec_from_file_location('qc','scripts/art-qc.py')
+m=importlib.util.module_from_spec(s);s.loader.exec_module(m)
+im=Image.new('RGB',(120,120),(254,255,255));d=ImageDraw.Draw(im)
+# Upper pale cheek (neutral light gray in upper half, must survive)
+d.rectangle((25,20,95,70),fill=(165,110,70))
+d.rectangle((25,28,36,42),fill=(226,226,226))
+# Enclosed white eye highlight (must survive)
+d.rectangle((48,32,56,40),fill=(255,255,255))
+# Two legs framing a pure-white gap (x=48..72, y=70..95) sealed by a neutral ground shadow (y=94..104)
+d.rectangle((32,70,46,96),fill=(120,75,45))
+d.rectangle((74,70,88,96),fill=(120,75,45))
+d.rectangle((28,96,92,104),fill=(195,195,195))
+out=m.remove_bg_white_connected(im,(254,255,255))
+assert out.getpixel((60,100))[3]==0, 'ground shadow removed'
+assert out.getpixel((60,82))[3]==0, 'white leg gap behind shadow bridge removed'
+assert out.getpixel((52,36))[3]==255, 'enclosed white eye preserved'
+assert out.getpixel((30,35))[3]==255, 'upper pale cheek preserved'
+assert out.getpixel((39,85))[3]==255 and out.getpixel((81,85))[3]==255, 'legs preserved'
+print('PASS ground shadow cleanup')
+`;
+    assert.match(execFileSync(process.env.FHES_PYTHON || 'python', ['-c', code], { cwd: ROOT, encoding: 'utf8' }), /PASS ground shadow cleanup/);
 });
 
 test('a complete model .part file survives a crash before rename without another download', () => {
