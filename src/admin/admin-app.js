@@ -73,6 +73,35 @@ const renderTeachers = async () => {
             } })))))));
 };
 
+/** v6.5：可以使用學生系統的老師名單。設定檔的項目只能看；管理頁加入的可以移除（移除不會刪掉老師的班級或學生資料） */
+const renderAllow = async () => {
+    const { entries, signupMode } = await call('GET', '/api/admin/teacher-allow');
+    const input = h('input', { id: 'adm-allow-input', class: 'adm-input', type: 'email', autocomplete: 'off', spellcheck: 'false', maxlength: '254', 'aria-label': '老師的 Google 帳號 email 或 @學校網域', placeholder: 'teacher@school.edu.tw 或 @school.edu.tw' });
+    const add = async () => {
+        const entry = input.value.trim().toLowerCase();
+        if (!entry) { say('請輸入老師的 Google 帳號 email', 'error'); return; }
+        try { await call('POST', '/api/admin/teacher-allow', { entry }); say(`已加入 ${entry}。這位老師重新用 Google 登入就能建立學生帳號。`, 'ok'); await renderAllow(); await renderAudit(); }
+        catch (e) { say(e.message, 'error'); }
+    };
+    input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); add(); } });
+    fill($('adm-allow'),
+        h('p', { class: 'adm-muted', text: signupMode === 'open'
+            ? '目前伺服器設定為「開放註冊」：任何 email 已驗證的 Google 帳號都能當老師，這份名單暫時不會用到。'
+            : '只有名單上的 Google 帳號可以登入老師端的學生系統、建立學生帳號。可以輸入完整 email，或以 @ 開頭的學校網域（整個網域的老師都能用）。' }),
+        h('div', { class: 'adm-row' }, input, h('button', { id: 'adm-allow-add', class: 'adm-btn adm-primary', type: 'button', text: '加入', onclick: add })),
+        entries.length ? h('table', { class: 'adm-table', id: 'adm-allow-list' },
+            h('thead', {}, h('tr', {}, ['帳號或網域', '來源', '加入時間', '操作'].map(t => h('th', { text: t })))),
+            h('tbody', {}, entries.map(e => h('tr', { dataset: { allow: e.entry } },
+                h('td', { class: 'mono left', text: e.entry }), h('td', { text: e.source === 'config' ? '伺服器設定檔' : '管理頁加入' }), h('td', { text: fmt(e.createdAt) }),
+                h('td', {}, e.source === 'config' ? h('span', { class: 'adm-muted', text: '（要改伺服器設定）' }) : h('button', { class: 'adm-btn', type: 'button', text: '移除', onclick: async () => {
+                    if (!confirm(`把 ${e.entry} 從名單移除？
+之後這個帳號就不能再登入老師端的學生系統；已經建立的班級和學生資料不會被刪除。
+（已經登入的要等登入時效結束；要立即登出請在「老師」區停權）`)) return;
+                    try { await call('POST', '/api/admin/teacher-allow/remove', { entry: e.entry }); say(`已移除 ${e.entry}`, 'ok'); await renderAllow(); await renderAudit(); }
+                    catch (err) { say(err.message, 'error'); }
+                } })))))) : h('p', { class: 'adm-muted', text: '名單是空的。' }));
+};
+
 /** 依學生或家長的要求完整刪除一位學生：先查詢（帳號名稱，或老師帳號清單上的成員 ID），確認是誰之後才刪 */
 const renderDelete = () => {
     const input = h('input', { id: 'adm-del-query', class: 'adm-input', type: 'text', autocomplete: 'off', spellcheck: 'false', maxlength: '64', 'aria-label': '學生帳號名稱或成員 ID', placeholder: '學生帳號名稱或成員 ID' });
@@ -112,7 +141,7 @@ const start = async () => {
     $('auth-gate').hidden = true; $('adm-app').hidden = false;
     $('adm-logout').addEventListener('click', async () => { try { await call('POST', '/api/admin/logout', {}); } catch { /* 已失效也沒關係 */ } token = null; location.replace(location.pathname); });
     renderDelete();
-    try { await renderResets(); await renderTeachers(); await renderAudit(); } catch (e) { say(e.message, 'error'); }
+    try { await renderAllow(); await renderResets(); await renderTeachers(); await renderAudit(); } catch (e) { say(e.message, 'error'); }
 };
 
 (async () => {

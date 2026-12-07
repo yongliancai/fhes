@@ -22,7 +22,7 @@ export const LIMITS = Object.freeze({
     // P2：自助開班、邀請、申請、綁定碼、管理員（docs/V62-MULTICLASS-DESIGN.md §7）
     classesPerDay: 10, invitesPerClass: 3, inviteDefaultDays: 7, inviteMaxDays: 30, inviteDefaultUses: 60,
     pendingPerClass: 100, codeUserFails: 10, codeIpFails: 50, claimDays: 30, joinKeepDays: 30,
-    adminAbsMs: 4 * 3600_000, resetRequestDays: 14, auditPage: 200,
+    adminAbsMs: 4 * 3600_000, resetRequestDays: 14, auditPage: 200, teacherAllowMax: 500,
     // P3：用 Google 建立新的學生帳號，每個 IP 每 15 分鐘最多 60 個（一整班在同一個學校網路也夠用；每個都要有真的 Google 帳號）
     googleNewPerIp: 60,
     // P5（獨立審查）：開放註冊時，一位老師一天能產生的帳號、綁定碼，以及一個班一天能開的邀請碼都有上限（Argon2 和資料列不會被灌爆）
@@ -159,10 +159,12 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     // BUG-022：allowlist 模式（預設）只有名單上的老師（完整 email 或 @網域）可以使用。
     // open 模式（D5，FHES_TEACHER_SIGNUP=open）：任何 email 已驗證的 Google 帳號都可以自助註冊成老師；靠限流、停權、稽核管理（T29）。
     // 兩種模式都要求 email_verified；老師只拿得到自己開的班，Email 或網域不會帶來任何別人班級的權限。
+    // v6.5：名單＝設定檔 FHES_TEACHER_ALLOW（唯讀）＋管理員在管理頁加入的（teacher_allow 資料表）
     const allow = (config.teacherAllow || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    const adminAllow = () => db.prepare('SELECT entry FROM teacher_allow').all().map(r => r.entry);
     const onAllowlist = (id) => {
         const email = String(id.email || '').toLowerCase();
-        return !!email && allow.some(a => a.startsWith('@') ? email.endsWith(a) : email === a);
+        return !!email && [...allow, ...adminAllow()].some(a => a.startsWith('@') ? email.endsWith(a) : email === a);
     };
     const teacherAllowed = (id) => !!id.emailVerified && !!id.email && (signupMode === 'open' || onAllowlist(id));
     const adminEmails = (config.adminEmails || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
@@ -1288,6 +1290,46 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             return json(reply, 200, { id: req.params.teacherId, status });
         });
     }
+    // v6.5：管理員直接在管理頁加入或移除可以使用學生系統的老師（完整 email 或 @學校網域），不用改伺服器設定。
+    // 公用信箱網域（例如 @gmail.com）不能整個加入，否則等於開放所有人。設定檔裡的項目只能看、不能從這裡移除。
+    // 移除只影響之後的登入；老師的班級與學生資料都不會被刪除（要立即登出，請用上面的停權）。
+    const PUBLIC_DOMAINS = new Set(['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.com.tw', 'hotmail.com', 'hotmail.com.tw', 'outlook.com', 'live.com', 'msn.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'mail.com', 'yandex.com', 'qq.com', '163.com', 'pchome.com.tw', 'hinet.net', 'msa.hinet.net']);
+    const ALLOW_EMAIL = /^[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
+    const ALLOW_DOMAIN = /^@[a-z0-9-]{1,63}(\.[a-z0-9-]{1,63})+$/;
+    const allowProblem = (entry) => {
+        if (!ALLOW_EMAIL.test(entry) && !ALLOW_DOMAIN.test(entry)) return '請輸入完整的 Google 帳號 email（例如 teacher@school.edu.tw），或以 @ 開頭的學校網域（例如 @school.edu.tw）';
+        if (entry.startsWith('@') && PUBLIC_DOMAINS.has(entry.slice(1))) return '公用信箱網域不能整個加入（等於開放給所有人），請改輸入老師完整的 email';
+        return null;
+    };
+    const ALLOW_BODY = { type: 'object', additionalProperties: false, required: ['entry'], properties: { entry: { type: 'string', minLength: 3, maxLength: 254 } } };
+    app.get('/api/admin/teacher-allow', { preHandler: requireAdmin, schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const rows = db.prepare('SELECT entry, created_at FROM teacher_allow ORDER BY created_at, entry').all();
+        return json(reply, 200, { signupMode, entries: [...allow.map(entry => ({ entry, source: 'config', createdAt: null })), ...rows.map(r => ({ entry: r.entry, source: 'admin', createdAt: r.created_at }))] });
+    });
+    app.post('/api/admin/teacher-allow', { preHandler: requireAdmin, schema: { body: ALLOW_BODY } }, async (req, reply) => {
+        const entry = req.body.entry.trim().toLowerCase();
+        const problem = allowProblem(entry);
+        if (problem) return fail(reply, 400, 'bad_entry', problem);
+        if (allow.includes(entry)) return fail(reply, 409, 'exists', '這個帳號已經在設定檔的名單裡了');
+        const out = db.transaction(() => {
+            if (db.prepare('SELECT 1 FROM teacher_allow WHERE entry = ?').get(entry)) return 'exists';
+            if (db.prepare('SELECT COUNT(*) n FROM teacher_allow').get().n >= LIMITS.teacherAllowMax) return 'full';
+            db.prepare('INSERT INTO teacher_allow (entry, added_by, created_at) VALUES (?, ?, ?)').run(entry, req.adminId, now());
+            return 'ok';
+        }).immediate();
+        if (out === 'exists') return fail(reply, 409, 'exists', '這個帳號已經在名單裡了');
+        if (out === 'full') return fail(reply, 409, 'full', `名單最多 ${LIMITS.teacherAllowMax} 筆`);
+        audit(req, 'admin', req.adminId, 'teacher_allow.add', null, { entry });
+        return json(reply, 200, { entry, source: 'admin' });
+    });
+    app.post('/api/admin/teacher-allow/remove', { preHandler: requireAdmin, schema: { body: ALLOW_BODY } }, async (req, reply) => {
+        const entry = req.body.entry.trim().toLowerCase();
+        if (allow.includes(entry) && !db.prepare('SELECT 1 FROM teacher_allow WHERE entry = ?').get(entry)) return fail(reply, 409, 'config_entry', '這一筆寫在伺服器設定檔裡，不能從管理頁移除');
+        const r = db.prepare('DELETE FROM teacher_allow WHERE entry = ?').run(entry);
+        if (!r.changes) return fail(reply, 404, 'not_found', '名單裡沒有這個帳號');
+        audit(req, 'admin', req.adminId, 'teacher_allow.remove', null, { entry });
+        return json(reply, 200, { removed: entry });
+    });
     // 隱私：依學生或家長的要求完整刪除一位學生。先用帳號名稱或成員 ID（老師的帳號清單上有）查出是誰、在哪些班，確認後才刪
     const studentView = (userId) => {
         const cred = db.prepare('SELECT username FROM password_credentials WHERE user_id = ?').get(userId);
