@@ -88,6 +88,9 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         const stats = { pulled: 0, pushed: 0, appended: 0, updated: 0, conflicts: 0, raced: 0, duplicates: 0, badRows: 0, decisions: [], at: now() };
         await remote.ensureSchema(tables);
         const remoteAll = await remote.readAll(tables);
+        const versionRows = [...dedupeRows((remoteAll.syncMeta || []).filter(r => !r.bad)).byId.values()].map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, deleted: r.deleted }));
+        // Persist old-version evidence even if a later table/write fails.
+        await local.observeDeviceVersions?.(versionRows);
         const state = await local.getState();
         const conflicts = [];
         const skippedKeys = new Set();
@@ -126,6 +129,9 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
                     else if (L) appends.push({ id, k, values: toRow(cfg, { id, rev: 1, hash: lh, updatedAt: now(), deleted: false, device: deviceId, entity: L }), lh });
                 };
                 if (R && (lh ?? null) === (rh ?? null)) {
+                    // A matching payload written by a different ID is not an owner
+                    // upgrade receipt. An actual owner sync re-attests only its own row.
+                    if (cfg.table === 'syncMeta' && id === deviceId && L && R.device !== deviceId) { push(); continue; }
                     if (!st || st.hash !== (lh ?? null) || st.rev !== R.rev || st.base === undefined) stateAfterPull.push([k, { hash: lh ?? null, rev: R.rev, row: R.row, base: L }]);
                     continue;
                 }
@@ -198,6 +204,12 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         stats.revisionIssues = scoreRevisionView(await local.list('events')).issues;
         stats.conflicts = conflicts.length + stats.revisionIssues.length;
         const confirmed = await local.getState();
+        const own = (await local.list('syncMeta')).find(e => e.id === deviceId);
+        const ownState = confirmed.get(key('syncMeta', deviceId));
+        const previousOwn = versionRows.find(r => r.id === deviceId);
+        if (own && ownState?.hash === entityHash(own) && ownState.rev > (previousOwn?.rev || 0) && !skippedKeys.has(key('syncMeta', deviceId))) {
+            await local.observeDeviceVersions?.([{ id: deviceId, name: own.name || '', appVersion: own.appVersion, rev: ownState.rev, sourceDevice: deviceId, at: now(), deleted: false }]);
+        }
         stats.decisions = stats.decisions.filter(d => !skippedKeys.has(d.key) && confirmed.get(d.key)?.hash === hashOrNull(d.after)).slice(-30);
         await local.setConflicts(conflicts);
         return stats;

@@ -4,7 +4,15 @@ import { entityHash } from './ids.js';
 import { scoreRevisionStamp, assertScoreRevisions } from './score-revisions.js';
 
 export const scoreValue = e => e.correction && e.undoOf ? e.correction.to : e.delta;
-export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && !e.revisionResolution && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
+export const scoreChild = (e, events) => e ? (Array.isArray(events) ? events : []).find(x => x.undoOf === e.id || x.id === `fix|${e.id}`) : undefined;
+export const OCCUPIED_SCORE_MESSAGE = '這筆已有後續更正（含失配或已處理紀錄），不能改寫或整批復原；原 ID、數值與處理記號均保留。如需調整，請新增獨立加扣分並註明原因。';
+// Candidates deliberately include occupied sources so a batch rejects atomically.
+export const scoreCandidate = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && !e.revisionResolution && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
+export const editableScore = (e, events) => scoreCandidate(e) && Array.isArray(events) && !scoreChild(e, events);
+export const assertNewScoreEvents = (events, added) => {
+    const ids = new Set(events.map(e => e.id));
+    for (const e of added) { if (ids.has(e.id)) throw new Error('新增紀錄 ID 已存在，整批已取消；不會覆寫任何原事件，請重新核對歷史。'); ids.add(e.id); }
+};
 export const scoreTargets = (cls, students, scope, targetId) => {
     if (!cls || cls.deleted) throw new Error('班級已變更，請重新選擇。');
     const personal = ['student', 'allStudents'].includes(scope);
@@ -34,13 +42,14 @@ export const batchEvents = (plan, { uid, now, date, session, xpv = 1 }) => {
     const batchId = uid();
     return plan.rows.map(r => ({ id: uid(), classId: plan.classId, targetType: r.targetType, targetId: r.targetId, kind: 'score', delta: r.delta, reason: plan.reason, batchId, ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', undone: false, undoOf: null, redeem: false, xpv, xpGroup: r.xpGroup }));
 };
-export const reviseScoreEvent = (event, { delta = null, reason, now, date, session }) => {
-    if (!editableScore(event)) throw new Error('此紀錄已處理或不允許更正，請重新查看歷史。');
+export const reviseScoreEvent = (event, { delta = null, reason, now, date, session }, events = [event]) => {
+    if (scoreChild(event, events)) throw new Error(OCCUPIED_SCORE_MESSAGE);
+    if (!editableScore(event, events)) throw new Error('此紀錄已處理或不允許更正，請重新查看歷史。');
     if (!reason?.trim()) throw new Error('請填寫更正或撤銷原因。');
     if (delta !== null && (!Number.isSafeInteger(delta) || delta === 0)) throw new Error('更正分數請輸入不為零的安全整數。');
     const original = { ...event, undone: true, updatedAt: now };
     const audit = { from: scoreValue(event), to: delta ?? 0, reason: reason.trim(), at: now, xpAt: event.correction?.xpAt ?? effTs(event), sourceHash: scoreRevisionStamp(event) };
-    const common = { classId: event.classId, targetType: event.targetType, targetId: event.targetId, kind: 'score', ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', xpv: event.xpv, xpGroup: event.xpGroup ?? null, batchId: event.batchId, redeem: !!event.redeem, undone: false };
+    const common = { classId: event.classId, targetType: event.targetType, targetId: event.targetId, kind: 'score', ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', reviewNote: '', xpv: event.xpv, xpGroup: event.xpGroup ?? null, batchId: event.batchId, redeem: !!event.redeem, undone: false };
     // The same source always has the same correction ID. Offline concurrent revisions
     // meet at the existing row conflict mechanism, rather than reversing the source twice.
     const reverse = { ...common, id: `fix|${event.id}`, delta: audit.to - audit.from, reason: `${delta === null ? '撤銷' : '更正'}：${reason.trim()}`, undoOf: event.id, correction: audit };
@@ -48,9 +57,10 @@ export const reviseScoreEvent = (event, { delta = null, reason, now, date, sessi
     return { originals: [original], added: [reverse] };
 };
 export const undoScoreBatch = (events, classId, batchId, options) => {
-    const active = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
+    const active = events.filter(e => e.classId === classId && e.batchId === batchId && scoreCandidate(e));
+    if (active.some(e => scoreChild(e, events))) throw new Error(OCCUPIED_SCORE_MESSAGE);
     assertScoreRevisions(events, classId, active);
     if (!active.length) throw new Error('此批次沒有尚未復原的成員。');
-    const changes = active.map(e => reviseScoreEvent(e, { ...options, delta: null }));
+    const changes = active.map(e => reviseScoreEvent(e, { ...options, delta: null }, events));
     return { originals: changes.flatMap(x => x.originals), added: changes.flatMap(x => x.added) };
 };

@@ -34,8 +34,8 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
     const btn = $('student-system-btn');
     if (!base) { if (btn) btn.hidden = true; return { markDirty() {}, api: null, ready: Promise.resolve() }; }
     if (btn) btn.hidden = false;
-    const api = createStudentApi({ base, fetchFn });
-    const state = { status: 'connecting', message: '正在連線學生系統…', dirty: new Set(), published: new Map(), stale: null, slips: [], invite: null };
+    const api = createStudentApi({ base, fetchFn, publicationGuard: app.publicationGuard });
+    const state = { status: 'connecting', message: '正在連線學生系統…', publishError: '', dirty: new Set(), published: new Map(), stale: null, slips: [], invite: null };
     let timer = null;
 
     const ready = (async () => {
@@ -90,6 +90,8 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
 
     const publish = async (cls, { overrideVersion, quiet = false, skipPull = false } = {}) => {
         try {
+            state.publishError = '';
+            await app.publicationGuard?.();
             assertScoreRevisions(app.S.events, cls.id);
             await link(cls);
             if (!skipPull) { try { await pull(cls); } catch { /* 收取失敗不擋發布；下次再收 */ } }   // 先收小老師的登記，發布的資料才會包含它們
@@ -99,6 +101,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             if (!quiet) app.notify(r.unchanged ? '學生系統的資料已經是最新的' : `已發布到學生系統（${r.projection.students.length} 位學生）`);
             return true;
         } catch (e) {
+            state.publishError = e.message || '發布失敗';
             if (e instanceof StudentApiError && e.status === 409) state.stale = { classId: cls.id, currentVersion: e.body?.currentVersion || 0 };
             if (!quiet) say(e.message || '發布失敗', 'error');
             return false;
@@ -291,7 +294,8 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             h('p', { id: 'student-status', class: 'stu-status', dataset: { status: state.status }, text: state.status === 'ok' ? '已連線學生系統' : state.message }),
             h('p', { class: 'muted small', text: '學生只看得到自己的分數（不含愛心）與作業，以及所屬小組的園區。照顧動物不會影響 XP、分數或收藏。' }));
         fill(modal.card, header,
-            h('p', { id: 'student-msg', class: 'stu-msg', role: 'status' }),
+            h('p', { id: 'student-msg', class: 'stu-msg', role: 'status', text: state.publishError ? `上次發布未完成：${state.publishError}` : '' }),
+            h('p', { id: 'student-version-gate', role: 'status', class: 'setup-note', text: app.publicationVersionStatus?.().message || '舊老師裝置須先升級再同步；未被觀察到或仍跑舊程式的發布無法攔截。' }),
             state.status !== 'ok' ? h('div', {}, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })) : [
                 h('div', { class: 'stu-publish' },
                     h('label', { class: 'stu-row' }, '學生畫面顯示：', h('select', { id: 'stu-name-mode', class: 'stu-select', onchange: async (e) => { cls.studentSystem = { ...(cls.studentSystem || {}), nameMode: e.target.value }; await app.saveClass(cls); state.dirty.add(cls.id); render(); } },

@@ -5,7 +5,7 @@
 ## 開始與裝置版本
 
 1. 在本工作區執行 `npm ci`，接著 `node scripts/teacher-phase1-demo.mjs`。會開啟全新暫存 Edge／Chrome、12 位合成學生與記憶體試算表，外部資料服務被阻擋，正式學生 API 已清空。請勿改成真實 Google 登入或貼正式試算表。
-2. **所有老師裝置須一起升級；不可用舊版接同一份試算表。** 舊版不理解更正鏈與新 XP 投影，不能把舊版顯示的 XP 當驗收依據。多人／多裝置試用請使用同版本的假授權與合成副本。
+2. **所有老師裝置須一起升級；舊裝置先升級再同步，不可用舊版接同一份試算表。** 舊版不理解更正鏈與新 XP 投影，不能把舊版顯示的 XP 當驗收依據。多人／多裝置試用請使用同版本的假授權與合成副本。新版版本記號為 `v6.2.1`，同步詳情與學生系統發布視窗會顯示觀察到的裝置版本。
 3. 關閉瀏覽器或在終端按 Ctrl+C 可結束。暫存資料不會放進一般瀏覽器帳號。需要保留試用狀態時，先從「管理與備份」匯出合成備份。
 
 ## 路徑一：今日總覽與正常入口
@@ -24,6 +24,8 @@
 
 處理記號綁定當時整條來源鏈；另一裝置改了來源或新增後續疑義，會再次要求核對，不沿用舊確認。其他對象可先「部分結算」，畫面列出尚未結算的對象；處理後可更新今日結算，重開時會補齊過去部分結算中曾被保留的對象，原本已結算的其他對象保持原值。既有完整歷史快照不回寫。
 
+**已有任何後續更正的來源不能再直接修正或撤銷，即使後續已失配或標記已處理。** 例如 A 將 4→6→5、B 將 4→7，同步保留 B 並處理 A 的失配後，7 分那筆顯示「查看軌跡」，不能再改成 9，避免覆寫已存在的後續 ID 與證據。畫面會說明拒絕原因；需要調整時，新增獨立加扣分並註明原因。尚無子更正的有效末筆仍可正常更正；整批若包含受保護來源，整批拒絕，其他成員也不會部分寫入。舊表單提交時會在同一交易重讀再檢查，新增事件採不覆寫的新增操作。
+
 ## 路徑三：舊班全部固定項目各 +30
 
 新班已使用 40／50／45／40 並有完成記號，不再加一次。要試舊班，可先匯出合成備份，再於此暫存試用載入 `tests/fixtures/backup-v5.1.json` 合成備份。
@@ -39,6 +41,14 @@
 **07:00／16:00 只在頁面開著、網路與 Google 授權有效時執行；頁面關閉或未授權時沒有背景定時。** 授權通常約一小時到期，早上連線不保證下午仍有效。到時離線會顯示「16:00 待補：等待網路」，過期顯示「16:00 待補：需重新連線」，不冒稱已完成；重開、回前景、恢復網路或重新授權後，按條件補應做同步，完整成功才記收據。兩個錯過時段可由一次成功涵蓋。
 
 未解衝突、壞列、並發或不一致更正鏈不會記為時段成功；**每日時段重試**先等 10 分鐘，再等最多 15 分鐘，等待窗內每 30 秒只更新狀態，不重打 Sheets。這個等待窗不壓住一般資料變更後的自動同步或網路恢復；手動同步、明確版本選擇、主動重新連線也可立即再試，仍保留單飛、跨分頁鎖與 rev／CAS 檢查。試算表成功不代表學生系統已發布。
+
+### 新版的裝置版本發布閘門
+
+同步若讀到同一份 Sheet 的既有 `SyncMeta.appVersion` 低於 `v6.2.1`，會保留該裝置 ID、版本、列版本與寫入裝置，並以中文暫停**這台新版**的手動、自動及「以這台的資料覆蓋」發布。自己的新版標記、其他裝置代寫、刪除舊列、未標記或較舊的收據都不能解除已知舊版阻擋。
+
+解除方法：讓被列出的舊裝置先升級，再由同一裝置 ID 自行同步，寫入新版版本記號與較新的列版本；其他新版裝置也須同步讀到這張收據。這是既有 A–G／JSON／rev 的相容擴充，沒有新增 Sheet 欄位、服務端契約或強制遷移。已知舊裝置不會因時間過了就被假定升級；遺失的裝置也沒有忽略按鈕。
+
+未標記的舊資料顯示「證據不足」提醒並保留既有發布行為。這只能辨識已同步且有可讀版本記號的宣告裝置 ID，不能證明實體裝置身分、未同步裝置或所有老師已完成升級，也不能攔截尚在跑舊程式的發布。升級前請停止舊程式使用同份資料；閘門不是服務端安全控制。
 
 ## 回滾與限制
 
@@ -63,7 +73,7 @@ For automated coverage run `npm run verify` and `npm run test:e2e`; the focused 
 
 ## Event and storage contract
 
-- Existing IDs, kinds, statuses, `delta`, `batchId`, `undoOf`, `undone`, `redeem`, `xpv`, `xpGroup` and IndexedDB stores are retained. No database version upgrade. Batch membership is captured at preview; the transaction rereads class/roster/events and rejects a changed preview. Reads and writes happen in one IndexedDB readwrite transaction; failed puts leave disk and memory untouched.
+- Existing IDs, kinds, statuses, `delta`, `batchId`, `undoOf`, `undone`, `redeem`, `xpv`, `xpGroup` and IndexedDB stores are retained. No database version upgrade. Batch membership is captured at preview; the transaction rereads class/roster/events and rejects a changed preview. Reads and writes happen in one IndexedDB readwrite transaction. Existing originals use `put`; newly added events use create-only `add` with an ID precheck. A collision aborts all source updates and additions, leaving disk and memory untouched. Any existing child, including handled/quarantined evidence, reserves its correction ID permanently.
 - A new correction is one compensating score event: `id = fix|sourceId`, `undoOf = sourceId`, `delta = desiredValue - currentValue`, and audit `correction = {from,to,reason,at,xpAt,sourceHash?}`. Mutable undone/update bookkeeping is excluded from the semantic source hash. Source identity/from-value/hash and path validation detect stale descendants/forks. Invalid descendants remain intact but quarantined; only affected targets are held, with a visible provisional prefix. An explicit Chinese confirmation can add optional `revisionResolution {fingerprint,at,reason,sourceId,actual,verified,from,to}` to each affected event in one reread/check/write transaction. The preview distinguishes the verified prefix from a raw unverified upstream claim. The fingerprint binds the connected chain; new/changed evidence requires another confirmation. Handled descendants remain excluded from score/XP. Legacy audits without a hash remain readable against available identity/value evidence. Revocation/undo has `to:0`.
 - Score/earned remain a linear sum of confirmed originals and validated compensations, with redemption excluded from earned. Hearts are untouched. XP follows the same validated chain head, preserving original `xpGroup`, `xpv` and XP effective time; legacy events without XP are not backfilled or reactivated by a stale descendant. Already granted collections and full settled snapshots stay intact. Partial snapshots omit unresolved targets and carry optional `revisionPending`; a later completion retains already settled target values. Class publication/projection remains blocked until all issues are handled; raw events stay available for backup/reconciliation.
 - Every teacher device should use this version for the new correction UI/XP projection. Old code still reads the ordinary numeric compensation, but does not know the optional corrected XP amount. Legacy files/rows are readable without rewriting their IDs or historical amounts.

@@ -1,5 +1,5 @@
 import { h, fill, makeModal } from './dom.js';
-import { planScoreBatch, editableScore, scoreValue } from '../core/score-operations.js';
+import { planScoreBatch, editableScore, scoreValue, scoreChild, OCCUPIED_SCORE_MESSAGE } from '../core/score-operations.js';
 
 export const initScoreUI = app => {
     const modal = makeModal('score-operation-modal', { wide: true, label: '加扣分與紀錄更正' });
@@ -63,6 +63,7 @@ export const initScoreUI = app => {
         if (!modal.el.classList.contains('visible')) opener = document.activeElement;
         const mode = h('select', { id: 'score-edit-mode' }, h('option', { value: 'correct', text: '修正分數' }), h('option', { value: 'revoke', text: '撤銷此筆' }));
         const value = scoreValue(e);
+        const editable = editableScore(e, app.S.events);
         const delta = h('input', { id: 'score-edit-delta', type: 'number', step: 1, value });
         const reason = h('input', { id: 'score-edit-reason', maxlength: 200 });
         const current = app.balance(e);
@@ -80,10 +81,10 @@ export const initScoreUI = app => {
         const trail = app.S.events.filter(x => ids.has(x.id)).sort((a, b) => a.ts - b.ts);
         fill(modal.card, h('h2', { text: `${app.targetName(e)} · 分數紀錄` }), h('p', { text: `原紀錄：${e.delta} 分，${e.reason || '未填原因'}，${app.localDateTime(e.ts)}${e.redeem ? '；原兌換成交內容保留' : ''}` }),
             h('ul', {}, trail.map(x => h('li', { text: `${x.id} · ${x.delta} 分${x.undone || x.revoked ? '（已處理）' : ''}${x.correction ? `；${x.correction.from} → ${x.correction.to}，${x.correction.reason}，${app.localDateTime(x.correction.at)}` : ''}${x.revisionResolution ? `；失配後續已處理，不計分／XP：${x.revisionResolution.reason}，${app.localDateTime(x.revisionResolution.at)}` : ''}` }))),
-            editableScore(e) ? [field('操作', mode), field('改成（正負整數）', delta), field('操作原因（必填）', reason), preview] : h('p', { text: '此筆已處理或不允許修改；軌跡保留。' }), error(),
-            h('div', { class: 'modal-actions' }, button('關閉', () => modal.close()), editableScore(e) ? commit : null));
+            editable ? [field('操作', mode), field('改成（正負整數）', delta), field('操作原因（必填）', reason), preview] : h('p', { id: 'score-edit-refusal', text: scoreChild(e, app.S.events) ? OCCUPIED_SCORE_MESSAGE : '此筆已處理或不允許修改；軌跡保留。' }), error(),
+            h('div', { class: 'modal-actions' }, button('關閉', () => modal.close()), editable ? commit : null));
         modal.open();
-        (editableScore(e) ? mode : modal.card.querySelector('button')).focus();
+        (editable ? mode : modal.card.querySelector('button')).focus();
     };
     return { open, edit };
 };

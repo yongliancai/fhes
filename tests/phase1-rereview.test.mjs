@@ -25,7 +25,7 @@ test('explicit source-chain acknowledgement preserves raw history, quarantines f
     assert.equal(computeTotals(saved).totals.get('s').score, 0);
     assert.equal(xpLedger(saved).length, 0);
     assert.deepEqual(applyRevisionResolution(saved, plan, 200), [], 'retry does not alter timestamps or amounts');
-    assert.equal(editableScore(marked[0]), false);
+    assert.equal(editableScore(marked[0], saved), false);
     assert.doesNotThrow(() => assertScoreRevisions(saved, 'c'));
     assert.equal(JSON.stringify(events), before);
 });

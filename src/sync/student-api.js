@@ -11,7 +11,7 @@ export class StudentApiError extends Error {
 /**
  * @param {{ base: string, fetchFn?: typeof fetch, now?: () => number }} opts
  */
-export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = () => Date.now() }) => {
+export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = () => Date.now(), publicationGuard = () => {} }) => {
     const root = String(base || '').replace(/\/+$/, '');
     let token = null; let expiresAt = 0;
     const classKeys = new Map();                 // 本機班級 ID → classKey（記憶體）
@@ -95,13 +95,16 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
          * 回傳伺服器回應；409 stale 時丟出 StudentApiError（body.currentVersion）。
          */
         async publish(data, { today, nameMode, overrideVersion, inboxSeq = 0 } = {}) {
+            await publicationGuard();
             assertScoreRevisions(data.events || [], data.cls.id);
             const projection = buildClassProjection(data, { today, nameMode });
             const errors = validateProjection(projection);
             if (errors.length) throw new StudentApiError(0, 'invalid_projection', `資料檢查沒有通過：${errors.slice(0, 3).join('、')}`);
             const key = await api.classKey(data.cls);
             const version = Math.max(overrideVersion || 0, (lastVersion.get(key) || 0) + 1, now());
-            const res = await call('PUT', `/api/teacher/classes/${encodeURIComponent(key)}/projection`, { version, hash: await projectionHash(projection), projection, inboxSeq: Math.max(0, Math.floor(inboxSeq)) });
+            const hash = await projectionHash(projection);
+            await publicationGuard();
+            const res = await call('PUT', `/api/teacher/classes/${encodeURIComponent(key)}/projection`, { version, hash, projection, inboxSeq: Math.max(0, Math.floor(inboxSeq)) });
             lastVersion.set(key, res.version);
             return { ...res, projection };
         },

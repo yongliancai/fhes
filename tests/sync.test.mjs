@@ -12,6 +12,8 @@ import { computeTotals } from '../src/core/score.js';
 import { xpLedger, sumXp } from '../src/core/xp.js';
 import { planRevisionResolution, applyRevisionResolution } from '../src/core/score-revisions.js';
 import { planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
+import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus } from '../src/core/device-versions.js';
+import { entityHash } from '../src/core/ids.js';
 
 const TOKEN = 'test-token';
 const setup = async (initialA = {}, initialB = {}) => {
@@ -30,6 +32,26 @@ const setup = async (initialA = {}, initialB = {}) => {
 const student = (id, name, seat) => ({ id, classId: 'c1', seat, name, group: 1, removed: false });
 const event = (id, delta = 1) => ({ id, classId: 'c1', ts: 1000 + Number(id.replace(/\D/g, '') || 0), date: '2026-11-24', targetType: 'student', targetId: 's1', kind: 'score', delta, status: 'confirmed', xpv: 1, xpGroup: 1 });
 const noOverwrite = (emu) => assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no clear / whole-sheet overwrite');
+
+test('a genuinely changed local correction still rejects an earlier explicit conflict choice without overwriting cloud evidence', async () => {
+    const original = { ...event('e1', 4), batchId: 'synthetic-cas' };
+    const { A, B } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    for (const [dev, delta] of [[A, 6], [B, 7]]) {
+        const change = reviseScoreEvent(dev.local.get('events', original.id), { delta, reason: '合成原預覽', now: delta, date: original.date, session: '其他' }, dev.local.all('events'));
+        [...change.originals, ...change.added].forEach(e => dev.local.put('events', e));
+    }
+    await A.engine.sync(); assert.equal((await B.engine.sync()).conflicts, 1);
+    const [preview] = await B.local.getConflicts();
+    const cloud = structuredClone(A.local.get('events', 'fix|e1'));
+    B.local.put('events', { ...B.local.get('events', 'fix|e1'), reason: '合成預覽後真正修改原因' });
+    const result = await B.engine.sync({ resolutions: [{ key: preview.key, use: 'local', localHash: entityHash(preview.local), remoteHash: entityHash(preview.remote), remoteRev: preview.remoteRev }] });
+    assert.equal(result.conflicts, 1); assert.equal(result.pushed, 0); assert.equal(result.decisions.length, 0);
+    assert.deepEqual(A.local.get('events', 'fix|e1'), cloud);
+    assert.deepEqual((await B.remote.readAll()).events.find(r => r.id === 'fix|e1').entity, cloud);
+    assert.equal(B.local.get('events', 'fix|e1').reason, '合成預覽後真正修改原因');
+    assert.notEqual(entityHash((await B.local.getConflicts())[0].local), entityHash(preview.local));
+});
 
 test('offline devices correcting the same older score conflict on one stable compensation and never reverse twice', async () => {
     const original = event('e1', 4);
@@ -118,6 +140,19 @@ test('two offline devices each confirm fixed-list +30: whole-row conflict and on
     }
     const cloud = JSON.parse(emu.rows(id, 'Classes')[0][6]);
     assert.deepEqual(cloud.redeemItems.map(i => i.cost), [47, 40]); assert.equal(emu.rows(id, 'Classes').length, 1); noOverwrite(emu);
+});
+
+test('an actual owner sync re-attests an identical metadata payload, never upgrading other device IDs', async () => {
+    const own = { id: 'devA', appVersion: TEACHER_APP_VERSION, lastSyncAt: 1 };
+    const { A, emu, id } = await setup({ syncMeta: [own] });
+    await A.engine.sync();
+    emu.setCell(id, 'SyncMeta', 2, 1, 2); emu.setCell(id, 'SyncMeta', 2, 5, 'devB');
+    let gate = observeDeviceVersions(null, [{ id: 'devA', appVersion: 'v6.2', rev: 1, sourceDevice: 'devA' }, { id: 'devB', appVersion: 'v6.2', rev: 1, sourceDevice: 'devB' }], id);
+    A.local.observeDeviceVersions = async rows => { gate = observeDeviceVersions(gate, rows, id); };
+    await A.engine.sync();
+    assert.equal(emu.rows(id, 'SyncMeta')[0][5], 'devA'); assert.equal(emu.rows(id, 'SyncMeta')[0][1], 3);
+    assert.equal(deviceVersionStatus(gate, id).blocked.some(d => d.id === 'devA'), false);
+    assert.equal(deviceVersionStatus(gate, id).blocked.some(d => d.id === 'devB'), true);
 });
 
 test('primary assignment needs a confirmed common setting; safe one-sided changes get a receipt, two-sided changes stop', async () => {

@@ -25,10 +25,10 @@ test('teacher batches: atomic rollback/retry, nonlatest correction/revoke, whole
         await createClass(page, '合成一期班', 3);
         await score(page, { commit: false });
         assert.match(await page.textContent('#score-operation-modal'), /3 人.*總影響 12/);
-        // A real transaction exception on the second put must leave neither memory nor disk partially changed.
+        // A real transaction exception on the second add must leave neither memory nor disk partially changed.
         await page.evaluate(() => {
-            const original = IDBObjectStore.prototype.put; let n = 0;
-            IDBObjectStore.prototype.put = function (...args) { if (this.name === 'events' && ++n === 2) { IDBObjectStore.prototype.put = original; throw new DOMException('合成交易失敗', 'AbortError'); } return original.apply(this, args); };
+            const original = IDBObjectStore.prototype.add; let n = 0;
+            IDBObjectStore.prototype.add = function (...args) { if (this.name === 'events' && ++n === 2) { IDBObjectStore.prototype.add = original; throw new DOMException('合成交易失敗', 'AbortError'); } return original.apply(this, args); };
         });
         await page.click('#score-commit'); await page.waitForFunction(() => document.querySelector('#score-error').textContent.includes('合成交易失敗'));
         assert.equal((await read(page, 'events')).length, 0);

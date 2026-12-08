@@ -749,7 +749,8 @@
         import { uid } from './src/core/ids.js';
         import { entityHash } from './src/core/ids.js';
         import { scoreRevisionView, assertScoreRevisions, applyRevisionResolution, unsettledRevisionTargets, completeRevisionSnapshot } from './src/core/score-revisions.js';
-        import { planScoreBatch, batchEvents, editableScore, scoreValue, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
+        import { planScoreBatch, batchEvents, editableScore, scoreCandidate, scoreValue, reviseScoreEvent, undoScoreBatch, assertNewScoreEvents, scoreChild, OCCUPIED_SCORE_MESSAGE } from './src/core/score-operations.js';
+        import { TEACHER_APP_VERSION } from './src/core/device-versions.js';
         import { initScoreUI } from './src/ui/score-ui.js';
         import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
         import { planRedeemIncrease, applyRedeemIncrease, redeemPriceApplied } from './src/core/classes.js';
@@ -771,7 +772,7 @@
         import { initStudentAdminUI } from './src/ui/student-admin-ui.js';
         import { STUDENT_API_BASE } from './src/config.js';
 
-        const APP_VERSION = 'v6.2';
+        const APP_VERSION = TEACHER_APP_VERSION;
         const DATA_VERSION = 6;
         registerClassDefaults(fillHomeworkDefaults);
         registerClassDefaults(fillCollectionDefaults);
@@ -910,15 +911,27 @@
         const scoreTransaction = async (build) => {
             const tx = idb.transaction(['events', 'classes', 'students'], 'readwrite');
             const done = txDone(tx);
+            let addedError = null;
             try {
                 const [events, classes, students] = await Promise.all(['events', 'classes', 'students'].map(t => reqP(tx.objectStore(t).getAll())));
                 const changes = build({ events, classes, students });
-                for (const classId of new Set(changes.added.map(e => e.classId))) assertScoreRevisions(events, classId, changes.added.filter(e => e.classId === classId));
-                for (const e of [...changes.originals, ...changes.added]) tx.objectStore('events').put(e);
+                assertNewScoreEvents(events, changes.added);
+                for (const classId of new Set(changes.added.filter(e => e.kind === 'score').map(e => e.classId))) assertScoreRevisions(events, classId, changes.added.filter(e => e.classId === classId && e.kind === 'score'));
+                for (const e of changes.originals) tx.objectStore('events').put(e);
+                for (const e of changes.added) {
+                    const request = tx.objectStore('events').add(e);
+                    request.addEventListener('error', () => { addedError = request.error; });
+                }
                 await done;
                 S.events = events.filter(e => !changes.originals.some(x => x.id === e.id)).concat(changes.originals, changes.added);
                 recomputeTotals(); afterDataChange();
-            } catch (err) { try { tx.abort(); } catch { /* completed */ } await done.catch(() => {}); throw err; }
+            } catch (err) {
+                const collision = err?.name === 'ConstraintError' || addedError?.name === 'ConstraintError';
+                try { tx.abort(); } catch { /* completed */ }
+                await done.catch(() => {});
+                if (collision) throw new Error('新增紀錄 ID 已存在，整批已取消；不會覆寫任何原事件，請重新核對歷史。', { cause: err });
+                throw err || new Error('資料交易未完成，整批已取消，請重新核對。');
+            }
         };
 
         /** 資料升級：班級補設定；舊紀錄補欄位（EVENT_DEFAULTS：時段＝其他、狀態＝已確認、記錄人＝老師、備註＝空白、非兌換） */
@@ -1374,8 +1387,8 @@
                 const e = S.events[i];
                 if (e.classId !== c.id || e.date !== today) continue;
                 if ((e.recordedBy || 'teacher') !== 'teacher' || String(e.source || '').startsWith('hw-auto')) continue;   // 自動愛心（與撤回）不算老師的上一步
-                if (e.undone || e.revoked || (e.undoOf && !editableScore(e)) || e.batchId === 'migrate-v4' || !isCounted(e)) continue;
-                return e.batchId ? S.events.filter(x => x.classId === c.id && x.batchId === e.batchId && !x.undone && !x.revoked && (!x.undoOf || editableScore(x)) && isCounted(x)) : [e];
+                if (e.undone || e.revoked || ((e.kind === 'score' || e.undoOf) && !editableScore(e, S.events)) || e.batchId === 'migrate-v4' || !isCounted(e)) continue;
+                return e.batchId ? S.events.filter(x => x.classId === c.id && x.batchId === e.batchId && !x.undone && !x.revoked && (!x.undoOf || scoreCandidate(x)) && isCounted(x)) : [e];
             }
             return null;
         };
@@ -1400,11 +1413,12 @@
             const list = lastUndoable(c); if (!list) return;
             try { assertScoreRevisions(S.events, c.id, list); } catch (err) { alert(err.message); return; }
             if (!confirm(`復原這一筆？\n${describeEvents(list)}\n\n原紀錄會保留並標記「已復原」。`)) return;
-            if (list.every(editableScore)) {
+            if (list.some(e => e.kind === 'score')) {
                 await scoreTransaction(({ events }) => {
                     const active = list.map(e => events.find(x => x.id === e.id));
-                    if (active.some((e, i) => !editableScore(e) || entityHash(e) !== entityHash(list[i]))) throw new Error('紀錄已變更，請重新核對。');
-                    const changes = active.map(e => reviseScoreEvent(e, { ...scoreOptions(), reason: '復原上一筆' }));
+                    if (active.some(e => scoreChild(e, events))) throw new Error(OCCUPIED_SCORE_MESSAGE);
+                    if (active.some((e, i) => !e || (e.kind === 'score' && !scoreCandidate(e)) || entityHash(e) !== entityHash(list[i]))) throw new Error('紀錄已變更，請重新核對。');
+                    const changes = active.map(e => e.kind === 'score' ? reviseScoreEvent(e, { ...scoreOptions(), reason: '復原上一筆' }, events) : { originals: [{ ...e, undone: true, updatedAt: Date.now() }], added: [reverseOf(e, `復原：${e.reason || '愛心'}`)] });
                     return { originals: changes.flatMap(x => x.originals), added: changes.flatMap(x => x.added) };
                 });
                 renderCurrentTab(); refreshUndoBtn(); return;
@@ -1898,8 +1912,8 @@
                     h('td', { text: localTime(e.ts) }), h('td', { class: 'left', text: e.targetType === 'student' ? seatName(studentById(e.targetId)) : targetName(e) }),
                     h('td', { text: actionLabel(e) }), h('td', {}, e.kind === 'heart' ? hcell(e.delta) : cell(e.delta)),
                     h('td', { class: 'left', text: e.reason || '' }), h('td', { class: 'muted', text: statusFull(e) }), h('td', { class: 'muted', text: recorderName(e) }),
-                    h('td', {}, e.kind === 'score' && (!e.undoOf || e.correction) ? h('button', { class: 'btn btn-secondary row-btn', text: '查看／修正', onclick: () => SCORE.edit(e) }) : null,
-                        e.batchId && editableScore(e) ? h('button', { class: 'btn btn-secondary row-btn', text: '整批復原', onclick: () => undoBatch(e.classId, e.batchId) }) : null,
+                    h('td', {}, e.kind === 'score' && (!e.undoOf || e.correction) ? h('button', { class: 'btn btn-secondary row-btn', text: editableScore(e, S.events) ? '查看／修正' : '查看軌跡', onclick: () => SCORE.edit(e) }) : null,
+                        e.batchId && editableScore(e, S.events) ? h('button', { class: 'btn btn-secondary row-btn', text: '整批復原', onclick: () => undoBatch(e.classId, e.batchId) }) : null,
                         canRevoke(e) ? h('button', { class: 'btn btn-secondary row-btn', text: '撤銷', onclick: () => revokeEvent(e) }) : null))))));
             const sections = SESSIONS.map(k => {
                 const list = dayEvs.filter(e => (e.session || '其他') === k);
@@ -2271,6 +2285,8 @@
         const app = {
             S, getCurrentClass, studentsOf, studentById, seatName, dbWrite, notify, uid, localDate, localTime, mdLabel, addDays, stampForFile,
             deviceId: () => S.meta.deviceId || 'dev-unknown', saveClass, afterDataChange, downloadCSV,
+            publicationGuard: () => SYNC.assertCompatibleForPublish(),
+            publicationVersionStatus: () => SYNC.versionStatus(),
             playSound: (n) => Sound.play(n), confetti: (emojis, n) => spawnConfetti(emojis, n), reducedMotion,
             setMeta,
             /** 小老師登記收取後寫入（事件 id 固定；已經有的略過） */
@@ -2291,13 +2307,15 @@
         const scoreOptions = (classId = currentClassId) => ({ uid, now: Date.now(), date: localDate(), session: currentSession(classById(classId)) });
         const refreshScoreViews = () => { renderDashboard(); if (getCurrentClass()) { renderCurrentTab(); refreshUndoBtn(); } };
         const undoBatch = async (classId, batchId) => {
-            const members = S.events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
+            const members = S.events.filter(e => e.classId === classId && e.batchId === batchId && scoreCandidate(e));
+            if (members.some(e => scoreChild(e, S.events))) { alert(OCCUPIED_SCORE_MESSAGE); return; }
             if (!members.length || !confirm(`整批復原 ${members.length} 筆尚有效的紀錄？\n${members.map(e => `${targetName(e)} ${signed(scoreValue(e))}`).join('\n')}\n已更正者按目前值復原，已撤銷者略過，之後紀錄保留。`)) return;
             try {
                 await scoreTransaction(({ events }) => {
-                    const fresh = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
+                    const fresh = events.filter(e => e.classId === classId && e.batchId === batchId && scoreCandidate(e));
+                    const changes = undoScoreBatch(events, classId, batchId, { ...scoreOptions(), reason: '整批復原' });
                     if (entityHash(fresh.sort((a, b) => a.id.localeCompare(b.id))) !== entityHash([...members].sort((a, b) => a.id.localeCompare(b.id)))) throw new Error('批次已變更，請重新核對。');
-                    return undoScoreBatch(events, classId, batchId, { ...scoreOptions(), reason: '整批復原' });
+                    return changes;
                 });
                 refreshScoreViews();
             } catch (err) { alert(err.message); }
@@ -2311,8 +2329,9 @@
             }),
             revise: (e, delta, reason) => scoreTransaction(({ events }) => {
                 const fresh = events.find(x => x.id === e.id);
+                if (scoreChild(fresh, events)) throw new Error(OCCUPIED_SCORE_MESSAGE);
                 if (entityHash(fresh || {}) !== entityHash(e)) throw new Error('紀錄已變更，請重新查看。');
-                return reviseScoreEvent(fresh, { ...scoreOptions(e.classId), delta, reason });
+                return reviseScoreEvent(fresh, { ...scoreOptions(e.classId), delta, reason }, events);
             }),
         });
         $('open-score-btn').addEventListener('click', () => SCORE.open(currentClassId));

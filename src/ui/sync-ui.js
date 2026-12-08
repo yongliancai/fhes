@@ -3,6 +3,7 @@
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
 import { scoreRevisionView, planRevisionResolution } from '../core/score-revisions.js';
+import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions } from '../core/device-versions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
@@ -131,7 +132,10 @@ export const initSyncUI = (app) => {
         const c = cfg();
         if (!c.spreadsheetId || !auth) { engine = null; return; }
         const remote = createSheetsAdapter({ spreadsheetId: c.spreadsheetId, getToken: () => auth.getToken() });
-        engine = createSyncEngine({ local, remote, deviceId: app.deviceId(), tables: SYNC_TABLES });
+        const scopedLocal = { ...local, observeDeviceVersions: async rows => {
+            if (cfg().spreadsheetId === c.spreadsheetId) await saveCfg({ versionGate: observeDeviceVersions(cfg().versionGate, rows, c.spreadsheetId) });
+        } };
+        engine = createSyncEngine({ local: scopedLocal, remote, deviceId: app.deviceId(), tables: SYNC_TABLES });
     };
     const runUnlocked = async ({ resolutions = [], manual = false, daily = false } = {}) => {
         if (stopped) return null;
@@ -389,6 +393,7 @@ export const initSyncUI = (app) => {
                 c.lastError ? h('li', { class: 'warn', text: `上次錯誤：${c.lastError.message}（${app.localDateTime(c.lastError.at)}）` }) : null,
                 c.lastStats ? h('li', { class: 'muted', text: `上次結果：上傳 ${c.lastStats.pushed}、下載 ${c.lastStats.pulled}、衝突 ${c.lastStats.conflicts}` }) : null),
             h('section', { id: 'sync-student-channel' }, h('h4', { text: '學生系統發布 · 獨立管道' }), h('p', { text: app.studentStatus?.() || '請從班級的「學生系統」查看發布版本；試算表同步不會自動發布。' })),
+            h('section', { id: 'sync-version-gate' }, h('h4', { text: '老師裝置版本與發布限制' }), h('p', { role: 'status', text: deviceVersionStatus(c.versionGate, c.spreadsheetId).message })),
             revisionSection(),
             h('details', {}, h('summary', { text: '裝置與主要電腦' }),
                 h('p', { text: `這台：${S.meta.deviceName || '尚未命名'}（${app.deviceId()}）。主要電腦：${S.meta.primaryDevice ? `${S.meta.primaryDevice.name}，指派 ${app.localDateTime(S.meta.primaryDevice.assignedAt)}` : '尚未指派；有疑義時由老師比較並確認'}` }),
@@ -454,6 +459,12 @@ export const initSyncUI = (app) => {
         },
         /** 待同步筆數；尚未指定試算表（只存本機）時回傳 null：不是「待同步」，而是根本沒有雲端（BUG-012） */
         pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES })).pending(),
+        versionStatus: () => deviceVersionStatus(cfg().versionGate, cfg().spreadsheetId),
+        async assertCompatibleForPublish() {
+            const saved = await app.readMeta?.('sync');
+            if (saved) S.meta.sync = saved;
+            return assertDeviceVersions(cfg().versionGate, cfg().spreadsheetId);
+        },
         schedule, runSync, openModal, restore, status: () => status,
     };
 };

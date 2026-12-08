@@ -44,13 +44,13 @@ test('all groups ledger and old archived/redeem/missing fields remain compatible
     events = apply(events, undoScoreBatch(events, 'c', events[0].batchId, { ...options(), reason: '復原' }));
     assert.equal(computeTotals(events).groupTotals.get('c|1'), 0);
     const old = { id: 'old', classId: 'c', targetType: 'student', targetId: 's1', ts: 1, date: '2026-12-01', kind: 'score', delta: -10, redeem: true, archived: true, reason: '兌換：小文具' };
-    assert.equal(editableScore(old), true);
+    assert.equal(editableScore(old, [old]), true);
     const changed = reviseScoreEvent(old, { ...options(), delta: -8, reason: '修正成交誤記' });
     const total = computeTotals(apply([old], changed)).totals.get('s1');
     assert.deepEqual(total, { score: -8, earned: 0, heart: 0 });
     assert.equal(changed.originals[0].reason, old.reason);
     assert.equal(xpLedger(changed.added).length, 0);
-    for (const patch of [{ status: 'pending' }, { status: 'rejected' }, { undoOf: 'x' }, { revoked: true }, { undone: true }]) assert.equal(editableScore({ ...old, ...patch }), false);
+    for (const patch of [{ status: 'pending' }, { status: 'rejected' }, { undoOf: 'x' }, { revoked: true }, { undone: true }]) assert.equal(editableScore({ ...old, ...patch }, [{ ...old, ...patch }]), false);
 });
 test('new redemption defaults; old lists and transactions remain unchanged; explicit upgrade is idempotent', () => {
     assert.deepEqual(newClassObj('合成班').redeemItems.map(x => x.cost), [40, 50, 45, 40]);
