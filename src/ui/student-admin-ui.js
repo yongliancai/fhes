@@ -316,5 +316,10 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
     };
 
     btn?.addEventListener('click', async () => { modal.open(); await render(); });
-    return { markDirty, api, ready, firstPull, publish, pull, pullAll };
+    const summary = classId => {
+        const p = state.published.get(classId);
+        if (state.status !== 'ok') return `學生系統：${state.message || '尚未連線'}；與試算表同步分開。`;
+        return `學生系統發布：${p ? fmt(p.at) : '本次尚未發布／需到學生系統確認'}${state.dirty.has(classId) ? '，資料有變更，待發布' : ''}。試算表同步不會改變發布狀態。`;
+    };
+    return { markDirty, api, ready, firstPull, publish, pull, pullAll, summary };
 };

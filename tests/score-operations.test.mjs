@@ -63,3 +63,21 @@ test('new redemption defaults; old lists and transactions remain unchanged; expl
     assert.equal(upgradeRedeemDefaults(custom), false);
     assert.equal(custom.redeemItems[0].cost, 12);
 });
+test('correction chains keep original XP period and undo once; simultaneous revisions share one event ID', () => {
+    const [event] = batchEvents(plan('student'), options());
+    const a = reviseScoreEvent(event, { ...options(), delta: 6, reason: 'A修正' });
+    const b = reviseScoreEvent(event, { ...options(), reason: 'B撤銷' });
+    assert.equal(a.added[0].id, b.added[0].id);
+    assert.equal(a.added[0].delta, 2);
+    assert.equal(a.added[0].correction.xpAt, event.ts);
+    // A partial remote run may append compensation before the source's undone flag arrives.
+    assert.equal(sumXp(xpLedger([event, ...a.added])).cls.get('c'), 6);
+    let events = apply([event], a);
+    const second = reviseScoreEvent(a.added[0], { ...options(), delta: 3, reason: '再更正' });
+    events = apply(events, second);
+    assert.equal(computeTotals(events).totals.get('s1').score, 3);
+    assert.equal(xpLedger(events)[0].ts, event.ts);
+    events = apply(events, reviseScoreEvent(second.added[0], { ...options(), reason: '最後撤銷' }));
+    assert.equal(computeTotals(events).totals.get('s1').score, 0);
+    assert.equal(xpLedger(events).length, 0);
+});

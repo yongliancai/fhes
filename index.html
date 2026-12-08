@@ -463,6 +463,7 @@
                         <span class="db-dot" id="db-dot"></span>
                         <span id="db-status-text">僅存本機</span>
                     </button>
+                    <small id="overview-next-sync" class="muted"></small>
                     <button id="reload-cloud-btn" class="btn btn-secondary" title="與雲端同步">🔄 同步</button>
                     <button id="load-data-btn" class="btn btn-secondary">載入備份</button>
                     <button id="export-data-btn" class="btn btn-primary">匯出備份</button>
@@ -471,7 +472,10 @@
             </div>
             <div id="cloud-banner" class="cloud-banner" role="region" aria-label="Google 雲端同步" hidden></div>
             <div id="legacy-banner" class="legacy-banner" role="status" hidden></div>
+            <main id="teacher-overview" aria-label="老師今日總覽"></main>
+            <section id="teacher-management" tabindex="-1"><h2>管理班級</h2>
             <div id="class-dashboard-grid"></div>
+            <div id="teacher-tools" class="phase-links" aria-label="備份與顯示工具"></div></section>
         </div>
     </div>
 
@@ -731,6 +735,7 @@
         <div id="record-done" class="record-done"></div>
     </div>
 
+    <section id="display-tools" aria-label="顯示與音效工具"><h2>顯示與音效工具</h2></section>
     <input type="file" id="file-input" style="display: none;" accept=".json,application/json">
 
     <script type="module">
@@ -742,8 +747,9 @@
         import { localDate, localTime, localDateTime, addDays, mdLabel, stampForFile } from './src/core/dates.js';
         import { uid } from './src/core/ids.js';
         import { entityHash } from './src/core/ids.js';
-        import { planScoreBatch, batchEvents, editableScore, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
+        import { planScoreBatch, batchEvents, editableScore, scoreValue, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
         import { initScoreUI } from './src/ui/score-ui.js';
+        import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
         import { canUpgradeRedeemDefaults, upgradeRedeemDefaults } from './src/core/classes.js';
         import { isCounted, effDate, byEffTs, applyTo, applyEventToTotals, normalizeEvent } from './src/core/score.js';
         import { SESSIONS, DEFAULT_SESSION_TIMES, ensureClassDefaults, newClassObj as coreNewClassObj, sessionAt } from './src/core/classes.js';
@@ -837,8 +843,9 @@
         const S = { classes: [], students: [], events: [], snapshots: [], meta: {}, hwAssignments: [], hwEvents: [], xpEvents: [], specialItems: [], grants: [] };
         let SYNC = null;
         let STUDENT = null;   // v6.2 學生系統（STUDENT_API_BASE 沒設定時不出現）
+        let DASHBOARD = null;
         /** 任何資料變動後呼叫：排程雲端同步（沒設定雲端就什麼都不做） */
-        const afterDataChange = () => { SYNC?.schedule(); STUDENT?.markDirty(); };
+        const afterDataChange = () => { SYNC?.schedule(); STUDENT?.markDirty(); queueMicrotask(() => DASHBOARD?.render()); };
         const eventById = new Map();
         const totals = new Map();       // studentId -> { score:可用加分, earned:累計獲得, heart }
         const groupTotals = new Map();  // `${classId}|${group}` -> score
@@ -915,7 +922,7 @@
         };
 
         // ---------- meta ----------
-        const setMeta = async (key, value) => { S.meta[key] = value; await dbWrite({ meta: [{ key, value }] }); };
+        const setMeta = async (key, value) => { await dbWrite({ meta: [{ key, value }] }); S.meta[key] = value; };
 
         // ---------- v4 轉換 ----------
         /** v4 的 allClasses 陣列 → v5 { classes, students, events }（規則在 src/core/backup.js）。
@@ -941,7 +948,7 @@
         let currentClassId = null;
         let currentTab = 'students';
         const getCurrentClass = () => classById(currentClassId);
-        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); };
+        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); document.body.classList.toggle('dashboard-mode', name === 'dashboard'); };
         const switchTab = (tab) => {
             if (tab !== currentTab && currentTab === 'homework') HW.reset();   // 離開作業分頁 → 回到投影安全模式
             currentTab = tab;
@@ -954,6 +961,7 @@
 
         // ---------- 畫面渲染 ----------
         const renderDashboard = () => {
+            DASHBOARD?.render();
             const grid = $('class-dashboard-grid');
             grid.replaceChildren(
                 ...aliveClasses().map(c => h('div', { class: 'card class-card', dataset: { id: c.id } },
@@ -1353,14 +1361,14 @@
                 const e = S.events[i];
                 if (e.classId !== c.id || e.date !== today) continue;
                 if ((e.recordedBy || 'teacher') !== 'teacher' || String(e.source || '').startsWith('hw-auto')) continue;   // 自動愛心（與撤回）不算老師的上一步
-                if (e.undone || e.revoked || e.undoOf || e.batchId === 'migrate-v4' || !isCounted(e)) continue;
-                return e.batchId ? S.events.filter(x => x.classId === c.id && x.batchId === e.batchId && !x.undone && !x.revoked && !x.undoOf && isCounted(x)) : [e];
+                if (e.undone || e.revoked || (e.undoOf && !editableScore(e)) || e.batchId === 'migrate-v4' || !isCounted(e)) continue;
+                return e.batchId ? S.events.filter(x => x.classId === c.id && x.batchId === e.batchId && !x.undone && !x.revoked && (!x.undoOf || editableScore(x)) && isCounted(x)) : [e];
             }
             return null;
         };
         const targetName = (e) => e.targetType === 'group' ? `第 ${e.targetId} 小隊` : (studentById(e.targetId)?.name ?? '（已移除）');
         /** 依語意顯示：❤️ 扣分／✨ 消除／🎁 兌換／⭐ 加分 */
-        const actionLabel = (e) => e.undoOf ? ((e.reason || '').startsWith('撤銷') ? '↩ 撤銷' : '↶ 復原') : e.kind === 'heart' ? (e.delta > 0 ? '❤️ 扣分' : '✨ 消除') : (e.redeem ? '🎁 兌換' : '⭐ 加分');
+        const actionLabel = (e) => e.correction ? (e.correction.to === 0 ? '↩ 撤銷／復原' : '✎ 更正') : e.undoOf ? ((e.reason || '').startsWith('撤銷') ? '↩ 撤銷' : '↶ 復原') : e.kind === 'heart' ? (e.delta > 0 ? '❤️ 扣分' : '✨ 消除') : (e.redeem ? '🎁 兌換' : e.delta < 0 ? '⭐ 扣分數' : '⭐ 加分');
         const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
         const describeEvents = (list) => {
             const e = list[0];
@@ -1768,6 +1776,9 @@
             if (e.status === 'pending') return e.undone ? '記錄同學已復原' : '待確認';
             if (e.status === 'rejected') return '駁回';
             if (e.revoked) return '已撤銷';
+            if (e.correction) return e.undone ? '已由後續更正／復原取代' : e.correction.to === 0 ? '撤銷／復原紀錄' : '更正紀錄';
+            const correction = S.events.find(x => x.undoOf === e.id && x.correction);
+            if (correction) return correction.correction.to === 0 ? '已撤銷／復原' : '已更正';
             if (e.undone) return '已復原';
             if (e.undoOf) return (e.reason || '').startsWith('撤銷') ? '撤銷紀錄' : '復原紀錄';
             if (e.confirmedDate && e.confirmedDate !== e.date) return `已確認（${mdLabel(e.confirmedDate)}）`;
@@ -1838,7 +1849,7 @@
                     h('td', { text: localTime(e.ts) }), h('td', { class: 'left', text: e.targetType === 'student' ? seatName(studentById(e.targetId)) : targetName(e) }),
                     h('td', { text: actionLabel(e) }), h('td', {}, e.kind === 'heart' ? hcell(e.delta) : cell(e.delta)),
                     h('td', { class: 'left', text: e.reason || '' }), h('td', { class: 'muted', text: statusFull(e) }), h('td', { class: 'muted', text: recorderName(e) }),
-                    h('td', {}, e.kind === 'score' && !e.undoOf ? h('button', { class: 'btn btn-secondary row-btn', text: '查看／修正', onclick: () => SCORE.edit(e) }) : null,
+                    h('td', {}, e.kind === 'score' && (!e.undoOf || e.correction) ? h('button', { class: 'btn btn-secondary row-btn', text: '查看／修正', onclick: () => SCORE.edit(e) }) : null,
                         e.batchId && editableScore(e) ? h('button', { class: 'btn btn-secondary row-btn', text: '整批復原', onclick: () => undoBatch(e.classId, e.batchId) }) : null,
                         canRevoke(e) ? h('button', { class: 'btn btn-secondary row-btn', text: '撤銷', onclick: () => revokeEvent(e) }) : null))))));
             const sections = SESSIONS.map(k => {
@@ -2012,7 +2023,7 @@
                 }
             } else if (e.target.closest('.edit-class-btn')) {
                 $('edit-class-name').value = c.name; $('edit-class-modal').dataset.editingId = c.id; showModal('edit-class-modal');
-            } else { currentClassId = c.id; currentTab = 'students'; renderClassView(); }
+            } else { currentClassId = c.id; DASHBOARD?.select(c.id); currentTab = 'students'; renderClassView(); await setMeta('recentClassId', c.id); }
         });
 
         $('student-grid').addEventListener('click', async (e) => {
@@ -2228,11 +2239,11 @@
         };
         const HW = initHomeworkUI(app);
         const COL = initCollectionUI(app);
-        const scoreOptions = () => ({ uid, now: Date.now(), date: localDate(), session: currentSession(getCurrentClass()) });
+        const scoreOptions = (classId = currentClassId) => ({ uid, now: Date.now(), date: localDate(), session: currentSession(classById(classId)) });
         const refreshScoreViews = () => { renderDashboard(); if (getCurrentClass()) { renderCurrentTab(); refreshUndoBtn(); } };
         const undoBatch = async (classId, batchId) => {
             const members = S.events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
-            if (!members.length || !confirm(`整批復原 ${members.length} 筆尚有效的紀錄？\n${members.map(e => `${targetName(e)} ${signed(e.delta)}`).join('\n')}\n已更正者按目前值復原，已撤銷者略過，之後紀錄保留。`)) return;
+            if (!members.length || !confirm(`整批復原 ${members.length} 筆尚有效的紀錄？\n${members.map(e => `${targetName(e)} ${signed(scoreValue(e))}`).join('\n')}\n已更正者按目前值復原，已撤銷者略過，之後紀錄保留。`)) return;
             try {
                 await scoreTransaction(({ events }) => {
                     const fresh = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
@@ -2247,17 +2258,43 @@
             commitBatch: plan => scoreTransaction(({ events, classes, students }) => {
                 const fresh = planScoreBatch({ ...plan, cls: classes.find(c => c.id === plan.classId), students, events });
                 if (fresh.fingerprint !== plan.fingerprint) throw new Error('班級、對象或分數已變更，請重新開啟並核對。');
-                return { originals: [], added: batchEvents(fresh, scoreOptions()) };
+                return { originals: [], added: batchEvents(fresh, scoreOptions(fresh.classId)) };
             }),
             revise: (e, delta, reason) => scoreTransaction(({ events }) => {
                 const fresh = events.find(x => x.id === e.id);
                 if (entityHash(fresh || {}) !== entityHash(e)) throw new Error('紀錄已變更，請重新查看。');
-                return reviseScoreEvent(fresh, { ...scoreOptions(), delta, reason });
+                return reviseScoreEvent(fresh, { ...scoreOptions(e.classId), delta, reason });
             }),
         });
         $('open-score-btn').addEventListener('click', () => SCORE.open(currentClassId));
+        DASHBOARD = initTeacherDashboard({ S, aliveClasses, studentsOf, getTotal, getGroupTotal, localDate, setMeta, notify,
+            score: (...args) => SCORE.open(...args),
+            enter: (id, tab) => { currentClassId = id; currentTab = tab; renderClassView(); window.scrollTo(0, 0); },
+            pending: id => { currentClassId = id; currentTab = 'students'; renderClassView(); $('pending-btn').click(); },
+            addClass: () => { showModal('add-class-modal'); $('new-class-name').focus(); },
+            manage: () => { $('teacher-management').scrollIntoView({ block: 'start' }); $('teacher-management').focus(); },
+            quickPlus: (classId, targetId) => scoreTransaction(({ events, classes, students }) => ({ originals: [], added: batchEvents(planScoreBatch({ cls: classes.find(c => c.id === classId), students, events, scope: 'student', targetId, amount: 1, direction: 1 }), scoreOptions(classId)) })),
+        });
+        $('teacher-tools').append($('reload-cloud-btn'), $('load-data-btn'), $('export-data-btn'), $('export-v51-btn'), document.querySelector('.credit-pill'));
+        $('display-tools').append(document.querySelector('.top-controls'));
         SYNC = initSyncUI({
             S, S_KEY, dbWrite, dbGetAll, setMeta, notify, $, localDateTime, appVersion: APP_VERSION, deviceId: app.deviceId,
+            accountTag: () => DB_NAME,
+            readMeta: async key => (await reqP(idb.transaction('meta').objectStore('meta').get(key)))?.value,
+            reloadLocal: async () => { await loadAll(); },
+            studentStatus: () => STUDENT?.summary?.(S.meta.recentClassId) || '未設定學生系統；試算表同步不會發布學生資料。',
+            applyRemote: async (table, puts, dels, expected) => {
+                const tx = idb.transaction(table, 'readwrite'); const done = txDone(tx);
+                const all = await reqP(tx.objectStore(table).getAll());
+                const cur = new Map(all.map(e => [String(e.id), e]));
+                const same = id => !expected.has(String(id)) || (cur.has(String(id)) ? entityHash(cur.get(String(id))) : null) === expected.get(String(id));
+                const okPuts = puts.filter(e => same(e.id)); const okDels = dels.filter(same);
+                okPuts.forEach(e => tx.objectStore(table).put(e)); okDels.forEach(id => tx.objectStore(table).delete(id));
+                await done;
+                const changed = new Set([...okPuts.map(e => String(e.id)), ...okDels.map(String)]);
+                S[S_KEY(table)] = all.filter(e => !changed.has(String(e.id))).concat(okPuts);
+                return { applied: okPuts.length + okDels.length, skipped: [...puts.filter(e => !okPuts.includes(e)).map(e => String(e.id)), ...dels.filter(id => !okDels.includes(id))] };
+            },
             onRemoteChange: async () => {
                 await upgradeData(); recomputeTotals(); renderDashboard(); await runAutoHearts();
                 if (currentClassId && classById(currentClassId) && !classById(currentClassId).deleted) { renderCurrentTab(); refreshPendingBtn(); }

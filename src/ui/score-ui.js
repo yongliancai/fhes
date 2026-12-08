@@ -1,8 +1,19 @@
 import { h, fill, makeModal } from './dom.js';
-import { planScoreBatch, editableScore } from '../core/score-operations.js';
+import { planScoreBatch, editableScore, scoreValue } from '../core/score-operations.js';
 
 export const initScoreUI = app => {
     const modal = makeModal('score-operation-modal', { wide: true, label: '加扣分與紀錄更正' });
+    let opener = null;
+    const close = modal.close;
+    modal.close = () => { close(); if (opener?.isConnected) opener.focus(); };
+    modal.el.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); modal.close(); }
+        if (e.key !== 'Tab') return;
+        const controls = [...modal.card.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')];
+        const first = controls[0], last = controls.at(-1);
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    });
     let fixedN = 1;
     const button = (text, onclick, id) => h('button', { class: 'btn btn-secondary', text, onclick, id });
     const field = (text, el) => h('label', { class: 'phase-field' }, text, el);
@@ -15,7 +26,8 @@ export const initScoreUI = app => {
         catch (err) { showError(err); btn.disabled = false; }
     };
     const rows = plan => h('ul', { class: 'phase-preview' }, plan.rows.map(r => h('li', { text: `${r.label}：${r.before} → ${r.after}（${r.delta > 0 ? '+' : ''}${r.delta}）${r.after < 0 ? '，餘額將為負數' : ''}` })));
-    const open = (classId, scope = 'student', targetId = '') => {
+    const open = (classId, scope = 'student', targetId = '', draft = null) => {
+        if (!modal.el.classList.contains('visible')) opener = document.activeElement;
         const cls = app.S.classes.find(c => c.id === classId && !c.deleted);
         if (!cls) return;
         const scopeEl = h('select', { id: 'score-scope' }, [['student', '單一學生'], ['group', '單一小隊'], ['allStudents', '全班每位學生'], ['allGroups', '所有小隊']].map(([value, text]) => h('option', { value, text })));
@@ -24,6 +36,7 @@ export const initScoreUI = app => {
         const amount = h('input', { id: 'score-amount', type: 'number', min: 1, step: 1, value: fixedN, inputmode: 'numeric' });
         const dir = h('select', { id: 'score-direction' }, h('option', { value: 1, text: '加分 ＋' }), h('option', { value: -1, text: '扣分 −' }));
         const reason = h('input', { id: 'score-reason', maxlength: 200, list: 'score-reason-options' });
+        if (draft) { dir.value = String(draft.direction); reason.value = draft.reason; }
         const populate = () => {
             const personal = ['student', 'allStudents'].includes(scopeEl.value);
             fill(target, personal ? app.studentsOf(classId).map(s => h('option', { value: s.id, text: `${s.seat ?? ''}號 ${s.name}` })) : Array.from({ length: cls.groupCount || 4 }, (_, i) => h('option', { value: i + 1, text: `第 ${i + 1} 小隊` })));
@@ -40,18 +53,21 @@ export const initScoreUI = app => {
                     const plan = planScoreBatch({ cls: app.S.classes.find(c => c.id === classId), students: app.S.students, events: app.S.events, scope: scopeEl.value, targetId: target.value, amount: Number(amount.value), direction: Number(dir.value), reason: reason.value });
                     fixedN = plan.amount;
                     const commit = button('確認提交', () => submit(commit, () => app.commitBatch(plan)), 'score-commit');
-                    fill(modal.card, h('h2', { text: '確認加扣分' }), h('p', { text: `${cls.name} · ${plan.rows.length} ${plan.rows[0].targetType === 'student' ? '人' : '隊'}，每位／隊 ${plan.amount * plan.direction} 分，總影響 ${plan.amount * plan.direction * plan.rows.length} 分` }), h('p', { text: `原因：${plan.reason || '未填'}。對象與資料已鎖定；如有變更需重新核對。` }), rows(plan), error(), h('div', { class: 'modal-actions' }, button('返回修改', () => open(classId, scopeEl.value, target.value)), commit));
+                    fill(modal.card, h('h2', { text: '確認加扣分' }), h('p', { text: `${cls.name} · ${plan.rows.length} ${plan.rows[0].targetType === 'student' ? '人' : '隊'}，每位／隊 ${plan.amount * plan.direction} 分，總影響 ${plan.amount * plan.direction * plan.rows.length} 分` }), h('p', { text: `原因：${plan.reason || '未填'}。對象與資料已鎖定；如有變更需重新核對。` }), rows(plan), error(), h('div', { class: 'modal-actions' }, button('返回修改', () => open(classId, scopeEl.value, target.value, plan)), commit));
+                    commit.focus();
                 } catch (err) { showError(err); }
             }, 'score-next')));
         modal.open(); scopeEl.focus();
     };
     const edit = e => {
+        if (!modal.el.classList.contains('visible')) opener = document.activeElement;
         const mode = h('select', { id: 'score-edit-mode' }, h('option', { value: 'correct', text: '修正分數' }), h('option', { value: 'revoke', text: '撤銷此筆' }));
-        const delta = h('input', { id: 'score-edit-delta', type: 'number', step: 1, value: e.delta });
+        const value = scoreValue(e);
+        const delta = h('input', { id: 'score-edit-delta', type: 'number', step: 1, value });
         const reason = h('input', { id: 'score-edit-reason', maxlength: 200 });
         const current = app.balance(e);
         const preview = h('p', { id: 'score-edit-preview' });
-        const update = () => { const next = mode.value === 'revoke' ? 0 : Number(delta.value); preview.textContent = `此帳目前 ${current} 分；此筆 ${e.delta} → ${next}，差額 ${next - e.delta}，處理後 ${current + next - e.delta} 分。後來紀錄不變；負數餘額保留。`; delta.disabled = mode.value === 'revoke'; };
+        const update = () => { const next = mode.value === 'revoke' ? 0 : Number(delta.value); preview.textContent = `此帳目前 ${current} 分；此筆 ${value} → ${next}，差額 ${next - value}，處理後 ${current + next - value} 分。後來紀錄不變；負數餘額保留。`; delta.disabled = mode.value === 'revoke'; };
         mode.addEventListener('change', update); delta.addEventListener('input', update); update();
         const commit = button('確認更正／撤銷', () => {
             const next = mode.value === 'revoke' ? null : Number(delta.value);
@@ -59,12 +75,15 @@ export const initScoreUI = app => {
             if (!confirm(`確認${mode.value === 'revoke' ? '撤銷' : '更正'}？\n${preview.textContent}\n原因：${reason.value.trim()}`)) return;
             submit(commit, () => app.revise(e, next, reason.value.trim()));
         }, 'score-edit-commit');
-        const trail = app.S.events.filter(x => x.id === e.id || x.undoOf === e.id || x.correctionOf === e.id || (e.correctionOf && x.id === e.correctionOf));
+        const ids = new Set([e.id]); let size;
+        do { size = ids.size; for (const x of app.S.events) { const parent = x.undoOf || x.correctionOf; if (parent && (ids.has(x.id) || ids.has(parent))) { ids.add(x.id); ids.add(parent); } } } while (size !== ids.size);
+        const trail = app.S.events.filter(x => ids.has(x.id)).sort((a, b) => a.ts - b.ts);
         fill(modal.card, h('h2', { text: `${app.targetName(e)} · 分數紀錄` }), h('p', { text: `原紀錄：${e.delta} 分，${e.reason || '未填原因'}，${app.localDateTime(e.ts)}${e.redeem ? '；原兌換成交內容保留' : ''}` }),
             h('ul', {}, trail.map(x => h('li', { text: `${x.id} · ${x.delta} 分${x.undone || x.revoked ? '（已處理）' : ''}${x.correction ? `；${x.correction.from} → ${x.correction.to}，${x.correction.reason}，${app.localDateTime(x.correction.at)}` : ''}` }))),
             editableScore(e) ? [field('操作', mode), field('改成（正負整數）', delta), field('操作原因（必填）', reason), preview] : h('p', { text: '此筆已處理或不允許修改；軌跡保留。' }), error(),
             h('div', { class: 'modal-actions' }, button('關閉', () => modal.close()), editableScore(e) ? commit : null));
         modal.open();
+        (editableScore(e) ? mode : modal.card.querySelector('button')).focus();
     };
     return { open, edit };
 };

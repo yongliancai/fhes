@@ -7,6 +7,9 @@ import { classifyHttp } from '../src/sync/engine.js';
 import { createSyncEngine, backoffMs, SyncError, diffKeys } from '../src/sync/engine.js';
 import { SYNC_TABLES, headerOf } from '../src/sync/schema.js';
 import { projectRecords, getRecord, buildChangeEvents } from '../src/core/homework.js';
+import { reviseScoreEvent } from '../src/core/score-operations.js';
+import { computeTotals } from '../src/core/score.js';
+import { xpLedger, sumXp } from '../src/core/xp.js';
 
 const TOKEN = 'test-token';
 const setup = async (initialA = {}, initialB = {}) => {
@@ -25,6 +28,76 @@ const setup = async (initialA = {}, initialB = {}) => {
 const student = (id, name, seat) => ({ id, classId: 'c1', seat, name, group: 1, removed: false });
 const event = (id, delta = 1) => ({ id, classId: 'c1', ts: 1000 + Number(id.replace(/\D/g, '') || 0), date: '2026-11-24', targetType: 'student', targetId: 's1', kind: 'score', delta, status: 'confirmed', xpv: 1, xpGroup: 1 });
 const noOverwrite = (emu) => assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no clear / whole-sheet overwrite');
+
+test('offline devices correcting the same older score conflict on one stable compensation and never reverse twice', async () => {
+    const original = event('e1', 4);
+    const { A, B, emu, id } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    const revise = (dev, delta, reason, now) => {
+        const change = reviseScoreEvent(dev.local.get('events', original.id), { delta, reason, now, date: '2026-12-08', session: '其他' });
+        [...change.originals, ...change.added].forEach(e => dev.local.put('events', e));
+    };
+    revise(A, 6, '合成A修正', 2000); revise(B, null, '合成B撤銷', 3000);
+    await A.engine.sync();
+    assert.equal((await B.engine.sync()).conflicts, 1);
+    const [cf] = await B.local.getConflicts();
+    await B.engine.sync({ resolutions: [{ key: cf.key, use: 'remote' }] });
+    const events = B.local.all('events');
+    assert.equal(events.length, 2);
+    assert.equal(computeTotals(events).totals.get('s1').score, 6);
+    assert.equal(sumXp(xpLedger(events)).cls.get('c1'), 6);
+    assert.equal(emu.rows(id, 'ScoreEvents').length, 2);
+    assert.equal((await B.engine.sync()).pushed, 0);
+});
+
+test('primary assignment needs a confirmed common setting; safe one-sided changes get a receipt, two-sided changes stop', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成甲', 1)], settings: [{ id: 'primaryDevice', value: { id: 'devA', name: '合成教室電腦', assignedAt: 1 } }] });
+    await A.engine.sync(); await B.engine.sync();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: '主要電腦修改' });
+    const pushed = await A.engine.sync();
+    assert.equal(pushed.decisions.length, 1);
+    assert.equal(pushed.decisions[0].source.name, '合成教室電腦');
+    const pulled = await B.engine.sync();
+    assert.equal(pulled.decisions.length, 1);
+    assert.equal(pulled.decisions[0].use, 'remote');
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A又改' });
+    B.local.put('students', { ...B.local.get('students', 's1'), name: 'B也改' });
+    await A.engine.sync();
+    const conflict = await B.engine.sync();
+    assert.equal(conflict.conflicts, 1);
+    assert.equal(conflict.decisions.length, 0);
+    const [cf] = await B.local.getConflicts();
+    assert.equal(cf.base.name, '主要電腦修改');
+    assert.ok(cf.remoteRev > 0);
+});
+test('unknown primary stays manual for conflicts; a choice from an older preview never overwrites a newer row', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成原值', 1)] });
+    await A.engine.sync(); await B.engine.sync();
+    B.local.put('students', { ...B.local.get('students', 's1'), name: 'B修改' });
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A修改' }); await A.engine.sync();
+    assert.equal((await B.engine.sync()).conflicts, 1);
+    const [old] = await B.local.getConflicts();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A更新後' }); await A.engine.sync();
+    const r = await B.engine.sync({ resolutions: [{ key: old.key, use: 'local', remoteRev: old.remoteRev }] });
+    assert.equal(r.conflicts, 1);
+    assert.equal(r.pushed, 0);
+    assert.equal(A.local.get('students', 's1').name, 'A更新後');
+});
+test('a local CAS race on pull reports incomplete and never emits a primary adoption receipt', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成基準', 1)], settings: [{ id: 'primaryDevice', value: { id: 'devA', name: '合成主要', assignedAt: 1 } }] });
+    await A.engine.sync(); await B.engine.sync();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: '主要版本' }); await A.engine.sync();
+    const originalApply = B.local.apply;
+    B.local.apply = async (table, puts, dels, expected) => {
+        if (table === 'students') { B.local.put(table, { ...B.local.get(table, 's1'), name: '下載途中本機改名' }); }
+        return originalApply(table, puts, dels, expected);
+    };
+    const r = await B.engine.sync();
+    assert.equal(r.raced, 1);
+    assert.equal(r.decisions.length, 0);
+    assert.equal(B.local.get('students', 's1').name, '下載途中本機改名');
+    assert.equal((await B.engine.sync()).conflicts, 1);
+});
 
 test('createSpreadsheet makes every sheet with its header row; URL parsing', async () => {
     const { emu, id } = await setup();

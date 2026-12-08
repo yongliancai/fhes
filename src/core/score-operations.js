@@ -1,8 +1,9 @@
 // Teacher score operations. Original events stay intact; undoOf entries compensate them.
-import { isCounted, computeTotals } from './score.js';
+import { isCounted, computeTotals, effTs } from './score.js';
 import { entityHash } from './ids.js';
 
-export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && !e.undoOf && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
+export const scoreValue = e => e.correction && e.undoOf ? e.correction.to : e.delta;
+export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
 export const scoreTargets = (cls, students, scope, targetId) => {
     if (!cls || cls.deleted) throw new Error('班級已變更，請重新選擇。');
     const personal = ['student', 'allStudents'].includes(scope);
@@ -31,16 +32,18 @@ export const batchEvents = (plan, { uid, now, date, session, xpv = 1 }) => {
     const batchId = uid();
     return plan.rows.map(r => ({ id: uid(), classId: plan.classId, targetType: r.targetType, targetId: r.targetId, kind: 'score', delta: r.delta, reason: plan.reason, batchId, ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', undone: false, undoOf: null, redeem: false, xpv, xpGroup: r.xpGroup }));
 };
-export const reviseScoreEvent = (event, { delta = null, reason, uid, now, date, session }) => {
+export const reviseScoreEvent = (event, { delta = null, reason, now, date, session }) => {
     if (!editableScore(event)) throw new Error('此紀錄已處理或不允許更正，請重新查看歷史。');
     if (!reason?.trim()) throw new Error('請填寫更正或撤銷原因。');
     if (delta !== null && (!Number.isSafeInteger(delta) || delta === 0)) throw new Error('更正分數請輸入不為零的安全整數。');
     const original = { ...event, undone: true, updatedAt: now };
-    const audit = { from: event.delta, to: delta ?? 0, reason: reason.trim(), at: now };
+    const audit = { from: scoreValue(event), to: delta ?? 0, reason: reason.trim(), at: now, xpAt: event.correction?.xpAt ?? effTs(event) };
     const common = { classId: event.classId, targetType: event.targetType, targetId: event.targetId, kind: 'score', ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', xpv: event.xpv, xpGroup: event.xpGroup ?? null, batchId: event.batchId, redeem: !!event.redeem, undone: false };
-    const reverse = { ...common, id: uid(), delta: -event.delta, reason: `${delta === null ? '撤銷' : '更正'}：${reason.trim()}`, undoOf: event.id, correction: audit };
-    const replacement = delta === null ? [] : [{ ...common, id: uid(), delta, reason: event.reason || '', correctionOf: event.id, correction: audit, undoOf: null }];
-    return { originals: [original], added: [reverse, ...replacement] };
+    // The same source always has the same correction ID. Offline concurrent revisions
+    // meet at the existing row conflict mechanism, rather than reversing the source twice.
+    const reverse = { ...common, id: `fix|${event.id}`, delta: audit.to - audit.from, reason: `${delta === null ? '撤銷' : '更正'}：${reason.trim()}`, undoOf: event.id, correction: audit };
+    if (!Number.isSafeInteger(reverse.delta)) throw new Error('更正差額超出安全整數範圍。');
+    return { originals: [original], added: [reverse] };
 };
 export const undoScoreBatch = (events, classId, batchId, options) => {
     const active = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
