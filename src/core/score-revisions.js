@@ -10,13 +10,13 @@ export const scoreRevisionView = events => {
     const byId = new Map(events.map(e => [e.id, e]));
     // Bind acknowledgements to the whole connected source chain, not just one row.
     // New descendants/changed sources must require a new preview and confirmation.
-    const fingerprints = new Map();
+    const fingerprints = new Map(), components = new Map();
     const fingerprint = e => {
         if (fingerprints.has(e.id)) return fingerprints.get(e.id);
         const ids = new Set([e.id]); let size;
         do { size = ids.size; for (const row of events) if (row.undoOf && (ids.has(row.id) || ids.has(row.undoOf))) { ids.add(row.id); ids.add(row.undoOf); } } while (size !== ids.size);
         const hash = entityHash(events.filter(row => ids.has(row.id)).map(row => ({ id: row.id, stamp: scoreRevisionStamp(row), undone: !!row.undone, revoked: !!row.revoked })).sort((a, b) => a.id.localeCompare(b.id)));
-        ids.forEach(id => fingerprints.set(id, hash)); return hash;
+        ids.forEach(id => { fingerprints.set(id, hash); components.set(id, ids); }); return hash;
     };
     const revisions = events.filter(revision);
     const children = new Map();
@@ -46,6 +46,11 @@ export const scoreRevisionView = events => {
     };
     revisions.forEach(valid);
     const safe = events.filter(e => state.get(e.id) !== false);
+    for (const issue of issues) {
+        const current = byId.get(issue.id);
+        const prefix = safe.filter(e => components.get(issue.id)?.has(e.id) && e.kind === 'score' && counted(e) && e.classId === issue.classId && e.targetType === issue.targetType && String(e.targetId) === String(issue.targetId) && !!e.redeem === !!current.redeem);
+        issue.verified = prefix.length ? prefix.reduce((sum, e) => sum + e.delta, 0) : null;
+    }
     const superseded = new Set(safe.filter(revision).map(e => e.undoOf));
     const staleSources = new Set(revisions.filter(e => state.get(e.id) === false).map(e => e.undoOf));
     const legacyReversed = new Set(safe.filter(e => e.undoOf && !e.correction && counted(e)).map(e => e.undoOf));
@@ -63,5 +68,13 @@ export const applyRevisionResolution = (events, plan, now) => {
     const current = planRevisionResolution(events, plan.classId);
     if (!current.issues.length && plan.issues.length && plan.issues.every(i => events.find(e => e.id === i.id)?.revisionResolution?.fingerprint === i.fingerprint)) return [];
     if (!plan.issues.length || entityHash(current) !== entityHash(plan)) throw new Error('更正來源或後續版本已變更，請重新開啟同步詳情核對。');
-    return plan.issues.map(i => ({ ...events.find(e => e.id === i.id), revisionResolution: { fingerprint: i.fingerprint, at: now, reason: '老師確認以目前可驗證版本為準；失配後續不計入', sourceId: i.sourceId, actual: i.actual, from: i.expected, to: i.to } }));
+    return plan.issues.map(i => ({ ...events.find(e => e.id === i.id), revisionResolution: { fingerprint: i.fingerprint, at: now, reason: '老師確認以目前可驗證版本為準；失配後續不計入', sourceId: i.sourceId, actual: i.actual, verified: i.verified, from: i.expected, to: i.to } }));
+};
+
+export const unsettledRevisionTargets = snapshot => (snapshot.revisionPending || []).filter(t => !Object.hasOwn(t.targetType === 'student' ? snapshot.students : snapshot.groups, t.targetId));
+export const completeRevisionSnapshot = (previous, current, added) => {
+    const { revisionPending: _pending, ...base } = current;
+    const remaining = unsettledRevisionTargets(previous).filter(t => (current.revisionPending || []).some(p => p.targetType === t.targetType && String(p.targetId) === String(t.targetId)));
+    const sessionTotals = Object.fromEntries(Object.keys(current.sessionTotals).map(k => [k, { penalty: (previous.sessionTotals?.[k]?.penalty || 0) + (added.sessionTotals?.[k]?.penalty || 0), clear: (previous.sessionTotals?.[k]?.clear || 0) + (added.sessionTotals?.[k]?.clear || 0) }]));
+    return { ...base, students: { ...added.students, ...previous.students }, groups: { ...added.groups, ...previous.groups }, sessionTotals, ...(remaining.length ? { revisionPending: remaining } : {}) };
 };

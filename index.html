@@ -748,7 +748,7 @@
         import { localDate, localTime, localDateTime, addDays, mdLabel, stampForFile } from './src/core/dates.js';
         import { uid } from './src/core/ids.js';
         import { entityHash } from './src/core/ids.js';
-        import { scoreRevisionView, assertScoreRevisions, applyRevisionResolution } from './src/core/score-revisions.js';
+        import { scoreRevisionView, assertScoreRevisions, applyRevisionResolution, unsettledRevisionTargets, completeRevisionSnapshot } from './src/core/score-revisions.js';
         import { planScoreBatch, batchEvents, editableScore, scoreValue, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
         import { initScoreUI } from './src/ui/score-ui.js';
         import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
@@ -1771,9 +1771,8 @@
                         const fresh = computeSnapshot(c.id, d);
                         if (old.revisionPending.some(t => !(fresh.revisionPending || []).some(p => p.targetType === t.targetType && String(p.targetId) === String(t.targetId)))) {
                             // Complete only previously withheld targets; preserve everyone already settled.
-                            const added = computeSnapshot(c.id, d, old.revisionPending);
-                            const sessionTotals = Object.fromEntries(SESSIONS.map(k => [k, { penalty: (old.sessionTotals?.[k]?.penalty || 0) + added.sessionTotals[k].penalty, clear: (old.sessionTotals?.[k]?.clear || 0) + added.sessionTotals[k].clear }]));
-                            created.push({ ...fresh, students: { ...added.students, ...old.students }, groups: { ...added.groups, ...old.groups }, sessionTotals });
+                            const added = computeSnapshot(c.id, d, unsettledRevisionTargets(old));
+                            created.push(completeRevisionSnapshot(old, fresh, added));
                         }
                     }
                 });

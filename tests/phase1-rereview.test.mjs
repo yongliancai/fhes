@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scoreRevisionView, planRevisionResolution, applyRevisionResolution, assertScoreRevisions } from '../src/core/score-revisions.js';
+import { scoreRevisionView, planRevisionResolution, applyRevisionResolution, assertScoreRevisions, unsettledRevisionTargets, completeRevisionSnapshot } from '../src/core/score-revisions.js';
 import { reviseScoreEvent, planScoreBatch, editableScore } from '../src/core/score-operations.js';
 import { computeTotals } from '../src/core/score.js';
 import { xpLedger } from '../src/core/xp.js';
@@ -39,9 +39,23 @@ test('acknowledgement binds the whole source chain: stale preview, changed sourc
     const late = reviseScoreEvent(events[2], opts(200, 7)).added[0];
     const extended = [...saved, late];
     assert.equal(scoreRevisionView(extended).issues.length, 2, 'late child and its newly changed chain remain visible');
+    assert.deepEqual(scoreRevisionView(extended).issues.map(i => i.verified), [0, 0], 'raw upstream claim of 5 is not presented as the verified prefix');
     assert.throws(() => applyRevisionResolution(extended, plan, 300), /已變更/);
     const next = merge(extended, applyRevisionResolution(extended, planRevisionResolution(extended, 'c'), 300));
     assert.equal(scoreRevisionView(next).issues.length, 0); assert.equal(computeTotals(next).totals.get('s').score, 0);
+});
+
+test('partial completion retains settled rows/subtotals and never re-adds them when a new target becomes unresolved', () => {
+    const target = id => ({ targetType: 'student', targetId: id });
+    const previous = { students: { b: { scoreTotal: 2 } }, groups: {}, sessionTotals: { other: { penalty: 1, clear: 0 } }, revisionPending: [target('a')] };
+    const current = { students: { a: { scoreTotal: 4 } }, groups: {}, sessionTotals: { other: { penalty: 3, clear: 0 } }, revisionPending: [target('b')] };
+    const added = { students: { a: { scoreTotal: 4 } }, groups: {}, sessionTotals: { other: { penalty: 2, clear: 0 } } };
+    const done = completeRevisionSnapshot(previous, current, added);
+    assert.deepEqual(done.students, { a: { scoreTotal: 4 }, b: { scoreTotal: 2 } });
+    assert.deepEqual(done.sessionTotals, { other: { penalty: 3, clear: 0 } });
+    assert.equal(done.revisionPending, undefined, 'new live issue on an already settled row does not re-settle that historical row');
+    assert.deepEqual(unsettledRevisionTargets({ ...done, revisionPending: [target('b')] }), [], 'older partial Draft metadata also cannot add a settled target twice');
+    assert.deepEqual(previous.students, { b: { scoreTotal: 2 } });
 });
 test('unresolved student only blocks that target, not other students/teams/classes; all-student batches remain atomic', () => {
     const events = race();

@@ -325,7 +325,7 @@ export const initSyncUI = (app) => {
     };
     const resolveRevisions = async (plan, btn) => {
         if (btn.disabled) return;
-        const details = plan.issues.map(i => `${i.id} ← ${i.sourceId}：目前可驗證來源 ${i.actual ?? '缺少'} 分；失配更正主張 ${i.expected} → ${i.to} 分（差額不計入）`).join('\n');
+        const details = plan.issues.map(i => `${i.id} ← ${i.sourceId}：目前可驗證來源 ${i.verified ?? '缺少'} 分；來源列現值 ${i.actual ?? '缺少'} 分；失配更正主張 ${i.expected} → ${i.to} 分（差額不計入）`).join('\n');
         if (!confirm(`以目前可驗證版本為準，將失配的後續更正標記已處理？\n${details}\n\n保留所有原事件、時間與原因；只新增處理記號，可同步。後來新增或變更的疑義仍需重新核對。`)) return;
         btn.disabled = true;
         try {
@@ -341,7 +341,7 @@ export const initSyncUI = (app) => {
         return h('section', { id: 'sync-revision-issues', role: 'alert' }, h('h3', { text: '分數更正鏈需處理' }), h('p', { text: '失配後續暫不計入分數／XP，所有原事件保留。只暫停受影響對象計分／結算，其他學生與小隊可繼續；本班發布待處理完才開放。請先備份，再核對下列兩邊數值。' }), [...new Set(issues.map(i => i.classId))].map(classId => {
             const plan = planRevisionResolution(S.events, classId);
             const btn = h('button', { class: 'btn btn-secondary', dataset: { resolveRevisions: classId }, text: '以目前可驗證版本為準，將失配的後續更正標記已處理', onclick: () => resolveRevisions(plan, btn) });
-            return h('div', {}, h('h4', { text: S.classes.find(c => c.id === classId)?.name || classId }), h('ul', {}, plan.issues.map(i => h('li', { text: `班級 ${i.classId}／對象 ${i.targetId}：${i.id} ← ${i.sourceId}；改前 ${i.expected}，來源現值 ${i.actual}；失配更正欲改成 ${i.to}；${i.reason}` }))), btn);
+            return h('div', {}, h('h4', { text: S.classes.find(c => c.id === classId)?.name || classId }), h('ul', {}, plan.issues.map(i => h('li', { text: `班級 ${i.classId}／對象 ${i.targetId}：${i.id} ← ${i.sourceId}；目前可驗證來源 ${i.verified ?? '缺少'} 分；改前 ${i.expected}，來源現值 ${i.actual}；失配更正欲改成 ${i.to}；${i.reason}` }))), btn);
         }));
     };
 
