@@ -124,6 +124,17 @@ QC 可另建 venv，只安裝 `scripts/requirements-art.txt`。GPU 套件留在 
 
 `art/approved.json`、`assets/creatures/`、`src/data/art-manifest.js`、catalog 及原 prompts 均不改。PR 與現行 main 在受保護 manifest 有既有 add/add 衝突，本次沒有為此改檔、合併或部署。
 
+## 阻斷級重修重算（2026-12-08）
+
+11 件阻斷級重修（`promotionReprocessChecklist`）的處理步驟記在 `art/workflows/reprocess-blocking-20261208.json`（每件的 matte、ops、raw 座標方框與雜湊）。重算：
+
+```
+python scripts/art-reprocess.py --art-root <含 art/raw 原圖的目錄>        # 全部 11 件，只驗證不寫檔
+python scripts/art-reprocess.py sky-11_young --art-root <dir> --out-dir assets/candidates/reprocess
+```
+
+流程：先用 `art-qc.py` 從 raw.png 重建原 matte（必須與審核過的 QC WebP 位元組相同，否則停止），再依序套用 ops，最後用 art-qc 的裁切與無損 WebP。結果須與 `assets/creatures/` 的上線檔像素、位元組都相同。工具不會寫入 `assets/creatures`、`art/approved.json` 或 manifest。WebP 位元組依 Pillow／libwebp 版本而定（上線檔以 Pillow 12.2.0 產生）。
+
 ## 後續 182 項未核准素材（首輪歷史計畫）
 
 2026-12-03 更新：兩張狗經使用者核准後，未核准總數為 **180**（含尚未核准的 `bg-land`）。本輪先做上方指定的陸地成年清單，後續批次仍等人工審核；六世界背景、其他成年、道具與成年先核准才做幼年的原則繼續有效。下列 182／179 數字為首輪當時的盤點，並非本輪完成量。

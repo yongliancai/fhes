@@ -1,8 +1,14 @@
 # Verification
 
+## Reprocess tooling in repo; review sheet kept local (2026-12-08)
+
+- `docs/art-review/reprocess-11-before-after.webp` was removed from the repo; it shows pre-fix defects and should not be served by Pages. It is kept locally in gitignored `art/raw/reprocess-20261208/` (SHA-256 `b0a2b30e…68d3f`). It remains in git history (commit `175e2c5`).
+- New `scripts/art-reprocess.py` (Pillow only) recomputes the 11 checklist items from their raw PNGs using `art/workflows/reprocess-blocking-20261208.json`. Locally with the art workspace raws (Pillow 12.2.0): **11/11 PASS**, pixels and bytes identical to `assets/creatures/`, and every rebuilt starting matte matched the reviewed QC WebP. No production image changed.
+- New `tests/art-reprocess.test.mjs`: record/hash coverage, synthetic op behaviour, refusal to write production, missing-raw reporting.
+
 ## Blocking-checklist reprocess — 11 images, catalog 185/185 (2026-12-08)
 
-- For all 11 items, the matte was first rebuilt from raw.png with `scripts/art-qc.py` and compared to the reviewed QC WebP: **11/11 byte-identical**. The checklist operations were then applied (`art/workflows/reprocess-blocking-20261208.json`). Dark and light before/after inspection gave **PASS** for each item listed in `docs/art-review/reprocess-11-before-after.webp`.
+- For all 11 items, the matte was first rebuilt from raw.png with `scripts/art-qc.py` and compared to the reviewed QC WebP: **11/11 byte-identical**. The checklist operations were then applied (`art/workflows/reprocess-blocking-20261208.json`). Dark and light before/after inspection gave **PASS** for each item; the sheet is kept locally in gitignored `art/raw/reprocess-20261208/reprocess-11-before-after.webp`.
 - Manifest: 72 characters × both stages, 6 backdrops, 35 props.
 - Local `npm run verify` **315/315 PASS**; `npm run test:e2e` **60/60 PASS**, zero skipped. CI recorded in the PR.
 
