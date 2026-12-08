@@ -1,5 +1,12 @@
 # Verification
 
+## Full-catalog art promotion — 148 Chief-approved images (2026-12-08)
+
+- Scope: 148 of the 159 pending Chief-approved items (46 adult, 64 young, 5 backdrops, 33 props/milestones); the 11 blocking `promotionReprocessChecklist` items are deferred to a follow-up PR. Exact reviewed QC WebP bytes copied; raw/WebP SHA-256 cross-checked against each round's `candidates-batch*.json` **PASS** (148/148).
+- Manifest via `scripts/art-process.py --manifest-only`: 72 characters, 6 backdrops, 33 props.
+- Local `npm run verify` **315/315 PASS**; `npm run test:e2e` (system Edge/Chrome) **60/60 PASS**, zero skipped. Tests whose SVG-fallback sample (`fantasy-12`, ocean backdrop) now has approved art were re-pointed to an unknown id / explicit backdrop list; blocked stages are asserted not to exist in `assets/creatures/`.
+- CI: **NOT_VERIFIED before push**; result recorded in the PR.
+
 ## Round 3 / report submission infrastructure correction — ART-013
 
 - `eaa80ab` PR **47149556149 FAIL**, push **47149542454 FAIL**. Windows/Linux PR verify each **309/309 PASS**; macOS queued for roughly 15 minutes, then cancelled without a runner (`runner_id=0`), browser jobs skipped. GitHub check annotations explicitly identify hosted runner acquisition failure and ARM capacity. Not counted as green; no rerun requested.
