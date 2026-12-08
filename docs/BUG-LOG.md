@@ -2,6 +2,12 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## PH1-003 — global version label retained dark-theme color on the light overview (2026-12-08)
+
+- **DETECT**: head `11bc672`, Chrome CI [48013849518](https://github.com/yongliancai/fhes/actions/runs/48013849518), **63/64 FAIL**. The unchanged full-screen axe test reports the global `#version-tag` at 1.87 contrast against the light overview. Three OS verify each passed 329/329; local Edge had passed 64/64, which did not replace the CI failure.
+- **ROOT_CAUSE / FIX**: dashboard colors were scoped inside `#class-dashboard`, but the fixed version label is its sibling and retained the dark-theme blue and opacity. Give that label an opaque dark foreground only while `body.dashboard-mode` is active; other workspaces retain their original style.
+- **PREVENT / PROVE**: add a direct axe check of the global version label to the new overview case, retaining the original whole-screen axe test and every contrast rule/assertion/timeout. Full local and new exact-head CI results are recorded in the PR; the failed run remains evidence, not rerun to erase the failure.
+
 ## PH1-001 — teacher score writes and competing corrections must be atomic (2026-12-08)
 
 - **DETECT / ROOT_CAUSE**: legacy `addEvents` changed memory before IndexedDB completed. New independently randomized reverse/replacement events would also let two offline devices compensate the same source twice.

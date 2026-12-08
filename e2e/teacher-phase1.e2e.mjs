@@ -74,6 +74,7 @@ test('overview: recent class, no class, empty class, tablet, projection privacy,
         await page.waitForFunction(() => document.querySelector('.phase-quick').textContent.includes('1 可用分數'));
         await settleScreenTransitions(page); await shot(page, 'phase1-overview-desktop');
         assert.deepEqual(await axe(page, '#teacher-overview'), []);
+        assert.deepEqual(await axe(page, '#version-tag'), [], 'global version label also needs contrast against the light overview');
         await page.click('#overview-project');
         assert.equal(await page.locator('.phase-quick-grid').isVisible(), false);
         assert.equal(await page.locator('#teacher-management').isVisible(), false);

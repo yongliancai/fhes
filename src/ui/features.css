@@ -18,6 +18,7 @@
 
 /* Teacher overview uses the approved quiet green/white direction; existing workspaces stay intact. */
 body.dashboard-mode { background: #edf3ed; }
+body.dashboard-mode #version-tag { color: #3c5a4f; opacity: 1; }
 body.dashboard-mode #particle-canvas, body.dashboard-mode #scan-sweep, body.dashboard-mode #scanlines { display: none; }
 #class-dashboard { --text-primary: #203b36; --text-secondary: #526961; --cyan: #205d50; --panel-bg: #fff; --panel-border: #a9c1b4; --glow-cyan: none; padding-top: 20px; }
 #class-dashboard .header { margin-bottom: 14px; }
