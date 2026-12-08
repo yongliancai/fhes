@@ -174,7 +174,18 @@
     "ms-3",
     "ms-4",
     "ms-5",
-    "ms-6"
+    "ms-6",
+    "sky-11_young",
+    "fan-lantern",
+    "land-10_young",
+    "sky-03_adult",
+    "tech-02_young",
+    "ms-2",
+    "ocean-03_young",
+    "fantasy-09_adult",
+    "fantasy-06_young",
+    "prehistoric-04_young",
+    "prehistoric-06_young"
   ],
   "approvals": {
     "land-01_adult": {
@@ -6013,6 +6024,395 @@
         "webpSha256": "7ba0905b1886a894781130025309c62fccc463d65330022bb170c54de5c9a571"
       },
       "note": "Chief review batch20-milestones (msg_f09519a67766); promoted unchanged."
+    },
+    "sky-11_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round31-20261207",
+      "rawPath": "art/raw/round31-20261207/sky-11_young/attempt-3/raw.png",
+      "rawSha256": "5c4b36f516b4db0744637467b4bc2a08321bea76bdb68989884e00b864459efd",
+      "webpSha256": "264b338f2d0bfd7a03bb2eede20b34f78c08b1c784132cb349c950ac73314b54",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: restore (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T02:23:28+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round31-20261207",
+        "seed": 310403,
+        "seconds": 8.64,
+        "sampledPeakVramMiB": 7300,
+        "promptSha256": "d4328cf885fcb565abee008250f06e3ccada589b9861f8d63b1840ae6aef47fb",
+        "workflowSha256": "503920e0cea96c323af0a823628eb80af69c19eb617d23c0b860cfaaabc16c9e",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "art/raw/round9-20261207/sky-11_adult/attempt-3/qc/sky-11_adult.webp",
+            "sha256": "ed06ccb5c1406eaffda5f047a06a78c3c2e6058f609cd88920b2631d2220c9a4",
+            "megapixels": 0.06
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 3,
+        "rawSha256": "5c4b36f516b4db0744637467b4bc2a08321bea76bdb68989884e00b864459efd",
+        "webpSha256": "264b338f2d0bfd7a03bb2eede20b34f78c08b1c784132cb349c950ac73314b54"
+      },
+      "note": "Chief conditional approval batch28-sky-redo-sky3-tech1-youngs (msg_510b3cefcff6); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP df68dfde729ac4cd810b38311a892bc654dfa05903bff2d8da25f70a8ddebd97); pending Chief dark-background re-check."
+    },
+    "fan-lantern": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round22-20261207",
+      "rawPath": "art/raw/round22-20261207/fan-lantern/attempt-1/raw.png",
+      "rawSha256": "02f7767103f69673ae668e65ce063ed8dd307d35c31dbdab7b706eaa76e9c1a0",
+      "webpSha256": "8173775655d8792a27e7ab0873b29be85b3b85e18a53c08fff5655ad7f0606c4",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: fill, punch (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T01:29:26+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round22-20261207",
+        "seed": 220401,
+        "seconds": 8.63,
+        "sampledPeakVramMiB": 7352,
+        "promptSha256": "4df3bc4f66e50b2f50bdf2721d267937ef2a79f6495cc3e5e062854ff0d15df3",
+        "workflowSha256": "63198517985ac695ece73ca035d9d390ae0886502b282a2ea51ad818ffbd5062",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "02f7767103f69673ae668e65ce063ed8dd307d35c31dbdab7b706eaa76e9c1a0",
+        "webpSha256": "8173775655d8792a27e7ab0873b29be85b3b85e18a53c08fff5655ad7f0606c4"
+      },
+      "note": "Chief conditional approval batch19-props5 (msg_11c110561942); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP fbc5a543a01585ab421e3e3141cb064c96964be04bf8adf2a93983135d0ae15f); pending Chief dark-background re-check."
+    },
+    "land-10_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round26-20261207",
+      "rawPath": "art/raw/round26-20261207/land-10_young/attempt-2/raw.png",
+      "rawSha256": "6a445d2ab0144d9fbf58172147a7f678eab9a369bfecc0d0e4a13d325e2460d8",
+      "webpSha256": "260f87ef95b637f8dbbfb2bfc5031f60ed65c5b20cbe307bb15e6bf472b97d57",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: fill (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T01:50:56+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round26-20261207",
+        "seed": 260202,
+        "seconds": 8.7,
+        "sampledPeakVramMiB": 7162,
+        "promptSha256": "e54c2ffdeaa6fa8740e09c92c29b71ac6f9713136ac6f5631e90dd32849704ef",
+        "workflowSha256": "6b03c05e20d5139baf2ab8ce6a7460e1725323ebd883ec7ca1c322d224ae88f1",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "assets/creatures/land-10_adult.webp",
+            "sha256": "e22f69d0669d68644b846e4f974eb7c0419759edb4023da0e5e5998fa1136da2",
+            "megapixels": 0.125
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "6a445d2ab0144d9fbf58172147a7f678eab9a369bfecc0d0e4a13d325e2460d8",
+        "webpSha256": "260f87ef95b637f8dbbfb2bfc5031f60ed65c5b20cbe307bb15e6bf472b97d57"
+      },
+      "note": "Chief conditional approval batch23-24-land2-redos-ocean1-2-youngs (msg_83bb1fc4def4); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 5528bedb54bf4aae54a57d55999380f03358b3f01d9acaeffa3dd803fda2fb64); pending Chief dark-background re-check."
+    },
+    "sky-03_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round10-20261207",
+      "rawPath": "art/raw/round10-20261207/sky-03_adult/attempt-3/raw.png",
+      "rawSha256": "d95c76857e3336aa2d5d018bc99fb6468f14e475bfd47a40a57d680dc3b8796b",
+      "webpSha256": "100c2f91fc546c835f7366e0f2ffab12be59c35e827fbeaa2e8d701a304a489e",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: restore (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-07T22:12:17+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round10-20261207",
+        "seed": 100330320261207,
+        "seconds": 8.61,
+        "sampledPeakVramMiB": 7088,
+        "promptSha256": "29e5bf9bec8b7d149de155f050e432cc896bb1e7ddc8f531cfc619ee3235b635",
+        "workflowSha256": "f164309a890cbd53403325a3dd629638fe0abcb25159d804e2c53575a516a46e",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 3,
+        "rawSha256": "d95c76857e3336aa2d5d018bc99fb6468f14e475bfd47a40a57d680dc3b8796b",
+        "webpSha256": "100c2f91fc546c835f7366e0f2ffab12be59c35e827fbeaa2e8d701a304a489e"
+      },
+      "note": "Chief conditional approval batch7-redos-and-tech1 (msg_b0a3a8b29364); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP d7bb9c970d86dcab3e6a1597e6d3bf945706d158b7cb8438ed1bdfba8e55676f); pending Chief dark-background re-check."
+    },
+    "tech-02_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round32-20261207",
+      "rawPath": "art/raw/round32-20261207/tech-02_young/attempt-2/raw.png",
+      "rawSha256": "8d1367f020f05313e0489c2f61e4cddc41910a85ebcfb5e99314835cd461faef",
+      "webpSha256": "041afc91ae744945bdf5a936bc32a82e8d4e92b1d3fc42947f7fb49073377efa",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: restore (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T02:28:11+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round32-20261207",
+        "seed": 320202,
+        "seconds": 8.6,
+        "sampledPeakVramMiB": 7398,
+        "promptSha256": "a98c13471601de6129e47ff2c22b3722e6a75ae7d4efcd6477b65e64da33a68e",
+        "workflowSha256": "b97d351d51726e18fa4e14afe0ef78349d8e293956211e837bc7de7387a15a8e",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "art/raw/round10-20261207/tech-02_adult/attempt-1/qc/tech-02_adult.webp",
+            "sha256": "6ce041f673d1ae53138d6abdc7922d0437b4d6517f3182201c6abb31dfc1a5c4",
+            "megapixels": 0.03
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "8d1367f020f05313e0489c2f61e4cddc41910a85ebcfb5e99314835cd461faef",
+        "webpSha256": "041afc91ae744945bdf5a936bc32a82e8d4e92b1d3fc42947f7fb49073377efa"
+      },
+      "note": "Chief conditional approval batch29-sky07-redo-tech2-6-youngs (msg_a2a1d164a1d1); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 15f32c3b16a74efb2ea6d2950b3b3af486b89ab409433f78e62ea63cd67228b0); pending Chief dark-background re-check."
+    },
+    "ms-2": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round23-20261207",
+      "rawPath": "art/raw/round23-20261207/ms-2/attempt-1/raw.png",
+      "rawSha256": "dfe949d266ac85662fb329071f130573f2ee23fe8c80476db1fa38ca0a57d414",
+      "webpSha256": "cdab36e736a18d0ec2803c57a15f1361fd2a1b3f27f9e0a77e7811d1494645c0",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: punch (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T01:31:23+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round23-20261207",
+        "seed": 230201,
+        "seconds": 8.61,
+        "sampledPeakVramMiB": 7192,
+        "promptSha256": "b9c52c298052c5fad9963b1a4e32dbdaccc377e6380bd7e8f0a1fe2f867c2eee",
+        "workflowSha256": "2fd2dccc776eabd8bc26742e606785b0003a35e4264060e2c7462f756f73b4fa",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "dfe949d266ac85662fb329071f130573f2ee23fe8c80476db1fa38ca0a57d414",
+        "webpSha256": "cdab36e736a18d0ec2803c57a15f1361fd2a1b3f27f9e0a77e7811d1494645c0"
+      },
+      "note": "Chief conditional approval batch20-milestones (msg_f09519a67766); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP cf1416bc10072aa86f6619ccd6a1efdeb3c58ce3e683ce75f2e08f8b452c2c55); pending Chief dark-background re-check."
+    },
+    "ocean-03_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round27-20261207",
+      "rawPath": "art/raw/round27-20261207/ocean-03_young/attempt-2/raw.png",
+      "rawSha256": "206ddcd09c4daaac132bb4b13764cf8bf6f9c56807ae7652afb35ac5b0606e82",
+      "webpSha256": "52a42a5f9dc55a4ac94e723af7f3777f0e9612c7f17f389231f33d82778d7ca5",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: clear, restore (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T01:53:09+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round27-20261207",
+        "seed": 270502,
+        "seconds": 8.7,
+        "sampledPeakVramMiB": 7326,
+        "promptSha256": "f34330f993b9a86328b5877dffa4fab5aab6612c5f07f882e73810ee3dfe3f60",
+        "workflowSha256": "2780ea32137a326d0934b4f151447d9f619e1263f44c4cbbecdee0b75e60fef9",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "assets/creatures/ocean-03_adult.webp",
+            "sha256": "544b5a0c2f4cb07c2a16565f5b37099a2519d35543f2a25f5928a98f56388722",
+            "megapixels": 0.125
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "206ddcd09c4daaac132bb4b13764cf8bf6f9c56807ae7652afb35ac5b0606e82",
+        "webpSha256": "52a42a5f9dc55a4ac94e723af7f3777f0e9612c7f17f389231f33d82778d7ca5"
+      },
+      "note": "Chief conditional approval batch23-24-land2-redos-ocean1-2-youngs (msg_83bb1fc4def4); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 941d2186800316d69751a17becf624933d17a6a52cd00162f0b4daffa93f9d8b); pending Chief dark-background re-check."
+    },
+    "fantasy-09_adult": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round16-20261207",
+      "rawPath": "art/raw/round16-20261207/fantasy-09_adult/attempt-3/raw.png",
+      "rawSha256": "e1713d95575efb0281f0215c60d63caf07958731480c190674941f01cafac67d",
+      "webpSha256": "c7fa296d1ee47f8155b7453d9ca16c49f13b00890cdd4485a0f974674cd98e84",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: restore (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T01:11:28+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-t2i-round16-20261207",
+        "seed": 160903,
+        "seconds": 8.56,
+        "sampledPeakVramMiB": 7064,
+        "promptSha256": "ddc1ba81a5a8b5be2c63f2792359aa424b011369485c14e994a584d962c36a25",
+        "workflowSha256": "2479133adf769bd64cf8f55f3fda51e9279e6700b322666a36601f486b93fb44",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 3,
+        "rawSha256": "e1713d95575efb0281f0215c60d63caf07958731480c190674941f01cafac67d",
+        "webpSha256": "c7fa296d1ee47f8155b7453d9ca16c49f13b00890cdd4485a0f974674cd98e84"
+      },
+      "note": "Chief conditional approval batch13-fantasy-09-12 (msg_6bd2a9d37c4b); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 484abe2abdb5e5a38de4f01a5e9aa9a3a6166a36126c931a1725c35b9c886758); pending Chief dark-background re-check."
+    },
+    "fantasy-06_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round37-20261207",
+      "rawPath": "art/raw/round37-20261207/fantasy-06_young/attempt-3/raw.png",
+      "rawSha256": "4efce7edb38eb98bd7e37746a243c02676cc6049266a6587df9067fc15c5e4b0",
+      "webpSha256": "41aa152587b23a0865523f1a7154b6b9f65c6013741709bf86d8f88403c62752",
+      "processing": "green-connected matte (replaces semi-transparent distance cutout) (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T03:06:52+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round37-20261207",
+        "seed": 370503,
+        "seconds": 8.72,
+        "sampledPeakVramMiB": 7116,
+        "promptSha256": "2e068366c249f8304d1113555e6c3770c93388ca55adf5a54df9934f9ef8ba77",
+        "workflowSha256": "20bfa04b27514c133f89e63f5c90e73024fbdc5e620500dd1f7bf634d1aacd04",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "art/raw/round15-20261207/fantasy-06_adult/attempt-3/qc/fantasy-06_adult.webp",
+            "sha256": "45b7addede4a7e19dae780e6e3eb7f16d9b5b4c20398b22e6b6e6ded26adb8ef",
+            "megapixels": 0.125
+          }
+        ],
+        "attempt": 3,
+        "rawSha256": "4efce7edb38eb98bd7e37746a243c02676cc6049266a6587df9067fc15c5e4b0",
+        "webpSha256": "41aa152587b23a0865523f1a7154b6b9f65c6013741709bf86d8f88403c62752"
+      },
+      "note": "Chief conditional approval batch34-pre-redos2-fan4-7-youngs (msg_9d9d20b11e30); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 902ca51b537a1d82ecaf08b614173142b4c517b95fb488339ff4a6a47ef6854f); pending Chief dark-background re-check."
+    },
+    "prehistoric-04_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round39-20261207",
+      "rawPath": "art/raw/round39-20261207/prehistoric-04_young/attempt-2/raw.png",
+      "rawSha256": "ca7ef1ffe669b7c0132db6003088ef7f65190ab2b6caf2d74cbb06572293e3b8",
+      "webpSha256": "031fb73f79b67bc2bf43360ce8fc75d7ce1ad790aa547d6e544f26c2c9eae652",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: grade (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T03:18:08+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round39-20261207",
+        "seed": 390102,
+        "seconds": 8.71,
+        "sampledPeakVramMiB": 7246,
+        "promptSha256": "3cddc566d7dae4f2358a9c142bf7371572a6ad3eb09aa8bfc694ac5bba1155cf",
+        "workflowSha256": "cb5953ff5560c968e85df62cc50e7cffb642b62de76a6c09fe1cccc1a6b47002",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "art/raw/round12-20261207/prehistoric-04_adult/attempt-3/qc/prehistoric-04_adult.webp",
+            "sha256": "4d4ab0fb404a120227f50f582287b2c3128a179d140dbf8f07f59ca84815797c",
+            "megapixels": 0.125
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 2,
+        "rawSha256": "ca7ef1ffe669b7c0132db6003088ef7f65190ab2b6caf2d74cbb06572293e3b8",
+        "webpSha256": "031fb73f79b67bc2bf43360ce8fc75d7ce1ad790aa547d6e544f26c2c9eae652"
+      },
+      "note": "Chief conditional approval batch36-final-pre04-pre06-youngs (msg_6c0462da307d); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 97080310e33a2d80f1db145b10311aa0bf276a93f7c2f1593886ba4684c023a8); pending Chief dark-background re-check."
+    },
+    "prehistoric-06_young": {
+      "approvedBy": "chief-on-behalf-of-user",
+      "approvedOn": "2026-12-07",
+      "round": "round39-20261207",
+      "rawPath": "art/raw/round39-20261207/prehistoric-06_young/attempt-1/raw.png",
+      "rawSha256": "15f7d9884886cb69d2dce56cadff219566e235d1710c2e00a956c8ff3b572d9e",
+      "webpSha256": "2b916b42ef9e33c229eab0f6be58518bb944a355342b75c457dbc5ad11d2f229",
+      "processing": "white-connected (border-connected-neutral-white-v2) cutout by scripts/art-qc.py; blocking-checklist reprocess: grade (art/workflows/reprocess-blocking-20261208.json)",
+      "generatedAt": "2026-12-08T03:16:36+08:00",
+      "model": "FLUX.2 Klein 4B distilled FP8",
+      "modelLicense": "Apache-2.0",
+      "provenance": {
+        "model": "flux2-klein-4b-fp8-reference",
+        "workflowVersion": "fhes-flux2-klein-young-round39-20261207",
+        "seed": 390201,
+        "seconds": 8.64,
+        "sampledPeakVramMiB": 7118,
+        "promptSha256": "9fcad2ee00bb81039a3c3e8b6c5f86932a40cd693378af0cdd7d18e06609bafe",
+        "workflowSha256": "a2221f6d7c3c14a3322d391656d5816bb536dee705160aec64fdc2a85e5b5dc2",
+        "modelHashes": {
+          "diffusion_models/flux-2-klein-4b-fp8.safetensors": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+          "text_encoders/qwen_3_4b_fp8_mixed.safetensors": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+          "vae/flux2-klein-vae.safetensors": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04"
+        },
+        "referenceHashes": [
+          {
+            "source": "art/raw/round13-20261207/prehistoric-06_adult/attempt-1/qc/prehistoric-06_adult.webp",
+            "sha256": "6be3c2e785bf4f84aef17cc9415d5f9ba40f517e79854b61914cf5b4926590a9",
+            "megapixels": 0.125
+          }
+        ],
+        "backgroundOverride": "#FFFFFF (runtime background clause only; prompts.json unchanged)",
+        "attempt": 1,
+        "rawSha256": "15f7d9884886cb69d2dce56cadff219566e235d1710c2e00a956c8ff3b572d9e",
+        "webpSha256": "2b916b42ef9e33c229eab0f6be58518bb944a355342b75c457dbc5ad11d2f229"
+      },
+      "note": "Chief conditional approval batch36-final-pre04-pre06-youngs (msg_6c0462da307d); blocking checklist fixed 2026-12-08 from the reviewed raw.png (reviewed QC WebP 282911482c82ad32c06a567ffcce20c1fee74cc70d79b0405c45d05251ffe6ef); pending Chief dark-background re-check."
     }
   }
 }

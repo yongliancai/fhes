@@ -232,6 +232,24 @@ Not promoted in this batch (blocking `promotionReprocessChecklist`, follow-up PR
 | `ms-5` / `assets/creatures/ms-5.webp` | `bb9278e1e5897881d9e78800cec8a6fa2f601125ff2bac0b46c114013d78ee48` | `875cde3c9f308c3d2d700acbb6c730d6e4b2ede88bdd474d17ddef97f735b154` |
 | `ms-6` / `assets/creatures/ms-6.webp` | `2d8309f9d284ed311fc8a87ea88d1307ee054e6dc09aad7919c51116e18bb2d1` | `7ba0905b1886a894781130025309c62fccc463d65330022bb170c54de5c9a571` |
 
+## Chief-approved blocking-checklist reprocess — 11 items, 2026-12-08
+
+The 11 conditionally approved items from the `promotionReprocessChecklist` (`chief-on-behalf-of-user`, 2026-12-07) were reprocessed from their **reviewed original PNGs** with no regeneration and no change to shape or design. The checklist fixes are cutout gaps restored, semi-transparency replaced with a solid green-connected matte, lantern cores refilled, floor shadow removed, and the body of `prehistoric-04_young`/`prehistoric-06_young` graded back to the adult warm brown. The exact per-item operations and boxes are in `art/workflows/reprocess-blocking-20261208.json`, and a before/after sheet is at `docs/art-review/reprocess-11-before-after.webp`. Models and licences are the same as above (**Apache-2.0**).
+
+| Key / production file | Original PNG SHA-256 | Production WebP SHA-256 |
+|---|---|---|
+| `sky-11_young` / `assets/creatures/sky-11_young.webp` | `5c4b36f516b4db0744637467b4bc2a08321bea76bdb68989884e00b864459efd` | `264b338f2d0bfd7a03bb2eede20b34f78c08b1c784132cb349c950ac73314b54` |
+| `fan-lantern` / `assets/creatures/fan-lantern.webp` | `02f7767103f69673ae668e65ce063ed8dd307d35c31dbdab7b706eaa76e9c1a0` | `8173775655d8792a27e7ab0873b29be85b3b85e18a53c08fff5655ad7f0606c4` |
+| `land-10_young` / `assets/creatures/land-10_young.webp` | `6a445d2ab0144d9fbf58172147a7f678eab9a369bfecc0d0e4a13d325e2460d8` | `260f87ef95b637f8dbbfb2bfc5031f60ed65c5b20cbe307bb15e6bf472b97d57` |
+| `sky-03_adult` / `assets/creatures/sky-03_adult.webp` | `d95c76857e3336aa2d5d018bc99fb6468f14e475bfd47a40a57d680dc3b8796b` | `100c2f91fc546c835f7366e0f2ffab12be59c35e827fbeaa2e8d701a304a489e` |
+| `tech-02_young` / `assets/creatures/tech-02_young.webp` | `8d1367f020f05313e0489c2f61e4cddc41910a85ebcfb5e99314835cd461faef` | `041afc91ae744945bdf5a936bc32a82e8d4e92b1d3fc42947f7fb49073377efa` |
+| `ms-2` / `assets/creatures/ms-2.webp` | `dfe949d266ac85662fb329071f130573f2ee23fe8c80476db1fa38ca0a57d414` | `cdab36e736a18d0ec2803c57a15f1361fd2a1b3f27f9e0a77e7811d1494645c0` |
+| `ocean-03_young` / `assets/creatures/ocean-03_young.webp` | `206ddcd09c4daaac132bb4b13764cf8bf6f9c56807ae7652afb35ac5b0606e82` | `52a42a5f9dc55a4ac94e723af7f3777f0e9612c7f17f389231f33d82778d7ca5` |
+| `fantasy-09_adult` / `assets/creatures/fantasy-09_adult.webp` | `e1713d95575efb0281f0215c60d63caf07958731480c190674941f01cafac67d` | `c7fa296d1ee47f8155b7453d9ca16c49f13b00890cdd4485a0f974674cd98e84` |
+| `fantasy-06_young` / `assets/creatures/fantasy-06_young.webp` | `4efce7edb38eb98bd7e37746a243c02676cc6049266a6587df9067fc15c5e4b0` | `41aa152587b23a0865523f1a7154b6b9f65c6013741709bf86d8f88403c62752` |
+| `prehistoric-04_young` / `assets/creatures/prehistoric-04_young.webp` | `ca7ef1ffe669b7c0132db6003088ef7f65190ab2b6caf2d74cbb06572293e3b8` | `031fb73f79b67bc2bf43360ce8fc75d7ce1ad790aa547d6e544f26c2c9eae652` |
+| `prehistoric-06_young` / `assets/creatures/prehistoric-06_young.webp` | `15f7d9884886cb69d2dce56cadff219566e235d1710c2e00a956c8ff3b572d9e` | `2b916b42ef9e33c229eab0f6be58518bb944a355342b75c457dbc5ad11d2f229` |
+
 
 2026-12-03 first-land attempt: `land-03_adult` generated locally with the same pinned Apache-2.0 components, then **rejected for wrong species / reference identity leakage**. It is not a shipped or pending candidate. PNG SHA `25140c3831cbfc85a6bbf27077bfa5b69490aabf390db355ad1ebe3d23f0d8d8`; rejected WebP SHA `351de3427c7b58a333332f189cb0f47b300b02ef10ffadadb22f5cc7db4f4bd2`. Images stay local; the public report contains metadata only. Public overview sheets display approved references and empty/rejected slots, not the failed output. Other five planned images were not generated. No new licence clearance/human approval is inferred.
 

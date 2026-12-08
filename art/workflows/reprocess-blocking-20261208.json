@@ -1,0 +1,283 @@
+{
+  "_note": "Blocking promotionReprocessChecklist reprocess (2026-12-08). Boxes are raw-PNG pixel coordinates [x0,y0,x1,y1]. The matte is first rebuilt from raw.png with scripts/art-qc.py (verified byte-identical to the reviewed QC WebP), then these ops, then art-qc fit_square_alpha/fit_prop and lossless WebP. Shapes and designs are untouched; no regeneration.",
+  "descriptions": {
+    "restore": "[restore, box, T(, warm, minRminusB)]: restore subject pixels from raw inside box where a tight border flood (distance<=T to the plate colour) does not reach; optional warm filter",
+    "fill": "[fill, box]: restore enclosed transparent holes inside box from raw",
+    "punch": "[punch, box, T]: make plate-white pixels (distance<=T, saturation<=20) inside box transparent",
+    "clear": "[clear, box, T]: make light floor-shadow pixels (min channel>=T) inside box transparent",
+    "grade": "[grade, box, params]: shift body hue/saturation/value inside the young hue window toward the adult figure medians (PIL HSV, feathered window)",
+    "green-connected": "matte: background = border-connected pixels with green dominance >= 40; edge ramp 20..60 with green despill; interior fully opaque"
+  },
+  "items": {
+    "sky-11_young": {
+      "checklist": "white-connected bit large left-forehead glare notch and tiny tail-base notch visible on dark bg; must reprocess cutout cleanly from raw.png and verify intact forehead & tail base on dark bg before promotion",
+      "rawPath": "art/raw/round31-20261207/sky-11_young/attempt-3/raw.png",
+      "rawSha256": "5c4b36f516b4db0744637467b4bc2a08321bea76bdb68989884e00b864459efd",
+      "reviewedWebpSha256": "df68dfde729ac4cd810b38311a892bc654dfa05903bff2d8da25f70a8ddebd97",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "restore",
+          [
+            200,
+            180,
+            660,
+            480
+          ],
+          6
+        ],
+        [
+          "restore",
+          [
+            640,
+            700,
+            800,
+            830
+          ],
+          6
+        ]
+      ],
+      "webpSha256": "264b338f2d0bfd7a03bb2eede20b34f78c08b1c784132cb349c950ac73314b54"
+    },
+    "fan-lantern": {
+      "checklist": "white-connected punched through bright white lantern cores (showing black holes on dark bg) and left 2 enclosed branch gaps; must restore warm glowing lantern cores from raw.png and verify on dark bg before promotion",
+      "rawPath": "art/raw/round22-20261207/fan-lantern/attempt-1/raw.png",
+      "rawSha256": "02f7767103f69673ae668e65ce063ed8dd307d35c31dbdab7b706eaa76e9c1a0",
+      "reviewedWebpSha256": "fbc5a543a01585ab421e3e3141cb064c96964be04bf8adf2a93983135d0ae15f",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "fill",
+          [
+            300,
+            490,
+            400,
+            570
+          ]
+        ],
+        [
+          "fill",
+          [
+            640,
+            490,
+            740,
+            570
+          ]
+        ],
+        [
+          "punch",
+          [
+            430,
+            430,
+            640,
+            500
+          ],
+          36
+        ]
+      ],
+      "webpSha256": "8173775655d8792a27e7ab0873b29be85b3b85e18a53c08fff5655ad7f0606c4"
+    },
+    "land-10_young": {
+      "checklist": "white-connected punched through pure-white V mark on black bear chest; must restore opaque white V from raw.png and verify on dark bg before promotion",
+      "rawPath": "art/raw/round26-20261207/land-10_young/attempt-2/raw.png",
+      "rawSha256": "6a445d2ab0144d9fbf58172147a7f678eab9a369bfecc0d0e4a13d325e2460d8",
+      "reviewedWebpSha256": "5528bedb54bf4aae54a57d55999380f03358b3f01d9acaeffa3dd803fda2fb64",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "fill",
+          [
+            340,
+            560,
+            600,
+            720
+          ]
+        ]
+      ],
+      "webpSha256": "260f87ef95b637f8dbbfb2bfc5031f60ed65c5b20cbe307bb15e6bf472b97d57"
+    },
+    "sky-03_adult": {
+      "checklist": "white-connected cutout forehead glare notch; must reprocess cleanly on dark bg before promotion",
+      "rawPath": "art/raw/round10-20261207/sky-03_adult/attempt-3/raw.png",
+      "rawSha256": "d95c76857e3336aa2d5d018bc99fb6468f14e475bfd47a40a57d680dc3b8796b",
+      "reviewedWebpSha256": "d7bb9c970d86dcab3e6a1597e6d3bf945706d158b7cb8438ed1bdfba8e55676f",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "restore",
+          [
+            300,
+            100,
+            540,
+            560
+          ],
+          6
+        ]
+      ],
+      "webpSha256": "100c2f91fc546c835f7366e0f2ffab12be59c35e827fbeaa2e8d701a304a489e"
+    },
+    "tech-02_young": {
+      "checklist": "white-connected bottom-24% shadow cleaner bit a horizontal strip across pale-grey lower belly; must reprocess cutout cleanly from raw.png and verify intact on dark bg before promotion",
+      "rawPath": "art/raw/round32-20261207/tech-02_young/attempt-2/raw.png",
+      "rawSha256": "8d1367f020f05313e0489c2f61e4cddc41910a85ebcfb5e99314835cd461faef",
+      "reviewedWebpSha256": "15f32c3b16a74efb2ea6d2950b3b3af486b89ab409433f78e62ea63cd67228b0",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "restore",
+          [
+            220,
+            700,
+            800,
+            790
+          ],
+          6
+        ]
+      ],
+      "webpSha256": "041afc91ae744945bdf5a936bc32a82e8d4e92b1d3fc42947f7fb49073377efa"
+    },
+    "ms-2": {
+      "checklist": "large enclosed white gaps between arched rainbow bridge railings visible on dark bg; must punch out cleanly and verify on dark bg before promotion",
+      "rawPath": "art/raw/round23-20261207/ms-2/attempt-1/raw.png",
+      "rawSha256": "dfe949d266ac85662fb329071f130573f2ee23fe8c80476db1fa38ca0a57d414",
+      "reviewedWebpSha256": "cf1416bc10072aa86f6619ccd6a1efdeb3c58ce3e683ce75f2e08f8b452c2c55",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "punch",
+          [
+            300,
+            370,
+            740,
+            600
+          ],
+          36
+        ]
+      ],
+      "webpSha256": "cdab36e736a18d0ec2803c57a15f1361fd2a1b3f27f9e0a77e7811d1494645c0"
+    },
+    "ocean-03_young": {
+      "checklist": "white-connected clipped left-eye sclera touching border and left pale pink floor shadow; must reprocess cutout cleanly from raw.png and verify on dark bg before promotion",
+      "rawPath": "art/raw/round27-20261207/ocean-03_young/attempt-2/raw.png",
+      "rawSha256": "206ddcd09c4daaac132bb4b13764cf8bf6f9c56807ae7652afb35ac5b0606e82",
+      "reviewedWebpSha256": "941d2186800316d69751a17becf624933d17a6a52cd00162f0b4daffa93f9d8b",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "restore",
+          [
+            220,
+            250,
+            360,
+            430
+          ],
+          4
+        ],
+        [
+          "clear",
+          [
+            300,
+            840,
+            660,
+            960
+          ],
+          150
+        ]
+      ],
+      "webpSha256": "52a42a5f9dc55a4ac94e723af7f3777f0e9612c7f17f389231f33d82778d7ca5"
+    },
+    "fantasy-09_adult": {
+      "checklist": "white-connected bottom-24% shadow cleaner bit into pale-cream front-right shin; must reprocess from raw.png and verify all 4 legs intact on dark bg before promotion",
+      "rawPath": "art/raw/round16-20261207/fantasy-09_adult/attempt-3/raw.png",
+      "rawSha256": "e1713d95575efb0281f0215c60d63caf07958731480c190674941f01cafac67d",
+      "reviewedWebpSha256": "484abe2abdb5e5a38de4f01a5e9aa9a3a6166a36126c931a1725c35b9c886758",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "restore",
+          [
+            280,
+            700,
+            800,
+            880
+          ],
+          6,
+          "warm",
+          12
+        ]
+      ],
+      "webpSha256": "c7fa296d1ee47f8155b7453d9ca16c49f13b00890cdd4485a0f974674cd98e84"
+    },
+    "fantasy-06_young": {
+      "checklist": "green-screen distance cutout made lower body and tail semi-transparent on dark bg; must reprocess solid opaque cutout from attempt-3/raw.png and verify opaque white-cloud + pastel-blue on dark bg before promotion",
+      "rawPath": "art/raw/round37-20261207/fantasy-06_young/attempt-3/raw.png",
+      "rawSha256": "4efce7edb38eb98bd7e37746a243c02676cc6049266a6587df9067fc15c5e4b0",
+      "reviewedWebpSha256": "902ca51b537a1d82ecaf08b614173142b4c517b95fb488339ff4a6a47ef6854f",
+      "matte": "green-connected",
+      "ops": [],
+      "webpSha256": "41aa152587b23a0865523f1a7154b6b9f65c6013741709bf86d8f88403c62752"
+    },
+    "prehistoric-04_young": {
+      "checklist": "Body hue shifted from adult warm olive-brown to greener olive; must grade body back to adult warm brown while preserving terracotta-brown shell plates and verify side-by-side with adult on dark bg before promotion (fallback: low-weight adult ReferenceLatent regen)",
+      "rawPath": "art/raw/round39-20261207/prehistoric-04_young/attempt-2/raw.png",
+      "rawSha256": "ca7ef1ffe669b7c0132db6003088ef7f65190ab2b6caf2d74cbb06572293e3b8",
+      "reviewedWebpSha256": "97080310e33a2d80f1db145b10311aa0bf276a93f7c2f1593886ba4684c023a8",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "grade",
+          [
+            0,
+            0,
+            1024,
+            1024
+          ],
+          {
+            "minSat": 60,
+            "youngHueWindow": [
+              26,
+              46
+            ],
+            "adultHueWindow": [
+              20,
+              32
+            ],
+            "adultFigure": "assets/creatures/prehistoric-04_adult.webp"
+          }
+        ]
+      ],
+      "webpSha256": "031fb73f79b67bc2bf43360ce8fc75d7ce1ad790aa547d6e544f26c2c9eae652"
+    },
+    "prehistoric-06_young": {
+      "checklist": "Body hue shifted from adult warm brown to olive-green; must grade body back to adult warm brown while preserving cream frill dots and verify side-by-side with adult on dark bg before promotion (fallback: low-weight adult ReferenceLatent regen)",
+      "rawPath": "art/raw/round39-20261207/prehistoric-06_young/attempt-1/raw.png",
+      "rawSha256": "15f7d9884886cb69d2dce56cadff219566e235d1710c2e00a956c8ff3b572d9e",
+      "reviewedWebpSha256": "282911482c82ad32c06a567ffcce20c1fee74cc70d79b0405c45d05251ffe6ef",
+      "matte": "white-connected",
+      "ops": [
+        [
+          "grade",
+          [
+            0,
+            0,
+            1024,
+            1024
+          ],
+          {
+            "minSat": 60,
+            "youngHueWindow": [
+              24,
+              42
+            ],
+            "adultHueWindow": [
+              20,
+              32
+            ],
+            "adultFigure": "assets/creatures/prehistoric-06_adult.webp"
+          }
+        ]
+      ],
+      "webpSha256": "2b916b42ef9e33c229eab0f6be58518bb944a355342b75c457dbc5ad11d2f229"
+    }
+  }
+}
