@@ -12,6 +12,7 @@
 //   - 冪等：append 回應遺失但實際成功 → 下次讀到同 id 同內容 → 視為一致，不會重複新增
 //   - 雲端確認寫入成功前，不把資料標成「已同步」
 import { entityHash } from '../core/ids.js';
+import { scoreRevisionView } from '../core/score-revisions.js';
 import { SYNC_TABLES, toRow } from './schema.js';
 
 export class SyncError extends Error {
@@ -194,7 +195,8 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
                 }
             }
         }
-        stats.conflicts = conflicts.length;
+        stats.revisionIssues = scoreRevisionView(await local.list('events')).issues;
+        stats.conflicts = conflicts.length + stats.revisionIssues.length;
         const confirmed = await local.getState();
         stats.decisions = stats.decisions.filter(d => !skippedKeys.has(d.key) && confirmed.get(d.key)?.hash === hashOrNull(d.after)).slice(-30);
         await local.setConflicts(conflicts);

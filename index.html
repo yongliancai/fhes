@@ -497,6 +497,7 @@
                 <button class="nav-tab" data-tab="history">歷史</button>
             </div>
             <div class="phase-score-actions"><button id="open-score-btn" class="btn btn-primary">＋ 加扣分（個人／小隊／全體）</button></div>
+            <div id="score-revision-warning" class="hw-banner teacher" role="alert" hidden></div>
             <div id="students-tab" class="tab-content active card">
                 <div class="class-toolbar" id="class-toolbar">
                     <button id="undo-btn" class="btn btn-secondary">↶ 復原上一筆</button>
@@ -747,10 +748,11 @@
         import { localDate, localTime, localDateTime, addDays, mdLabel, stampForFile } from './src/core/dates.js';
         import { uid } from './src/core/ids.js';
         import { entityHash } from './src/core/ids.js';
+        import { scoreRevisionView, assertScoreRevisions } from './src/core/score-revisions.js';
         import { planScoreBatch, batchEvents, editableScore, scoreValue, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
         import { initScoreUI } from './src/ui/score-ui.js';
         import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
-        import { canUpgradeRedeemDefaults, upgradeRedeemDefaults } from './src/core/classes.js';
+        import { planRedeemIncrease, applyRedeemIncrease, redeemPriceApplied } from './src/core/classes.js';
         import { isCounted, effDate, byEffTs, applyTo, applyEventToTotals, normalizeEvent } from './src/core/score.js';
         import { SESSIONS, DEFAULT_SESSION_TIMES, ensureClassDefaults, newClassObj as coreNewClassObj, sessionAt } from './src/core/classes.js';
         import { convertV4 as coreConvertV4, parseBackup as coreParseBackup, buildBackup as coreBuildBackup, BACKUP_TABLES, buildLegacyV51Backup } from './src/core/backup.js';
@@ -856,7 +858,7 @@
             totals.clear(); groupTotals.clear(); eventById.clear();
             S.events.sort((a, b) => a.ts - b.ts);
             S.events.forEach(e => eventById.set(e.id, e));
-            [...S.events].sort(byEffTs).forEach(applyToTotals);
+            scoreRevisionView(S.events).events.sort(byEffTs).forEach(applyToTotals);
         };
         const getTotal = (sid) => totals.get(sid) || { score: 0, heart: 0, earned: 0 };
         const getGroupTotal = (classId, g) => groupTotals.get(`${classId}|${g}`) || 0;
@@ -877,8 +879,13 @@
 
         /** 名單或班級設定變動：更新 updatedAt 並存檔 */
         const saveClass = async (c, studentsToSave = []) => {
-            c.updatedAt = Date.now();
-            await dbWrite({ classes: [c], ...(studentsToSave.length ? { students: studentsToSave } : {}) });
+            const tx = idb.transaction(studentsToSave.length ? ['classes', 'students'] : ['classes'], 'readwrite'); const done = txDone(tx);
+            const saved = await reqP(tx.objectStore('classes').get(c.id));
+            // A stale tab editing other settings cannot erase a completed price upgrade.
+            const next = { ...c, ...(saved && redeemPriceApplied(saved) && !redeemPriceApplied(c) ? { redeemItems: saved.redeemItems, redeemPriceUpgrade: saved.redeemPriceUpgrade } : {}), updatedAt: Date.now() };
+            tx.objectStore('classes').put(next);
+            studentsToSave.forEach(s => tx.objectStore('students').put(s));
+            await done; Object.assign(c, next);
             afterDataChange();
         };
 
@@ -906,6 +913,7 @@
             try {
                 const [events, classes, students] = await Promise.all(['events', 'classes', 'students'].map(t => reqP(tx.objectStore(t).getAll())));
                 const changes = build({ events, classes, students });
+                for (const classId of new Set(changes.added.map(e => e.classId))) assertScoreRevisions(events, classId);
                 for (const e of [...changes.originals, ...changes.added]) tx.objectStore('events').put(e);
                 await done;
                 S.events = events.filter(e => !changes.originals.some(x => x.id === e.id)).concat(changes.originals, changes.added);
@@ -982,6 +990,9 @@
         };
         const renderCurrentTab = () => {
             const c = getCurrentClass(); if (!c) return;
+            const issues = scoreRevisionView(S.events).issues.filter(i => i.classId === c.id);
+            $('score-revision-warning').hidden = !issues.length;
+            $('score-revision-warning').textContent = issues.length ? `分數更正鏈需處理：${issues.map(i => `${targetName(i)}，${i.id} ← ${i.sourceId}，改前 ${i.expected}／來源現值 ${i.actual}：${i.reason}`).join('；')}。不一致後續暫不計分／XP，所有原始事件仍保留；本班分數操作與發布暫停，請先備份並恢復一致來源版本。` : '';
             ({ students: renderStudentsTab, groups: renderGroupsTab, leaderboard: renderLeaderboardTab, history: renderHistoryTab, homework: (cc) => HW.render(cc), collection: (cc) => COL.render(cc) }[currentTab] || (() => {}))(c);
         };
 
@@ -1249,6 +1260,7 @@
         /** 加分（含手動調整）。等級、徽章依「累計獲得」，兌換不會降級 */
         const changeStudent = async (sid, kind, delta, reason = '', opts = {}) => {
             const c = getCurrentClass(); const s = studentById(sid); if (!c || !s) return;
+            if (kind === 'score') { try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; } }
             const before = getTotal(sid).earned;
             await addEvents([makeEvent({ classId: c.id, targetId: sid, kind, delta, reason, redeem: !!opts.redeem })]);
             const after = getTotal(sid).earned;
@@ -1328,6 +1340,7 @@
         /** 兌換：從兌換清單扣加分（redeem:true），餘額不足不能換；不影響累計獲得 */
         const openRedeem = async (sid) => {
             const c = getCurrentClass(); const s = studentById(sid); if (!c || !s) return;
+            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             const avail = getTotal(sid).score;
             const items = (c.redeemItems || []).map(it => ({
                 label: it.name, small: `${it.cost} 分`, value: { name: it.name, cost: it.cost },
@@ -1384,6 +1397,7 @@
             reason, undoOf: e.id, batchId: e.batchId ? `undo-${e.batchId}` : null, session: e.session, redeem: e.redeem });
         const undoLast = async () => {
             const c = getCurrentClass(); if (!c) return;
+            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             const list = lastUndoable(c); if (!list) return;
             if (!confirm(`復原這一筆？\n${describeEvents(list)}\n\n原紀錄會保留並標記「已復原」。`)) return;
             if (list.every(editableScore)) {
@@ -1624,11 +1638,26 @@
             $('labels-clear').replaceChildren(...(c.clearReasons || []).map(labelRow));
             $('labels-redeem').replaceChildren(...(c.redeemItems || []).map(redeemRow));
             $('upgrade-redeem-defaults')?.remove();
-            if (canUpgradeRedeemDefaults(c)) $('labels-redeem').after(h('button', { id: 'upgrade-redeem-defaults', class: 'btn btn-secondary', text: '將完整舊預設四項各提高 30 分', onclick: () => {
-                if (!confirm('目前四項與舊預設完全相同，但無法辨識是否曾自訂。確定要改為 40／50／45／40 分？歷史成交不變，按儲存才套用。')) return;
-                const copy = { redeemItems: c.redeemItems.map(it => ({ ...it })) }; upgradeRedeemDefaults(copy);
-                $('labels-redeem').replaceChildren(...copy.redeemItems.map(redeemRow));
-                $('upgrade-redeem-defaults').remove();
+            $('redeem-price-upgrade-status')?.remove();
+            if (redeemPriceApplied(c)) $('labels-redeem').after(h('p', { id: 'redeem-price-upgrade-status', class: 'muted', text: '本班已有加價後清單／完成記號，不會再次 +30；仍可正常編輯個別固定品項。' }));
+            if (!redeemPriceApplied(c)) $('labels-redeem').after(h('button', { id: 'upgrade-redeem-defaults', class: 'btn btn-secondary', text: '現有全部固定項目各 +30（本班一次）', onclick: async e => {
+                const button = e.currentTarget;
+                if (button.disabled) return;
+                try {
+                    const draft = [...$('labels-redeem').querySelectorAll('.label-row')].map(row => ({ name: row.querySelector('.ri-name').value.trim(), cost: Number(row.querySelector('.ri-cost').value) }));
+                    if (entityHash(draft) !== entityHash(c.redeemItems.map(it => ({ name: it.name, cost: it.cost })))) throw new Error('請先儲存目前編輯的固定清單，再重新開啟加價預覽。');
+                    const plan = planRedeemIncrease(c);
+                    if (!confirm(`${c.name}：現有全部固定項目各 +30，本班只套用一次。\n${plan.items.map(it => `${it.name}：${it.cost} → ${it.next} 分`).join('\n')}\n共 ${plan.items.length} 項；歷史成交與現場自填品項不改。確定套用？`)) return;
+                    button.disabled = true;
+                    const tx = idb.transaction('classes', 'readwrite'); const done = txDone(tx);
+                    try {
+                        const fresh = await reqP(tx.objectStore('classes').get(plan.classId));
+                        const next = applyRedeemIncrease(fresh, plan, Date.now());
+                        tx.objectStore('classes').put(next); await done;
+                        S.classes = S.classes.map(x => x.id === next.id ? next : x);
+                    } catch (err) { try { tx.abort(); } catch { /* completed */ } await done.catch(() => {}); throw err; }
+                    afterDataChange(); hideModal('labels-modal'); renderDashboard(); notify('本班全部固定項目已各 +30，之後不會重加');
+                } catch (err) { alert(err.message); button.disabled = false; }
             } }));
             const st = c.sessionTimes || DEFAULT_SESSION_TIMES;
             [$('sess-m-from').value, $('sess-m-to').value] = st['早自修'] || ['', ''];
@@ -1660,6 +1689,7 @@
 
         const changeGroup = async (g, delta, reason = '') => {
             const c = getCurrentClass(); if (!c) return;
+            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             await addEvents([makeEvent({ classId: c.id, targetType: 'group', targetId: g, kind: 'score', delta, reason })]);
             const col = document.querySelector(`.group-column[data-group-id="${g}"]`);
             if (col) { col.querySelector('.group-score').textContent = getGroupTotal(c.id, g); col.querySelector('.group-xp').textContent = `XP ${xpOf(xpLedger(S.events, S.xpEvents), 'group', groupKey(c.id, g))}`; showScoreFeedback(col, delta); }
@@ -1686,7 +1716,7 @@
             const stu = (id) => students[id] || (students[id] = { scoreDelta: 0, heartDelta: 0, scoreByReason: {}, heartByReason: {},
                 heartBySession: Object.fromEntries(SESSIONS.map(k => [k, 0])), scoreTotal: 0, earnedTotal: 0, heartTotal: 0 });
             studentsOf(classId).forEach(s => stu(s.id));
-            const evs = S.events.filter(e => e.classId === classId && isCounted(e) && effDate(e) <= date).sort(byEffTs);
+            const evs = scoreRevisionView(S.events).events.filter(e => e.classId === classId && isCounted(e) && effDate(e) <= date).sort(byEffTs);
             for (const e of evs) {
                 const today = effDate(e) === date;
                 if (e.targetType === 'group') {
@@ -1727,13 +1757,15 @@
         const autoSettle = async () => {
             const today = localDate(); const yesterday = addDays(today, -1);
             const created = [];
+            const blocked = new Set(scoreRevisionView(S.events).issues.map(i => i.classId));
             for (const c of aliveClasses()) {
+                if (blocked.has(c.id)) continue;
                 const dates = new Set(S.events.filter(e => e.classId === c.id && e.date < today).map(e => e.date));
                 [...dates].sort().forEach(d => { if (!getSnapshot(c.id, d)) created.push(computeSnapshot(c.id, d)); });
             }
             await saveSnapshots(created);
             const map = { ...(S.meta.lastSettledDate || {}) };
-            aliveClasses().forEach(c => { if (!map[c.id] || map[c.id] < yesterday) map[c.id] = yesterday; });
+            aliveClasses().filter(c => !blocked.has(c.id)).forEach(c => { if (!map[c.id] || map[c.id] < yesterday) map[c.id] = yesterday; });
             await setMeta('lastSettledDate', map);
             if (created.length) {
                 const days = [...new Set(created.map(s => s.date))].sort();
@@ -1743,6 +1775,7 @@
         };
         const settleToday = async () => {
             const c = getCurrentClass(); if (!c) return;
+            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             const today = localDate();
             const sn = computeSnapshot(c.id, today);
             const existed = !!getSnapshot(c.id, today);

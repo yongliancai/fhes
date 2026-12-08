@@ -2,6 +2,7 @@
 // - 教師工作階段（Bearer）只放在這個閉包的記憶體裡；不寫入任何儲存空間、不放網址、不記錄。
 // - 只送出投影（每生最小資料），絕不送 Google access token、試算表 ID 或全班原始資料。
 import { buildClassProjection, projectionHash, validateProjection } from '../core/student-projection.js';
+import { assertScoreRevisions } from '../core/score-revisions.js';
 
 export class StudentApiError extends Error {
     constructor(status, code, message, body = null) { super(message); this.status = status; this.code = code; this.body = body; }
@@ -94,6 +95,7 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
          * 回傳伺服器回應；409 stale 時丟出 StudentApiError（body.currentVersion）。
          */
         async publish(data, { today, nameMode, overrideVersion, inboxSeq = 0 } = {}) {
+            assertScoreRevisions(data.events || [], data.cls.id);
             const projection = buildClassProjection(data, { today, nameMode });
             const errors = validateProjection(projection);
             if (errors.length) throw new StudentApiError(0, 'invalid_projection', `資料檢查沒有通過：${errors.slice(0, 3).join('、')}`);

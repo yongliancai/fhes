@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { planScoreBatch, batchEvents, reviseScoreEvent, undoScoreBatch, editableScore } from '../src/core/score-operations.js';
 import { computeTotals } from '../src/core/score.js';
 import { xpLedger, sumXp } from '../src/core/xp.js';
-import { newClassObj, ensureClassDefaults, LEGACY_REDEEM_ITEMS, upgradeRedeemDefaults } from '../src/core/classes.js';
+import { newClassObj, ensureClassDefaults, LEGACY_REDEEM_ITEMS, planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
 const cls = { id: 'c', groupCount: 2 };
 const students = [{ id: 's1', classId: 'c', seat: 1, name: '合成01', group: 1 }, { id: 's2', classId: 'c', seat: 2, name: '合成02', group: 2 }];
 let seq = 0;
@@ -57,10 +57,11 @@ test('new redemption defaults; old lists and transactions remain unchanged; expl
     const old = { redeemItems: structuredClone(LEGACY_REDEEM_ITEMS) };
     ensureClassDefaults(old);
     assert.deepEqual(old.redeemItems.map(x => x.cost), [10, 20, 15, 10]);
-    assert.equal(upgradeRedeemDefaults(old), true);
-    assert.equal(upgradeRedeemDefaults(old), false);
+    const upgraded = applyRedeemIncrease(old, planRedeemIncrease(old), 123);
+    assert.deepEqual(upgraded.redeemItems.map(x => x.cost), [40, 50, 45, 40]);
+    assert.throws(() => planRedeemIncrease(upgraded));
     const custom = { redeemItems: [{ name: '自訂', cost: 12 }] };
-    assert.equal(upgradeRedeemDefaults(custom), false);
+    assert.equal(applyRedeemIncrease(custom, planRedeemIncrease(custom), 123).redeemItems[0].cost, 42);
     assert.equal(custom.redeemItems[0].cost, 12);
 });
 test('correction chains keep original XP period and undo once; simultaneous revisions share one event ID', () => {

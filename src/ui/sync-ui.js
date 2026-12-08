@@ -2,11 +2,12 @@
 // 取代 v5 的 Firebase 設定畫面。舊的 Firebase 遠端資料不會被讀取、修改或刪除。
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
+import { scoreRevisionView } from '../core/score-revisions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
 import { SYNC_TABLES } from '../sync/schema.js';
-import { scheduledSlots, nextScheduledSlot, completeScheduledSlots } from '../core/sync-schedule.js';
+import { scheduledSlots, completeScheduledSlots, deferScheduledSync, scheduledRetryReady, scheduleText } from '../core/sync-schedule.js';
 
 const TABLE_LABEL = { classes: '班級', students: '學生', events: '加扣分紀錄', dailySnapshots: '每日結算', hwAssignments: '作業', hwEvents: '作業紀錄', xpEvents: 'XP', specialItems: '特殊收藏', grants: '收藏', settings: '設定', syncMeta: '裝置' };
 const LEGACY_FB_KEY = 'classroomPowerhouse_fbConfig';
@@ -85,7 +86,7 @@ export const initSyncUI = (app) => {
             if (app.$(b)) app.$(b).dataset.state = kind;
         }
         const next = app.$('overview-next-sync');
-        if (next) next.textContent = cfg().spreadsheetId ? `下次台北 ${app.localDateTime(nextScheduledSlot(Date.now(), cfg().dailySchedule?.completedThrough))} · 待補 ${scheduledSlots(cfg().dailySchedule, Date.now()).length} 時段` : '連線試算表後，每日台北 07:00／16:00';
+        if (next) next.textContent = cfg().spreadsheetId ? scheduleText({ schedule: cfg().dailySchedule, now: Date.now(), connected: !!auth?.isConnected(), online: navigator.onLine, format: app.localDateTime }) : '連線試算表後，開頁期間每日台北 07:00／16:00';
         if (modal.el.classList.contains('visible')) renderModal();
         renderBanner();
     };
@@ -112,6 +113,8 @@ export const initSyncUI = (app) => {
         const pend = engine ? await engine.pending() : 0;
         status.pending = pend;
         const conflicts = (S.meta.syncConflicts || []).length;
+        const revisionIssues = scoreRevisionView(S.events).issues;
+        if (revisionIssues.length) return setStatus('warn', `分數更正鏈需處理 ${revisionIssues.length} 筆（查看同步詳情）`);
         if (!c.spreadsheetId) return setStatus('local', '僅存本機');
         if (!navigator.locks) return setStatus('warn', '瀏覽器不支援跨分頁同步鎖，請更新瀏覽器後同步');
         if (conflicts) return setStatus('warn', `⚠ 同步衝突 ${conflicts} 筆`);
@@ -147,7 +150,8 @@ export const initSyncUI = (app) => {
             const r = await engine.sync({ resolutions: taken });
             attempt = 0;
             const clean = !r.conflicts && !r.raced && !r.badRows;
-            await saveCfg({ ...(clean ? { lastSyncAt: Date.now() } : {}), lastError: null, lastStats: r, decisions: [...(cfg().decisions || []), ...(r.decisions || [])].slice(-30), dailySchedule: completeScheduledSlots(cfg().dailySchedule, due, r, Date.now()) });
+            const dailySchedule = clean ? { ...completeScheduledSlots(cfg().dailySchedule, due, r, Date.now()), retryAt: null, retryAttempt: 0, retryReason: null } : deferScheduledSync(cfg().dailySchedule, r, Date.now());
+            await saveCfg({ ...(clean ? { lastSyncAt: Date.now() } : {}), lastError: null, lastStats: r, decisions: [...(cfg().decisions || []), ...(r.decisions || [])].slice(-30), dailySchedule });
             if (r.pulled) await app.onRemoteChange();
             if (manual) app.notify(`同步完成：上傳 ${r.pushed}、下載 ${r.pulled}${r.conflicts ? `、衝突 ${r.conflicts}` : ''}${r.raced ? `、${r.raced} 筆稍後重試` : ''}`, 3500);
             if (r.badRows || r.duplicates) app.notify(`試算表中有 ${r.badRows} 列無法讀取、${r.duplicates} 列重複，已略過（請勿手動修改 A–G 欄）`, 6000);
@@ -156,7 +160,7 @@ export const initSyncUI = (app) => {
         } catch (err) {
             taken.forEach(r => { if (!queuedResolutions.has(r.key)) queuedResolutions.set(r.key, r); });   // 失敗就放回去，下次再套用
             const e = asSyncError(err);
-            await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() } });
+            await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() }, dailySchedule: deferScheduledSync(cfg().dailySchedule, {}, Date.now()) });
             if (e.kind === 'auth') auth.invalidate();
             if (e.retryable) { const wait = backoffMs(attempt++); timer = setTimeout(() => runSync(), wait); setStatus('pending', `${e.message}（${Math.round(wait / 1000)} 秒後重試）`); }
             else setStatus('error', e.message);
@@ -179,6 +183,7 @@ export const initSyncUI = (app) => {
             await loadSyncState();
             buildEngine();
             if (!cfg().dailySchedule) await saveCfg({ dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
+            if (!options.manual && !options.resolutions?.length && !scheduledRetryReady(cfg().dailySchedule, Date.now())) { await refreshIdle(); return null; }
             if (options.daily && !scheduledSlots(cfg().dailySchedule, Date.now()).length) return null;
             return runUnlocked(options);
         };
@@ -211,7 +216,7 @@ export const initSyncUI = (app) => {
         const saved = await app.readMeta?.('sync');
         if (saved) S.meta.sync = saved;
         await refreshIdle();
-        if (scheduledSlots(cfg().dailySchedule, Date.now()).length && auth?.isConnected() && navigator.onLine) await runSync({ daily: true });
+        if (scheduledSlots(cfg().dailySchedule, Date.now()).length && scheduledRetryReady(cfg().dailySchedule, Date.now()) && auth?.isConnected() && navigator.onLine) await runSync({ daily: true });
     };
 
     // ------------------------------------------------------------ 連線與試算表
@@ -356,13 +361,14 @@ export const initSyncUI = (app) => {
                 h('li', { text: `狀態：${status.text}` }),
                 h('li', { text: `待同步：${status.pending} 筆（存在本機，不會遺失）` }),
                 h('li', { text: `上次同步：${c.lastSyncAt ? app.localDateTime(c.lastSyncAt) : '—'}` }),
-                h('li', { id: 'sync-next-slot', text: `下次預定（台北）：${app.localDateTime(nextScheduledSlot(Date.now(), c.dailySchedule?.completedThrough))}` }),
+                h('li', { id: 'sync-next-slot', text: scheduleText({ schedule: c.dailySchedule, now: Date.now(), connected, online: navigator.onLine, format: app.localDateTime }) }),
                 h('li', { id: 'sync-due-slots', text: `待補時段：${scheduledSlots(c.dailySchedule, Date.now()).map(app.localDateTime).join('、') || '無'}（頁面開著、網路和授權可用時執行）` }),
                 h('li', { text: `Google 授權：${connected ? `有效至 ${app.localDateTime(auth.expiresAt())}` : '需重新連線；未授權不會執行同步'}` }),
                 c.dailySchedule?.lastCompletedAt ? h('li', { id: 'sync-slot-receipt', text: `時段收據：${(c.dailySchedule.lastSlots || []).map(app.localDateTime).join('、')}，完成 ${app.localDateTime(c.dailySchedule.lastCompletedAt)}` }) : null,
                 c.lastError ? h('li', { class: 'warn', text: `上次錯誤：${c.lastError.message}（${app.localDateTime(c.lastError.at)}）` }) : null,
                 c.lastStats ? h('li', { class: 'muted', text: `上次結果：上傳 ${c.lastStats.pushed}、下載 ${c.lastStats.pulled}、衝突 ${c.lastStats.conflicts}` }) : null),
             h('section', { id: 'sync-student-channel' }, h('h4', { text: '學生系統發布 · 獨立管道' }), h('p', { text: app.studentStatus?.() || '請從班級的「學生系統」查看發布版本；試算表同步不會自動發布。' })),
+            scoreRevisionView(S.events).issues.length ? h('section', { id: 'sync-revision-issues', role: 'alert' }, h('h3', { text: '分數更正鏈需處理' }), h('p', { text: '以下後續版本無法驗證，暫不計入分數／XP，也不會發布。本班其他分數操作暫停。所有事件保留，請先下載備份，從原裝置或合成備份核對一致來源後再同步；不會自動刪除或猜選。' }), h('ul', {}, scoreRevisionView(S.events).issues.map(i => h('li', { text: `班級 ${i.classId}／對象 ${i.targetId}：${i.id} ← ${i.sourceId}；改前 ${i.expected}，來源現值 ${i.actual}；${i.reason}` })))) : null,
             h('details', {}, h('summary', { text: '裝置與主要電腦' }),
                 h('p', { text: `這台：${S.meta.deviceName || '尚未命名'}（${app.deviceId()}）。主要電腦：${S.meta.primaryDevice ? `${S.meta.primaryDevice.name}，指派 ${app.localDateTime(S.meta.primaryDevice.assignedAt)}` : '尚未指派；有疑義時由老師比較並確認'}` }),
                 h('label', {}, '這台電腦名稱 ', h('input', { id: 'sync-device-name', maxlength: 40, value: S.meta.deviceName || '' })),

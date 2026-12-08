@@ -1,6 +1,7 @@
 // Teacher score operations. Original events stay intact; undoOf entries compensate them.
 import { isCounted, computeTotals, effTs } from './score.js';
 import { entityHash } from './ids.js';
+import { scoreRevisionStamp, assertScoreRevisions } from './score-revisions.js';
 
 export const scoreValue = e => e.correction && e.undoOf ? e.correction.to : e.delta;
 export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
@@ -14,6 +15,7 @@ export const scoreTargets = (cls, students, scope, targetId) => {
     return chosen.map(id => ({ targetType: personal ? 'student' : 'group', targetId: id }));
 };
 export const planScoreBatch = ({ cls, students, events, scope, targetId, amount, direction, reason = '' }) => {
+    assertScoreRevisions(events, cls?.id);
     if (!Number.isSafeInteger(amount) || amount <= 0 || ![1, -1].includes(direction)) throw new Error('固定量請輸入安全範圍內的正整數。');
     const targets = scoreTargets(cls, students, scope, targetId);
     if (!Number.isSafeInteger(amount * targets.length)) throw new Error('總影響超出安全整數範圍。');
@@ -37,7 +39,7 @@ export const reviseScoreEvent = (event, { delta = null, reason, now, date, sessi
     if (!reason?.trim()) throw new Error('請填寫更正或撤銷原因。');
     if (delta !== null && (!Number.isSafeInteger(delta) || delta === 0)) throw new Error('更正分數請輸入不為零的安全整數。');
     const original = { ...event, undone: true, updatedAt: now };
-    const audit = { from: scoreValue(event), to: delta ?? 0, reason: reason.trim(), at: now, xpAt: event.correction?.xpAt ?? effTs(event) };
+    const audit = { from: scoreValue(event), to: delta ?? 0, reason: reason.trim(), at: now, xpAt: event.correction?.xpAt ?? effTs(event), sourceHash: scoreRevisionStamp(event) };
     const common = { classId: event.classId, targetType: event.targetType, targetId: event.targetId, kind: 'score', ts: now, date, session, status: 'confirmed', recordedBy: 'teacher', xpv: event.xpv, xpGroup: event.xpGroup ?? null, batchId: event.batchId, redeem: !!event.redeem, undone: false };
     // The same source always has the same correction ID. Offline concurrent revisions
     // meet at the existing row conflict mechanism, rather than reversing the source twice.
@@ -46,6 +48,7 @@ export const reviseScoreEvent = (event, { delta = null, reason, now, date, sessi
     return { originals: [original], added: [reverse] };
 };
 export const undoScoreBatch = (events, classId, batchId, options) => {
+    assertScoreRevisions(events, classId);
     const active = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
     if (!active.length) throw new Error('此批次沒有尚未復原的成員。');
     const changes = active.map(e => reviseScoreEvent(e, { ...options, delta: null }));

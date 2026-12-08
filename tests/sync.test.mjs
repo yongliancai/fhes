@@ -50,6 +50,28 @@ test('offline devices correcting the same older score conflict on one stable com
     assert.equal((await B.engine.sync()).pushed, 0);
 });
 
+test('Reviewer exact race: A edits twice, B revokes offline and chooses B; A descendant is retained as needs attention', async () => {
+    const original = event('e1', 4);
+    const { A, B } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    const change = (dev, id, delta, now) => {
+        const c = reviseScoreEvent(dev.local.get('events', id), { delta, reason: '合成競爭更正', now, date: '2026-12-08', session: '其他' });
+        [...c.originals, ...c.added].forEach(e => dev.local.put('events', e));
+    };
+    change(A, 'e1', 6, 2000); change(A, 'fix|e1', 5, 3000); change(B, 'e1', null, 4000);
+    await A.engine.sync(); await B.engine.sync();
+    const [cf] = await B.local.getConflicts();
+    const result = await B.engine.sync({ resolutions: [{ key: cf.key, use: 'local' }] });
+    assert.equal(result.revisionIssues.length, 1);
+    assert.equal(result.conflicts, 1, 'unresolved chain must not acknowledge scheduled success');
+    assert.equal(result.revisionIssues[0].id, 'fix|fix|e1');
+    const events = B.local.all('events');
+    assert.equal(events.find(e => e.id === 'fix|fix|e1').correction.to, 5, 'other-device descendant is not deleted/rewritten');
+    assert.equal(computeTotals(events).totals.get('s1').score, 0);
+    assert.equal(sumXp(xpLedger(events)).cls.get('c1') || 0, 0);
+    assert.equal((await B.engine.sync()).revisionIssues.length, 1, 'no-op sync cannot hide the warning');
+});
+
 test('primary assignment needs a confirmed common setting; safe one-sided changes get a receipt, two-sided changes stop', async () => {
     const { A, B } = await setup({ students: [student('s1', '合成甲', 1)], settings: [{ id: 'primaryDevice', value: { id: 'devA', name: '合成教室電腦', assignedAt: 1 } }] });
     await A.engine.sync(); await B.engine.sync();

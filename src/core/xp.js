@@ -7,6 +7,7 @@
 //   - 誤操作被復原/撤銷（undone / revoked）→ 該筆不再產生 XP（等於沖銷），已取得的收藏不受影響
 // 來源二：xpEvents（老師頒發的全班/小組 XP、作業全班交齊獎勵），voided=true 不計
 import { isCounted, effTs } from './score.js';
+import { scoreRevisionView } from './score-revisions.js';
 
 export const XP_VERSION = 1;
 export const groupKey = (classId, g) => `${classId}|${g}`;
@@ -31,8 +32,7 @@ export const xpEntriesOfManual = (x) => {
 
 /** 全部分錄（依時間） */
 export const xpLedger = (events, xpEvents = []) => {
-    const superseded = new Set(events.filter(e => e.correction && e.undoOf && isCounted(e)).map(e => e.undoOf));
-    return [...events.flatMap(e => xpEntriesOfEvent(superseded.has(e.id) ? { ...e, undone: true } : e)), ...xpEvents.flatMap(xpEntriesOfManual)].sort((a, b) => a.ts - b.ts);
+    return [...scoreRevisionView(events).xpEvents.flatMap(xpEntriesOfEvent), ...xpEvents.flatMap(xpEntriesOfManual)].sort((a, b) => a.ts - b.ts);
 };
 
 /** 加總：{ group: Map(key→xp), cls: Map(classId→xp) }；since：只算某時間之後（獎勵期間） */

@@ -1,4 +1,50 @@
-# Teacher workbench phase 1 (2026-12-08)
+# 老師工作台第一期：繁中合成試用指南（2026-12-08 審查修正）
+
+本指南只供本機、假 Google 授權與合成學生試用。第一期包含總覽、加扣分／更正、固定兌換清單各 +30、試算表開頁期間同步；沒有第二期收藏、100 次進化或正式部署。
+
+## 開始與裝置版本
+
+1. 在本工作區執行 `npm ci`，接著 `node scripts/teacher-phase1-demo.mjs`。會開啟全新暫存 Edge／Chrome、12 位合成學生與記憶體試算表，外部資料服務被阻擋，正式學生 API 已清空。請勿改成真實 Google 登入或貼正式試算表。
+2. **所有老師裝置須一起升級；不可用舊版接同一份試算表。** 舊版不理解更正鏈與新 XP 投影，不能把舊版顯示的 XP 當驗收依據。多人／多裝置試用請使用同版本的假授權與合成副本。
+3. 關閉瀏覽器或在終端按 Ctrl+C 可結束。暫存資料不會放進一般瀏覽器帳號。需要保留試用狀態時，先從「管理與備份」匯出合成備份。
+
+## 路徑一：今日總覽與正常入口
+
+選班級，確認今日操作、小隊分數與待處理；試按 +1，再開「學生與提醒」「作業與待處理」「排名與紀錄」「圖鑑與園區」「管理與備份」。切換另一班、空班與刪除最近班後，應回到可用班級或建立入口。縮至 768×1024 檢查平板；「投影閱讀」只顯示共用摘要／小隊，不顯示姓名、愛心、老師更正紀錄或殘留個人通知。
+
+## 路徑二：加扣分、批次與原始事件
+
+用「＋ 加扣分」選單一學生、單一小隊、全班每位學生或所有小隊，輸入正整數固定量、加／扣與選填原因。下一步逐一核對對象、原分數→新分數、總影響，再確認；名單或資料變了就必須重新預覽。扣分真的扣分數，可能出現負餘額；愛心仍是另一種提醒，小隊帳不會乘以人數。
+
+在「歷史」選日期，對任一允許的分數事件按「查看／修正」，填必填理由再確認更正或撤銷；同一批可選成員單筆，或按「整批復原」。已撤銷成員跳過，更正過的按目前有效值復原；後來事件保留。
+
+**原始事件的值、原因、時間與 ID 不直接覆寫或刪除。** 更正另留差額事件、來源、改前／改後、原因及時刻。正常兩次順序更正可繼續操作。若另一裝置替換來源後，晚一步的後續更正不再符合來源值或版本，會顯示「分數更正鏈需處理」，列出事件 ID、來源 ID 與改前／來源現值。失配後續保留但暫不計入分數與 XP，畫面暫列可驗證前段；本班計分、投影與發布停止，不能假裝已解決。
+
+遇到這種情況請先匯出合成備份，從原裝置、備份與仍待處理的版本差異核對一致來源，再用既有匯入／衝突流程恢復可驗證的完整鏈。不要重編事件 ID、手改來源或直接刪晚一步事件；沒有一致來源證據時保持需處理並交老師核對，不能自動猜選或發布。
+
+## 路徑三：舊班全部固定項目各 +30
+
+新班已使用 40／50／45／40 並有完成記號，不再加一次。要試舊班，可先匯出合成備份，再於此暫存試用載入 `tests/fixtures/backup-v5.1.json` 合成備份。
+
+進入該班「班級設定」，自訂固定品項先按儲存，再重新開設定，按 **「現有全部固定項目各 +30（本班一次）」**。預覽列出每項品名、原價→新價及項數；取消不變，明確確認才在同一交易套用。這也包含自訂固定清單，每班獨立；歷史成交、當時扣款與「其他／現場自填」不改。同步、重開、重複操作或另一分頁的舊設定不得重加；清單／版本已變會拒絕過期預覽。
+
+前一版 Draft 未寫標記的「完整四項新預設」會保守視為已處理，避免將新班或曾按舊升級鈕的資料重加；完全同名同價的自訂清單也會被保守保留。其他未標記舊固定清單均可確認加價。此規則已取代先前「只升級完全舊預設」的說法。
+
+## 路徑四：07:00／16:00、待補與恢復
+
+點同步文字燈看試算表上次成功、具體待補時段與原因、下次條件以及獨立的學生發布狀態。終端輸入 `07`／`16` 可跳合成台北時鐘，`offline`／`online` 模擬網路，`expire` 模擬授權過期；回畫面按既有「重新連線」恢復。
+
+**07:00／16:00 只在頁面開著、網路與 Google 授權有效時執行；頁面關閉或未授權時沒有背景定時。** 授權通常約一小時到期，早上連線不保證下午仍有效。到時離線會顯示「16:00 待補：等待網路」，過期顯示「16:00 待補：需重新連線」，不冒稱已完成；重開、回前景、恢復網路或重新授權後，按條件補應做同步，完整成功才記收據。兩個錯過時段可由一次成功涵蓋。
+
+未解衝突、壞列、並發或不一致更正鏈不會記為時段成功；自動完整同步先等 10 分鐘，再等最多 15 分鐘，等待窗內每 30 秒只更新狀態，不重打 Sheets。手動同步、明確版本選擇、主動重新連線可立即再試，仍保留跨分頁鎖與 rev／CAS 檢查。試算表成功不代表學生系統已發布。
+
+## 回滾與限制
+
+**回滾前先留本輪合成備份**，包括更正鏈、班級加價標記與原始事件，另留目前試算表副本；確認所有老師裝置停止接這份試用 Sheet，再回退程式。舊版只能讀數字差額，不能保證新更正的 XP 或鏈驗證，不能用舊版接目前同份 Sheet 來「修」帳。回退程式不會自動移除／還原新事件；沒有一致舊資料證據時先保留現場。
+
+真實 OAuth、實體平板／投影硬體及正式資源不是本輪驗收。合併、轉 Ready、approve、部署與第二期需另由 Chief 管理。以下保留工程英文說明供查核。
+
+# Teacher workbench phase 1 (engineering reference)
 
 Scope: today's overview, teacher score operations, personal redemption defaults, and Sheets scheduling/conflict clarity. The existing homework, class management, collection and student publishing remain separate workflows. No new collection system, interaction evolution, shared student API DTO, backend, art or deployment is included.
 
@@ -8,7 +54,7 @@ Run `npm ci`, then `node scripts/teacher-phase1-demo.mjs`. It opens the system E
 
 1. Overview: use the class selector, +1, student/homework/history/collection entries and management/backup section. Toggle projection to show only aggregate and team information. Resize to 768×1024 for tablet. Remove synthetic students or create another class to inspect empty/fallback behavior.
 2. Scores: choose single student, single team, every student or every team; enter a positive integer and direction, optional reason, then inspect every target's before/after and total before confirming. Negative balances are allowed by the existing ledger and are explicitly shown. In History, open any permitted score record (including an older date), enter a correction or revoke with a required reason; batch members have individual controls and whole-batch undo. Later events remain in the ledger.
-3. Redemption: the seeded new class uses 40/50/45/40. Open a student's redemption flow; custom on-the-spot items remain available. To inspect legacy behavior, import only a synthetic fixture: existing lists keep their values. In class settings, an exact four-item old default list offers an explicit confirmed upgrade; custom lists never get a blanket +30. Historical event delta/reason and settled snapshots are not rewritten.
+3. Redemption: new classes use 40/50/45/40 and carry an applied marker. Old classes offer a one-time, explicitly confirmed preview of every saved fixed item, including custom ones, at +30 each. Historical redemption events and on-the-spot items never change. Exact new-default Draft lists are conservatively recognized as already processed.
 4. Sync: click the text status light for Sheets success time, Taipei 07:00/16:00 next/due slots, receipts and authorization status. The demo terminal accepts `07`, `16`, `offline`, `online`, `expire` and `quit`; expired authorization requires the existing reconnect button. Both missed slots can be covered by one successful complete sync. Device naming and explicit primary assignment are under details. The student publishing line is independent and this demo does not configure a student server.
 
 For automated coverage run `npm run verify` and `npm run test:e2e`; the focused browser cases are `node --test e2e/teacher-phase1.e2e.mjs`. These use synthetic authorization and local/memory services, never production data.
@@ -16,8 +62,8 @@ For automated coverage run `npm run verify` and `npm run test:e2e`; the focused 
 ## Event and storage contract
 
 - Existing IDs, kinds, statuses, `delta`, `batchId`, `undoOf`, `undone`, `redeem`, `xpv`, `xpGroup` and IndexedDB stores are retained. No database version upgrade. Batch membership is captured at preview; the transaction rereads class/roster/events and rejects a changed preview. Reads and writes happen in one IndexedDB readwrite transaction; failed puts leave disk and memory untouched.
-- A new correction is one compensating score event: `id = fix|sourceId`, `undoOf = sourceId`, `delta = desiredValue - currentValue`, and optional audit `correction = {from,to,reason,at,xpAt}`. The source retains its original amount/reason/time and is marked `undone`. Revocation/undo has `to:0`. A corrected active event can itself be corrected, creating a source chain. Deterministic IDs route offline competing corrections through the same row conflict mechanism instead of subtracting the original twice.
-- Score/earned remain a linear sum of confirmed originals and compensations, with redemption excluded from earned. Hearts are untouched. XP follows the latest effective corrected positive amount, preserving original `xpGroup`, `xpv` and XP effective time; legacy events without XP are not backfilled. Already granted collections stay permanent. Old undo/redeem/archive events without the optional audit keep their old behavior. Settled historical snapshots stay intact; the correction affects the current day ledger.
+- A new correction is one compensating score event: `id = fix|sourceId`, `undoOf = sourceId`, `delta = desiredValue - currentValue`, and audit `correction = {from,to,reason,at,xpAt,sourceHash?}`. Mutable undone/update bookkeeping is excluded from the semantic source hash. Source identity/from-value/hash and path validation detect stale descendants/forks. The raw source/audit remain intact; invalid descendants are retained but quarantined, with an explicit affected-class stop and provisional verifiable prefix. Legacy audits without a hash remain readable against available identity/value evidence. Revocation/undo has `to:0`.
+- Score/earned remain a linear sum of confirmed originals and validated compensations, with redemption excluded from earned. Hearts are untouched. XP follows the same validated chain head, preserving original `xpGroup`, `xpv` and XP effective time; legacy events without XP are not backfilled or reactivated by a stale descendant. Already granted collections and settled snapshots stay intact. Unresolved classes cannot settle new snapshots or publish; their raw events stay available for backup/reconciliation.
 - Every teacher device should use this version for the new correction UI/XP projection. Old code still reads the ordinary numeric compensation, but does not know the optional corrected XP amount. Legacy files/rows are readable without rewriting their IDs or historical amounts.
 
 ## Sheets and scheduling compatibility
@@ -30,7 +76,7 @@ For automated coverage run `npm run verify` and `npm run test:e2e`; the focused 
 
 ## Limits and rollback
 
-Existing classes have no reliable default-list provenance. Even an exact historical four-item list might be an identical custom list, so it is preserved until the teacher explicitly upgrades it. No automatic migration of ambiguous lists or historical redemption snapshots occurs.
+The review decision supersedes the old exact-legacy-default-only rule: each unprocessed old class can explicitly raise its entire saved fixed list once. The optional class marker is copied by normal JSON sync; unmarked complete new-default Draft lists are conservatively marked already processed. No historical redemption snapshot is rewritten.
 
 Sheets still has the ADR-009 reread/write race window; there is no new transactional backend. A browser must remain open, online and authorized; after OAuth expiry the teacher reconnects through the existing flow. Primary assignment is advisory and never overrides an uncertain two-sided change. Real OAuth, physical tablets/projectors and production integration are outside this synthetic acceptance.
 

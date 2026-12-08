@@ -1,6 +1,7 @@
 // v6.2 教師端「學生系統」：發放學生帳號、發布每生資料、查看小組照顧（ADR-017～020）。
 // STUDENT_API_BASE 沒設定時完全不出現。初始密碼只在畫面上出現一次，關閉視窗就從記憶體清掉。
 import { h, fill, makeModal, $ } from './dom.js';
+import { assertScoreRevisions } from '../core/score-revisions.js';
 import { createStudentApi, StudentApiError } from '../sync/student-api.js';
 import { CARE_BADGES } from '../core/care.js';
 import { registrationsToEvents } from '../core/hw-helper.js';
@@ -89,6 +90,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
 
     const publish = async (cls, { overrideVersion, quiet = false, skipPull = false } = {}) => {
         try {
+            assertScoreRevisions(app.S.events, cls.id);
             await link(cls);
             if (!skipPull) { try { await pull(cls); } catch { /* 收取失敗不擋發布；下次再收 */ } }   // 先收小老師的登記，發布的資料才會包含它們
             const r = await api.publish(classData(cls), { today: app.localDate(), nameMode: nameModeOf(cls), overrideVersion, inboxSeq: inboxOf()[cls.id] ?? 0 });
