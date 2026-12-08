@@ -186,7 +186,20 @@ test('per-device old-version gate blocks newer manual/auto/override publication 
         assert.equal((await db(a.page, 'meta')).find(m => m.key === 'sync').value.versionGate.devices.find(d => d.id === oldId).blocked, false);
         await a.page.click('#student-system-btn'); const done = a.page.waitForResponse(r => r.url().endsWith('/projection') && r.request().method() === 'PUT'); await a.page.getByRole('button', { name: '以這台的資料覆蓋', exact: true }).click(); await done;
         await a.page.waitForFunction(() => !document.querySelector('#student-msg').textContent); assert.equal(puts.length, before + 1);
-        await a.page.setViewportSize({ width: 768, height: 1024 }); assert.deepEqual(await overflow(a.page), []); assert.deepEqual(await axe(a.page, '#student-version-gate'), []);
+        await a.page.setViewportSize({ width: 768, height: 1024 });
+        const danger = a.page.locator('#student-modal details.stu-danger');
+        const tabletState = () => danger.evaluate(el => ({ open: el.open, width: innerWidth, documentWidth: document.documentElement.clientWidth, documentScrollWidth: document.documentElement.scrollWidth, paragraphWidth: el.querySelector('p').getBoundingClientRect().width, paragraphRight: el.querySelector('p').getBoundingClientRect().right }));
+        const collapsed = await tabletState(); console.log('synthetic tablet collapsed:', JSON.stringify(collapsed));
+        assert.equal(collapsed.width, 768); assert.equal(collapsed.open, false);
+        assert.ok(collapsed.documentScrollWidth <= collapsed.documentWidth + 1, 'collapsed tablet document has no horizontal scroll');
+        // Firefox may retain old boxes for hidden details descendants. Make the
+        // actual content visible via its normal UI before testing its full layout.
+        await danger.locator('summary').click();
+        assert.equal(await danger.evaluate(el => el.open), true);
+        await danger.locator('p').waitFor({ state: 'visible' });
+        assert.equal(await danger.locator('p').isVisible(), true);
+        console.log('synthetic tablet expanded:', JSON.stringify(await tabletState()));
+        assert.deepEqual(await overflow(a.page), []); assert.deepEqual(await axe(a.page, '#student-version-gate'), []);
         await shot(a.page, 'rereview3-version-recovered'); assert.deepEqual(a.errors, []); assert.deepEqual(b.errors, []);
     } finally { await a.close(); await b.close(); }
 });
