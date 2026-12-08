@@ -394,14 +394,19 @@ print('PASS: protected image bytes unchanged')
 
 test('candidate files never activate production art or replace SVG fallback', () => {
     assert.equal(artUrl('not-a-catalog-item', 3), null, 'ids without approved art keep the SVG fallback');
-    // Blocking reprocess-checklist stages are not promoted yet; the other approved stage stands in.
-    assert.equal(artUrl('fantasy-09', 3), 'assets/creatures/fantasy-09_young.webp');
-    assert.equal(artUrl('sky-03', 3), 'assets/creatures/sky-03_young.webp');
-    for (const id of ['fantasy-06', 'land-10', 'ocean-03', 'prehistoric-04', 'prehistoric-06', 'sky-11', 'tech-02']) {
-        assert.equal(artUrl(id, 0), `assets/creatures/${id}_adult.webp`);
+    // Full catalog: every collectible has both an adult and a young figure.
+    for (const item of CATALOG) {
+        assert.equal(artUrl(item.id, 3), `assets/creatures/${item.id}_adult.webp`);
+        assert.equal(artUrl(item.id, 0), `assets/creatures/${item.id}_young.webp`);
     }
-    for (const key of ['fan-lantern', 'ms-2', 'fantasy-09_adult', 'sky-03_adult', 'fantasy-06_young', 'land-10_young', 'ocean-03_young', 'prehistoric-04_young', 'prehistoric-06_young', 'sky-11_young', 'tech-02_young']) {
-        assert.equal(existsSync(resolve(ROOT, `assets/creatures/${key}.webp`)), false, `${key} awaits blocking reprocess`);
+    // Blocking-checklist reprocess: each repaired file is recorded with its exact hash.
+    const reprocess = JSON.parse(readFileSync(resolve(ROOT, 'art/workflows/reprocess-blocking-20261208.json'), 'utf8')).items;
+    const approvals = JSON.parse(readFileSync(resolve(ROOT, 'art/approved.json'), 'utf8')).approvals;
+    assert.equal(Object.keys(reprocess).length, 11);
+    for (const [key, rec] of Object.entries(reprocess)) {
+        assert.equal(sha256File(resolve(ROOT, `assets/creatures/${key}.webp`)), rec.webpSha256, key);
+        assert.equal(approvals[key].webpSha256, rec.webpSha256, key);
+        assert.notEqual(rec.webpSha256, rec.reviewedWebpSha256, `${key} differs from the flagged reviewed bytes`);
     }
     assert.equal(artUrl('land-02', 0), 'assets/creatures/land-02_young.webp');
     assert.equal(artUrl('land-02', 3), 'assets/creatures/land-02_adult.webp');

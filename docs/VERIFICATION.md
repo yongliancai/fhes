@@ -1,5 +1,11 @@
 # Verification
 
+## Blocking-checklist reprocess — 11 images, catalog 185/185 (2026-12-08)
+
+- For all 11 items, the matte was first rebuilt from raw.png with `scripts/art-qc.py` and compared to the reviewed QC WebP: **11/11 byte-identical**. The checklist operations were then applied (`art/workflows/reprocess-blocking-20261208.json`). Dark and light before/after inspection gave **PASS** for each item listed in `docs/art-review/reprocess-11-before-after.webp`.
+- Manifest: 72 characters × both stages, 6 backdrops, 35 props.
+- Local `npm run verify` **315/315 PASS**; `npm run test:e2e` **60/60 PASS**, zero skipped. CI recorded in the PR.
+
 ## Full-catalog art promotion — 148 Chief-approved images (2026-12-08)
 
 - Scope: 148 of the 159 pending Chief-approved items (46 adult, 64 young, 5 backdrops, 33 props/milestones); the 11 blocking `promotionReprocessChecklist` items are deferred to a follow-up PR. Exact reviewed QC WebP bytes copied; raw/WebP SHA-256 cross-checked against each round's `candidates-batch*.json` **PASS** (148/148).
