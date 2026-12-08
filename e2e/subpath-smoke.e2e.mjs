@@ -228,12 +228,12 @@ test('student page under /fhes/ subpath: page 200, approved art & backdrop 200, 
         assert.equal(loaded.bg.href, 'assets/creatures/bg-land.webp');
         assert.equal(loaded.bg.resolved, `${origin}${SUBPATH}assets/creatures/bg-land.webp`);
         assert.deepEqual([loaded.bg.w, loaded.bg.h], [1920, 864]);
-        assert.equal(loaded.actors.length, 12, 'all 12 approved land animals (land-01..land-12) render as images');
+        assert.equal(loaded.actors.length, 13, 'all 12 approved land animals (land-01..land-12) and fantasy-12 render as images');
         for (const a of loaded.actors) {
-            assert.match(a.resolved, new RegExp(`^${origin}${SUBPATH}assets/creatures/land-(?:0[1-9]|1[0-2])_adult\\.webp$`));
+            assert.match(a.resolved, new RegExp(`^${origin}${SUBPATH}assets/creatures/(?:land-(?:0[1-9]|1[0-2])|fantasy-12)_adult\\.webp$`));
             assert.deepEqual([a.w, a.h], [512, 512]);
         }
-        assert.equal(loaded.fallbackCount, 1, 'unapproved fantasy-12 retains SVG fallback');
+        assert.equal(loaded.fallbackCount, 0, 'every granted animal now has approved art');
         assert.deepEqual(badStatic, [], `unexpected 4xx/5xx under /fhes/: ${badStatic.join(', ')}`);
         assert.deepEqual(errors, [], `unexpected student page errors: ${errors.join(', ')}`);
     } finally {
