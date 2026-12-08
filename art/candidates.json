@@ -1,0 +1,28 @@
+{
+  "_note": "機器品質檢查（scripts/art-qc.py）通過但等待人工審核的候選素材；禁止自動寫入 art/approved.json 或 src/data/art-manifest.js。",
+  "updatedAt": "2026-12-03T14:21:26.272752+00:00",
+  "candidates": [],
+  "promoted": [
+    {
+      "key": "land-02_adult",
+      "approvedOn": "2026-12-03",
+      "sourceCommit": "84f974d46f4029c4e1157fb4ad761ad33f972e69",
+      "productionWebp": "assets/creatures/land-02_adult.webp",
+      "webpSha256": "63cfd2e5838fd9fa893c79f0a39459873c5d2159ef74c16d22be2a8c9c436cdb"
+    },
+    {
+      "key": "land-02_young",
+      "approvedOn": "2026-12-03",
+      "sourceCommit": "84f974d46f4029c4e1157fb4ad761ad33f972e69",
+      "productionWebp": "assets/creatures/land-02_young.webp",
+      "webpSha256": "b50ebfedace74744c27211318014f3ec2780dd29a576d319ba9b268597178525"
+    },
+    {
+      "key": "bg-land",
+      "approvedOn": "2026-12-03",
+      "sourceCommit": "f2373aa261cffc2799b443e70f6f18aa797457e5",
+      "productionWebp": "assets/creatures/bg-land.webp",
+      "webpSha256": "6ca948f7748469986c49d551398d5e849aebeaf882264b6816df27f6fef7ca18"
+    }
+  ]
+}

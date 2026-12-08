@@ -2,8 +2,85 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## ART-013 — hosted macOS ARM capacity prevented a runner from starting (2026-12-04)
+
+- **DETECT**: report `eaa80ab`, [PR CI 47149556149](https://github.com/yongliancai/fhes/actions/runs/47149556149) and push **47149542454** both failed after roughly 15 minutes waiting for macOS. Linux/Windows PR verify **309/309 PASS** each; macOS cancelled with runner_id 0 / empty runner_name, dependent browsers skipped. No test executed on that macOS job. Failed runs retained, not rerun.
+- **ROOT_CAUSE**: check-run annotations say “The job was not acquired by Runner of type hosted even after multiple attempts” and identify macOS ARM capacity constraints. Previous green gate used macos-26-arm64 / OS 26.7.2, so this is runner allocation, not an observed code regression. It does not count as a passed macOS run.
+- **FIX**: select the official standard `macos-26-intel` pool, retaining macOS major version 26, required Windows/Linux/macOS verify, Python/Pillow steps and every existing test/browser/BUG-032 diagnostic. No timeout, retry, skip or continue-on-error change. This changes CPU architecture; the report-only regression on ARM for this new head remains **NOT_VERIFIED**. Earlier gate's ARM results remain historical evidence, not substitute acceptance.
+- **SOURCE / COST**: [official standard runner table](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) lists macos-26-intel and states standard runners are free for public repositories. No paid larger runner, self-hosted machine or cloud GPU is added.
+- **PROVE**: review of the workflow diff confirms only runner selection/comment changed. Local verify and the new commit's actual three-OS/browser CI results are recorded in VERIFICATION / final PR report. No regeneration or automatic approval.
+
+## ART-012 — controlled capybara requests still fail species/proportions and flat-white QC (2026-12-04)
+
+- **DETECT / REPRODUCE**: after green `b962547` CI, original prompt/seed and common white calibration fixed, A no-reference and B approved-background reference each generated once. Actual history equals saved graphs; normalized A/B graphs differ only by reference chain. No dog identity copied, but both have upright large-headed/visible-tail anatomy and two-tone green/white backgrounds. Original deviation threshold 45 rejects 231.4 / 243.28; foreground mask includes the green plate at the frame.
+- **STATUS / CONTAINMENT**: **OPEN — STOPPED_NO_FEASIBLE_METHOD**, not a claimed model fix. Two diagnostics, no successful method/production/candidate; lower-strength dog arm skipped for absent native parameter. Original prompts, model, seed, thresholds and all approved image hashes retained. No repeated seed sampling, model switch, generation of the other five, automatic approval or deployment.
+- **PROVE**: public control comparison/JSON and audit; 11 protected hashes unchanged, history delta two, queue empty. Failed diagnostic adoption is refused. Final engineering/CI evidence in VERIFICATION.
+- **REPORT REGRESSION**: a stopped diagnostic report must mark all six production slots NOT_VERIFIED with no time/pixels, even when the canonical pipeline still retains the earlier rejected dog-shaped capybara. A fixture seeds those old pixels/time and asserts none are relabelled as new production evidence.
+
+## ART-009 — WebKit accessibility measurement raced the collection fade (2026-12-03)
+
+- **DETECT**: bg-land promotion commit `bab645d`, [CI 47129624968](https://github.com/yongliancai/fhes/actions/runs/47129624968), formal WebKit **56/57 FAIL**. The collection badge was measured at foreground #233342 / background #6e937c, contrast 3.77 instead of required 4.5. Three OS verify, Chrome and Firefox passed. The later reduced-motion diagnostic 57/57 is evidence only and does not make the failed formal run pass.
+- **ROOT_CAUSE**: the screen uses finite CSS `fadeIn`; a fixed 650ms wall-clock sleep did not ensure the loaded compositor had presented the final opacity. The measured foreground differs from the actual opaque CSS #0b1530. This is consistent with the reduced-motion control; no image/QC assertion failed.
+- **FIX**: await actual finite active-screen animation `finished` promises before axe. Do not finish/cancel animations, change CSS/colors, disable motion, change assertions, add retries or extend timeouts.
+- **PREVENT**: a browser regression restarts the real collection fade at a deliberate two-second duration, proves measurement begins below full opacity, then requires full opacity and unchanged axe contrast checks after the barrier. Without the barrier that final-opacity assertion fails. First regression setup attempted the class-only tab from the dashboard; corrected by entering the synthetic class, without changing assertions. Focused WebKit regression plus original axe test **2/2 PASS**.
+- **PROVE**: full local/CI results recorded in VERIFICATION. No round-three inference is allowed until the corrected commit passes CI. Failed run retained; no rerun requested.
+
+## ART-010 — revisiting a failed diagnostic could overwrite its original failure category (2026-12-03)
+
+- **DETECT / REPRODUCE**: pre-inference HTTP-fixture recovery test passed a lost POST receipt, an ambiguous resume and a recovered CUDA OOM, then revisited that failed slot. The refusal exception replaced CUDA_OOM with generic EXECUTION_ERROR (301/302 local verification). No real GPU inference was involved.
+- **FIX**: retain terminal failed metadata when refusing to run it again; only nonterminal work records a newly encountered failure. Existing errors, quota and no-resubmission guard stay strict.
+- **PREVENT / PROVE**: the regression requires exactly one POST through all four calls, one diagnostic slot, original CUDA_OOM retained, no candidate admission and unchanged human approval bytes. Original failing assertions unchanged. Full results in VERIFICATION.
+
+## ART-011 — student Google test mistook an account button for login readiness (2026-12-03)
+
+- **DETECT**: after the contrast fix, full local WebKit **56/57 FAIL** at P3 Google login's expected student greeting. Contrast and all other cases passed. Unmodified diagnostic P3 alone passed; this does not erase the full-run failure.
+- **REPRODUCE / ROOT_CAUSE**: logout awaits its API response before replacing the account screen. That screen also has `#fake-gsi-btn` for password reset. The test's generic button wait can resolve before logout finishes, so the next click can invoke password reset instead of login. Hold the synthetic logout request and prove the old selector is visible in `#stu-g-reset` while `#stu-user` does not exist.
+- **FIX**: release the held request, wait for the actual login form and its scoped Google button, then continue the same original login/password/security assertions. No application authentication behavior, timeout, retry or assertion is relaxed.
+- **PREVENT / PROVE**: the original P3 case now includes this deterministic held-request regression and retains all prior assertions. Focused WebKit **1/1 PASS**; other engines and full acceptance results in VERIFICATION.
+
+## ART-008 — student habitats did not consume approved backdrop assets (2026-12-03)
+
+- **DETECT**: user approved bg-land, but student sceneSVG only rendered its original procedural habitat and never read BACKDROPS.
+- **FIX**: add approved backdrop image between retained original SVG habitat and decor/animal layers. Preserve the original habitat as an image-load fallback and leave unapproved worlds on SVG.
+- **PREVENT / PROVE**: real student E2E checks approved background response SHA, 1920×864 decode, correct layer order, 20:9 layout, dog scale and ground position for both stages/viewport sizes. A separate browser test covers unapproved world and aborted-image fallback. Focused tests 2/2 PASS; full verification 296/296. Existing image-presence/visibility and SVG character assertions retained.
+- **RELATED FIXTURE FINDING**: historical pending-record scenarios now explicitly own their original three-approved-item fixture; later human backdrop approval no longer changes the scenario. No assertion or production guard was relaxed.
+
+## ART-007 — approved dog references retained dog identity for a capybara request (2026-12-03)
+
+- **DETECT**: first production slot `land-03_adult` passed technical checks but visibly reproduced dog ears, muzzle, markings and tail. Original species is capybara. Seed 72785233836267, profile approved-dogs-v1, one new inference.
+- **EVIDENCE**: actual ComfyUI history graph deep-equals the archived API graph; original prompt and seed match the intended capybara slot. Raw PNG, QC, metadata and rejected WebP retained locally; public hashes/measurements in the six-slot review JSON.
+- **ROOT_CAUSE STATUS**: observed reference-identity leakage under the two-dog native ReferenceLatent workflow. Conditioning strength/order effects are **NOT_VERIFIED**; no ablation is claimed.
+- **CONTAINMENT**: immediately stop, reject with `VISUAL_QC_FAIL / STYLE_DRIFT`, remove from candidates, keep the other five ungenerated and preserve SVG fallback. No additional inference/automatic approval. This model-quality limitation is **not fixed**.
+- **NEXT GATE**: retain per-image visual review before the next API job. A future small calibration may add an existing species silhouette guide and reduce reference resolution; original prompts/pinned weights remain unchanged. Do not restart bulk production before species fidelity is demonstrated.
+- **PROVE**: API-history delta exactly 1; all 11 protected-file hashes unchanged; queue empty; pending registry contains only pre-existing bg-land. Final verify/check-diff/CI in `docs/VERIFICATION.md`.
+
+## ART-006 — macOS OS-temp alias differed from the canonical sandbox root (2026-12-03)
+
+- **DETECT**: [promotion CI 47046650290](https://github.com/yongliancai/fhes/actions/runs/47046650290), macOS verify **293/294**; Windows and Linux passed. Browser jobs were skipped because the required verify matrix failed. The failed run is retained and was not re-run.
+- **ROOT_CAUSE**: moving fixtures into OS temp exposed macOS's `/var` to `/private/var` alias. `assertWithinDir` correctly resolves real filesystem paths; the fixture helper returned the unresolved spelling, so the existing strict equality failed even for an allowed path. The junction escape rejection itself passed.
+- **FIX**: canonicalize the newly created sandbox root with `realpathSync` in both art fixture helpers. Keep the path-boundary function and both original assertions unchanged.
+- **PREVENT**: a new regression creates an actual directory alias/junction on every OS, builds a fixture through the alias, and requires a canonical root plus the exact permitted output path. It fails with the old helper even on Windows; no OS-specific skip, retry or timeout is added.
+- **PROVE**: old-helper mismatch reproduced with an actual Windows directory junction; fixed full local verification **295/295**, zero skipped. The new commit's CI is recorded in `docs/VERIFICATION.md`. No generation starts until the corrected commit is green.
+
+## ART-005 — transient art test fixtures raced the repository guardrails scan (2026-12-03)
+
+- **DETECT / REPRODUCE**: promotion verification reached 293/294; `the real repository passes all guardrails` threw ENOENT reading a temporary `_comfy-test-…/art/approved.json` while the independent art test worker removed it.
+- **ROOT_CAUSE**: ComfyUI and legacy record/recovery sandbox helpers placed transient JSON/module trees inside the checkout's `art/raw`. The guardrails test recursively scans the checkout concurrently with other Node test files. A directory entry could disappear between enumeration and read.
+- **FIX**: move those self-contained sandbox trees to unique OS temporary directories with `mkdtempSync`, then clean only their own returned paths. Image QC's explicitly sandboxed PNG tests retain their allowed-root checks.
+- **PREVENT**: both helpers assert their temporary root is outside the checkout. This assertion fails with the old fixture location. The guardrails scanner, all security rules, test concurrency, test assertions and image QC thresholds remain unchanged.
+- **PROVE**: full `npm run verify` **294/294**, zero skipped. No unchanged CI job was re-run to obtain green.
+- **ADDITIONAL LOCAL FINDINGS**: the new schema test initially supplied an image name absent from its captured `LoadImage` choices; it now uses valid synthetic fixture choices, retaining choice validation. The new student screenshot test initially waited for an animated SVG image to become stationary; it now scrolls the stationary scene and retains SHA/decode/image-visibility assertions. The focused real-student-image test passes for adult/young on desktop/phone; no timeout/retry was extended.
+
+## ART-004 — merging main restored an obsolete transitive lock entry (2026-12-03)
+
+- **DETECT**: fresh lock reconciliation after merging main reported one critical npm audit finding for cross-spawn 7.0.6.
+- **ROOT_CAUSE**: main's lockfile still pinned the affected transitive version, while the art branch had already updated it. Direct package metadata alone did not preserve that patched resolution.
+- **FIX**: regenerate the merged lock with npm, then update cross-spawn within existing compatible dependency ranges to 7.1.2; no blind audit-fix or major dependency replacement.
+- **PROVE**: clean npm ci reports zero vulnerabilities; full verification passes 292/292. Main scripts, dependencies, tests and BUG-032 diagnostic steps retained.
+- **SOURCE**: [maintainer advisory GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), fixed in 7.1.0 and newer compatible patches.
+
 ## BUG-001 — `npm run verify` crashes on Windows (guardrails)
-- **DETECT**: 2026-11-24, first `npm run verify` on the Windows checkout: `ENOENT: scandir 'C:\C:\Users\…\fhes'`. CI (Linux) was green, so the bug was invisible there.
+- **DETECT**: 2026-11-24, first `npm run verify` on the Windows checkout: `ENOENT: scandir` with a duplicated drive prefix before the workspace path. CI (Linux) was green, so the bug was invisible there.
 - **REPRODUCE**: `node scripts/guardrails.mjs` on Windows.
 - **ROOT_CAUSE**: the project root was computed with `resolve(new URL('..', import.meta.url).pathname)`. On Windows `pathname` is `/C:/…`; `resolve` turns it into `C:\C:\…`.
 - **FIX**: `projectRoot()` uses `fileURLToPath` (scripts/guardrails.mjs). The same pattern was avoided in every new script (`serve.mjs`, `lint.mjs`, `check-inline-js.mjs`, e2e helpers).
@@ -300,3 +377,30 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - **PROVE**: unit test (`rollback: v5.1-compatible export is accepted by a v5.1 parser…`, also asserts a normal v6 file is refused) and E2E download check.
 
 - `node --test tests/` treats the directory as a file on Node 22 → use plain `node --test` (auto-discovery) or a quoted glob.
+
+## ART-003 — dog proportions and green spill revision (2026-12-02)
+
+- **DETECT**: previous adult looked too young; both dogs had green-lit cream areas. Text-only v4 again produced an oversized head and long tail, and its muted key plate triggered frame-edge QC.
+- **ROOT_CAUSE**: numeric text alone did not reliably replace reference-like geometry in this trial. The optional chroma matte used absolute green dominance rather than the measured key saturation; it also classified green-lit ivory as background. Removing that interior foreground created holes.
+- **FIX**: traceable proportional guide as first reference, neutral gray reference plates, logged model-specific instructions with immutable original prompt retained. Opt-in `chroma-warm` normalizes key dominance, protects warm foreground, restores enclosed key holes and removes excess green from warm colors. Source PNG retained; QC resolution, deviation and frame thresholds unchanged.
+- **PROVE**: 149/149 verification; new negative cases cover muted-green removal, opaque cream preservation, enclosed hole repair, unchanged alpha during despill, brown/blue/highlight retention, calibration quota/idempotence and guided native graph validation. Final pair inspected on light/dark plates; both pass technical QC with zero measured semi-transparent green fringe. Manual head-height estimates: adult about 35%, young 48%, excluding ear tips. No human approval.
+- **RECORD**: three new inferences only; previous outputs and lifetime attempt counters retained in explicit calibration snapshot. Final adult/young remain review_pending, young experimental. Web preview and CI results are recorded in VERIFICATION.
+
+## ART-001 — art branch CI lacked the Python image dependency (2026-12-01)
+
+- **DETECT**: PR #3, Actions run `45783797745`, job `139785402075`: the two art-QC tests failed before their generated fixtures existed; 130/132 tests passed.
+- **REPRODUCE**: a clean Python 3.12 venv without Pillow produced the same two failures with `ModuleNotFoundError: No module named 'PIL'`. The existing local Python happened to have Pillow, so its baseline passed 132/132.
+- **ROOT_CAUSE**: `npm ci` installs JavaScript dependencies only; the workflow never installed the Python/Pillow dependency used by `tests/art-pipeline.test.mjs`.
+- **FIX**: declare `scripts/requirements-art.txt`, set up Python 3.12, install Pillow 13.0.0 and assert WebP support in CI. Run verify on Windows and Linux. Tests accept `FHES_PYTHON` and include Python stderr in fixture failures.
+- **PROVE**: the clean venv changed from 4/6 to 6/6 art tests after installing the declared requirement. Full local baseline verification passed 132/132. Existing assertions and QC thresholds were retained.
+- **RELATED**: refreshed the compatible transitive `cross-spawn` dependency from vulnerable 7.0.6; `npm audit` then reported zero vulnerabilities.
+
+## ART-002 — Linux WebKit page closure during integrated acceptance (2026-12-01)
+
+- **DETECT**: integration run `46622070566`: Windows/Linux/macOS verify passed 147/147; Chrome and Firefox passed 40/40. WebKit passed 39/40, including the new candidate preview, but the existing account-wipe test lost its page while scrolling the account button into view. Local full Chrome passed 40/40.
+- **EVIDENCE**: WebKit stderr reported `ZINK: vkCreateInstance failed (VK_ERROR_INCOMPATIBLE_DRIVER)` and EGL driver initialization failures. Similar random WebKit closures predate this work; these messages alone do not prove the closure's cause.
+- **ARTIFACT**: downloaded diagnostic artifact `15474635540`; `diag-webkit.log` context #9 records `PAGE CRASH` at `10:07:11.908Z`, before harness cleanup. No application `pageerror` / in-page exception is recorded. This confirms a renderer crash, not its internal cause.
+- **BOUNDED EXPERIMENT**: explicitly select `LIBGL_ALWAYS_SOFTWARE=true` and `GALLIUM_DRIVER=llvmpipe` only for Linux WebKit CI. These are [documented Mesa options](https://docs.mesa3d.org/envvars.html). Compositing, traces, screenshots, all tests and all assertions remain enabled. No retry loop or test exclusion was added.
+- **RESULT**: software-only run `46624723404` failed WebKit 38/40. Zink initialization errors disappeared, but the same account test still lost its page, and collection contrast also failed (2.38:1). The renderer-only hypothesis is insufficient; the override was removed. Other OS verify and Chrome/Firefox still passed.
+- **FIX**: replace old Playwright 1.56.1 with official stable 1.65.1, pinned in both npm files. Upstream [issue 37766](https://github.com/microsoft/playwright/issues/37766) documents a 1.56 reload crash regression assigned to v1.57; this is supporting evidence, not proof of an identical internal crash. All 40 tests and contrast thresholds remain unchanged. Local verify passed 147/147 and complete Chrome passed 40/40 (178.35s, zero skipped).
+- **PROVE / STATUS**: code commit `4080305`, [run 46627725801](https://github.com/yongliancai/fhes/actions/runs/46627725801): Windows/Linux/macOS verify each passed 147/147; Chrome/Firefox/WebKit each passed 40/40 with zero skipped. Both previously failing WebKit tests passed without changes to their assertions. **Mitigated / monitoring**: the accepted runtime passes; the exact historical internal crash root cause remains unproven. Failed runs remain part of the record.

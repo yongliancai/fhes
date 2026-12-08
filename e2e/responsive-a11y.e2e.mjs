@@ -2,9 +2,33 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { VIEWPORTS } from './viewports.mjs';
-import { openApp, teardown, importFile, fixturePath, shot, overflow, axe } from './helpers.mjs';
+import { openApp, teardown, importFile, fixturePath, shot, overflow, axe, settleScreenTransitions } from './helpers.mjs';
 
 after(teardown);
+
+test('screen measurement waits for a still-running compositor fade before checking opacity', async () => {
+    const app = await openApp({ viewport: VIEWPORTS.laptop });
+    try {
+        const { page } = app;
+        await importFile(page, fixturePath('backup-v5.1.json'));
+        await page.click('#backup-reminder-later').catch(() => {});
+        await page.click('.class-card:has(h3:text-is("測試五一班"))');
+        await page.waitForSelector('#student-grid .student-card');
+        await page.click('.nav-tab[data-tab="collection"]');
+        const before = await page.evaluate(() => {
+            const el = document.querySelector('#collection-tab');
+            const fade = el.getAnimations().find(a => a.animationName === 'fadeIn');
+            if (!fade) throw new Error('Expected the real collection fade');
+            fade.effect.updateTiming({ duration: 2000 });
+            fade.currentTime = 0;
+            return Number(getComputedStyle(el).opacity);
+        });
+        assert.ok(before < 1, 'the measurement starts during the real fade');
+        await settleScreenTransitions(page);
+        assert.equal(await page.locator('#collection-tab').evaluate(el => getComputedStyle(el).opacity), '1');
+        assert.deepEqual(await axe(page, '#collection-tab'), []);
+    } finally { await app.close(); }
+});
 
 const screens = [
     ['dashboard', async () => {}],

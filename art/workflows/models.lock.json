@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "profile": "flux2-klein-4b-fp8-reference",
+  "comfyui": { "version": "0.46.4", "template": "image_flux2_klein_image_edit_4b_distilled.json", "templatePackage": "comfyui-workflow-templates-json==0.1.146" },
+  "files": [
+    {
+      "repo": "black-forest-labs/FLUX.2-klein-4b-fp8",
+      "revision": "5b4408e59397a4a37ccb46afe426d8ed86379441",
+      "path": "flux-2-klein-4b-fp8.safetensors",
+      "destination": "diffusion_models/flux-2-klein-4b-fp8.safetensors",
+      "size": 4070624520,
+      "sha256": "97ed34fe0567e436200f2faee3939b88f2b5d99f8af2a4dc16532c4245c0ccb6",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/blob/5b4408e59397a4a37ccb46afe426d8ed86379441/LICENSE.md"
+    },
+    {
+      "repo": "Comfy-Org/z_image",
+      "revision": "94d47a468ec820d29a5dc09d4642539d76d49542",
+      "path": "split_files/text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "destination": "text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+      "size": 5631994051,
+      "sha256": "72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/Comfy-Org/z_image/blob/94d47a468ec820d29a5dc09d4642539d76d49542/README.md"
+    },
+    {
+      "repo": "black-forest-labs/FLUX.2-klein-4B",
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
+      "path": "vae/diffusion_pytorch_model.safetensors",
+      "destination": "vae/flux2-klein-vae.safetensors",
+      "size": 168120878,
+      "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/blob/e7b7dc27f91deacad38e78976d1f2b499d76a294/LICENSE.md"
+    }
+  ]
+}
