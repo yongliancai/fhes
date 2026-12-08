@@ -12,7 +12,7 @@ import { computeTotals } from '../src/core/score.js';
 import { xpLedger, sumXp } from '../src/core/xp.js';
 import { planRevisionResolution, applyRevisionResolution } from '../src/core/score-revisions.js';
 import { planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
-import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus, planDeviceRetirement, applyDeviceRetirement } from '../src/core/device-versions.js';
+import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus, planDeviceRetirement, planContradictionRetirement, applyDeviceRetirement } from '../src/core/device-versions.js';
 import { entityHash } from '../src/core/ids.js';
 
 const TOKEN = 'test-token';
@@ -32,6 +32,51 @@ const setup = async (initialA = {}, initialB = {}) => {
 const student = (id, name, seat) => ({ id, classId: 'c1', seat, name, group: 1, removed: false });
 const event = (id, delta = 1) => ({ id, classId: 'c1', ts: 1000 + Number(id.replace(/\D/g, '') || 0), date: '2026-11-24', targetType: 'student', targetId: 's1', kind: 'score', delta, status: 'confirmed', xpv: 1, xpGroup: 1 });
 const noOverwrite = (emu) => assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no clear / whole-sheet overwrite');
+
+test('contradictory same-rev SyncMeta evidence can be explicitly retired, synced to another device, then blocks again for fresh evidence', async () => {
+    const { A, B, id, emu } = await setup({ syncMeta: [{ id: 'devA', appVersion: 'v6.2', name: '合成遺失機', lastSyncAt: 1 }] }, { syncMeta: [{ id: 'devB', appVersion: TEACHER_APP_VERSION }] });
+    let clock = 10_000;
+    B.engine = createSyncEngine({ local: B.local, remote: B.remote, deviceId: 'devB', now: () => ++clock });
+    const C = { local: createMemoryLocal({ syncMeta: [{ id: 'devC', appVersion: TEACHER_APP_VERSION }] }) };
+    C.engine = createSyncEngine({ local: C.local, remote: B.remote, deviceId: 'devC' });
+    for (const dev of [B, C]) dev.local.observeDeviceVersions = async rows => { dev.gate = observeDeviceVersions(dev.gate, rows, id); };
+    const status = dev => deviceVersionStatus(dev.gate, id, dev.local.all('syncMeta'));
+    await A.engine.sync(); await B.engine.sync();
+    const remote = emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'), before = structuredClone(remote);
+    const edit = name => { const entity = { ...JSON.parse(remote[6]), name }; remote[6] = JSON.stringify(entity); remote[2] = entityHash(entity); };
+    edit('合成手改名稱');
+    await B.engine.sync();
+    assert.match(status(B).message, /請檢查試算表是否被手動改過/);
+    const plan = planContradictionRetirement(B.gate, id, 'devA');
+    const saved = applyDeviceRetirement(B.gate, id, {}, plan, { confirmed: true, now: 400, byDevice: 'devB' });
+    Object.values(saved).forEach(marker => B.local.put('syncMeta', marker));
+    const original = structuredClone(remote);
+    await B.engine.sync(); await C.engine.sync();
+    assert.equal(status(B).blocked.length, 0); assert.equal(status(C).blocked.length, 0);
+    assert.equal(B.gate.devices.find(d => d.id === 'devB').ambiguous, false, 'successful writes retain actual row timestamp, never a later synthetic observation time');
+    assert.deepEqual(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'), original);
+    assert.equal(original[1], before[1]);
+    assert.deepEqual(C.local.get('syncMeta', Object.keys(saved)[0]), Object.values(saved)[0]);
+    edit('合成第三個內容'); await B.engine.sync(); await C.engine.sync();
+    assert.equal(status(B).blocked.length, 1); assert.equal(status(C).blocked.length, 1);
+    assert.deepEqual(B.local.get('syncMeta', Object.keys(saved)[0]), Object.values(saved)[0]);
+    noOverwrite(emu);
+});
+
+test('same highest-revision duplicate device rows retain all contradictory version evidence without changing row deduplication', async () => {
+    const { A, B, id, emu } = await setup({ syncMeta: [{ id: 'devA', appVersion: 'v6.2' }] });
+    await A.engine.sync();
+    const current = emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'), duplicate = structuredClone(current);
+    duplicate[6] = JSON.stringify({ ...JSON.parse(current[6]), name: '合成重複矛盾列' });
+    emu.books.get(id).sheets.get('SyncMeta').push(duplicate);
+    let gate;
+    B.local.observeDeviceVersions = async rows => { gate = observeDeviceVersions(gate, rows, id); };
+    const result = await B.engine.sync();
+    assert.equal(result.duplicates, 1);
+    assert.match(deviceVersionStatus(gate, id).message, /請檢查試算表是否被手動改過/);
+    assert.equal(gate.devices.find(d => d.id === 'devA').evidence.length, 2);
+    assert.deepEqual(emu.rows(id, 'SyncMeta').filter(r => r[0] === 'devA'), [current, duplicate]);
+});
 
 test('receipt retirement is an ordinary retained SyncMeta peer on old clients, propagates to another new client and reblocks on old owner return', async () => {
     const old = { id: 'devA', name: '合成舊機', appVersion: 'v6.2', lastSyncAt: 1 };

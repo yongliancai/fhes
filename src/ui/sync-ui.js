@@ -3,7 +3,7 @@
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
 import { scoreRevisionView, planRevisionResolution } from '../core/score-revisions.js';
-import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions, planDeviceRetirement } from '../core/device-versions.js';
+import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions, planDeviceRetirement, planContradictionRetirement, contradictionEvidence } from '../core/device-versions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
@@ -352,10 +352,11 @@ export const initSyncUI = (app) => {
         }));
     };
 
-    const retireDevice = async id => {
+    const receiptText = r => `名稱：${r.name || '未知'}；版本：${r.appVersion || '未知'}；列版本：${r.rev}；寫入裝置：${r.sourceDevice || '未知'}；寫入時間：${r.at || '未知'}；最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}；刪除：${r.deleted ? '是' : '否'}`;
+    const retireDevice = async (id, contradictory = false) => {
         try {
-            const plan = planDeviceRetirement(cfg().versionGate, cfg().spreadsheetId, id), r = plan.receipt;
-            if (!confirm(`這台舊裝置已停用？\n名稱：${r.name || '未知'}\nID：${id}\n最後版本：${r.appVersion || '未知'}\n列版本：${r.rev || '未知'}\n最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}\n\n請確認已遺失或停止使用，不再以舊程式同步。原裝置列與歷史保留；這只確認當下收據，之後舊版回流寫入較新列會重新封鎖。`)) return;
+            const plan = (contradictory ? planContradictionRetirement : planDeviceRetirement)(cfg().versionGate, cfg().spreadsheetId, id), r = plan.receipt;
+            if (!confirm(`${contradictory ? '請檢查試算表是否被手動改過。已核對以下矛盾，並確認這台裝置已遺失或停用？\n' + plan.evidence.map(receiptText).join('\n') : '這台舊裝置已停用？'}\n名稱：${r.name || '未知'}\nID：${id}\n最後版本：${r.appVersion || '未知'}\n列版本：${r.rev || '未知'}\n最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}\n\n請先備份並核對，確認已遺失或停止使用，不再以舊程式同步。原裝置列與歷史保留；這只確認當下收據及矛盾證據，新矛盾或之後舊版回流寫入較新列會重新封鎖。`)) return;
             await app.retireDevice(plan);
             schedule(500); await refreshIdle(); renderModal();
             app.notify('已記錄這台舊裝置停用；同步後其他新版裝置也會收到。');
@@ -367,8 +368,9 @@ export const initSyncUI = (app) => {
             h('details', { id: 'sync-version-details' }, h('summary', { text: '查看裝置與停用紀錄' }), h('p', { text: v.details }),
                 h('p', { text: '已不再使用的裝置可明確確認停用。最後同步時間是該裝置回報，不保證整批成功；未知資料顯示未知。舊程式及未被觀察到的發布無法攔截。' }),
                 ...v.devices.map(d => h('div', {}, h('p', { text: `名稱：${d.name || '未知'}；ID：${d.id}；最後版本：${d.appVersion || '未知'}；列版本：${d.rev || '未知'}；最後同步時間：${d.lastSyncAt ? app.localDateTime(d.lastSyncAt) : '未知'}；寫入裝置：${d.sourceDevice || '未知'}${v.retired.includes(d) ? '；這張收據已確認停用' : ''}` }),
-                    v.blocked.includes(d) ? h('button', { class: 'btn btn-secondary', dataset: { retireDevice: d.id }, text: '這台舊裝置已停用', onclick: () => retireDevice(d.id) }) : null)),
-                ...v.retirements.map(e => h('p', { class: 'muted', text: `停用確認：${e.retirement.deviceId}／列版本 ${e.retirement.receipt.rev}；${app.localDateTime(e.retirement.at)}，確認裝置 ${e.retirement.byDevice}（僅適用該張收據）` }))));
+                    d.ambiguous ? h('ul', {}, contradictionEvidence(d).map(r => h('li', { text: receiptText(r) }))) : null,
+                    v.blocked.includes(d) ? h('button', { class: 'btn btn-secondary', dataset: { retireDevice: d.id }, text: d.ambiguous ? '已核對矛盾，確認這台裝置已停用' : '這台舊裝置已停用', onclick: () => retireDevice(d.id, d.ambiguous) }) : null)),
+                ...v.retirements.map(e => h('p', { class: 'muted', text: `停用確認：${e.retirement.deviceId}／列版本 ${e.retirement.receipt.rev}；${app.localDateTime(e.retirement.at)}，確認裝置 ${e.retirement.byDevice}（僅適用該張收據${e.retirement.evidence ? '及已核對矛盾' : ''}）` }))));
     };
 
     // ------------------------------------------------------------ 設定視窗
