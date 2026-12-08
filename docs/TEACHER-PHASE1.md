@@ -18,9 +18,11 @@
 
 在「歷史」選日期，對任一允許的分數事件按「查看／修正」，填必填理由再確認更正或撤銷；同一批可選成員單筆，或按「整批復原」。已撤銷成員跳過，更正過的按目前有效值復原；後來事件保留。
 
-**原始事件的值、原因、時間與 ID 不直接覆寫或刪除。** 更正另留差額事件、來源、改前／改後、原因及時刻。正常兩次順序更正可繼續操作。若另一裝置替換來源後，晚一步的後續更正不再符合來源值或版本，會顯示「分數更正鏈需處理」，列出事件 ID、來源 ID 與改前／來源現值。失配後續保留但暫不計入分數與 XP，畫面暫列可驗證前段；本班計分、投影與發布停止，不能假裝已解決。
+**原始事件的值、原因、時間與 ID 不直接覆寫或刪除。** 更正另留差額事件、來源、改前／改後、原因及時刻。正常兩次順序更正可繼續操作。若另一裝置替換來源後，晚一步的後續更正不再符合來源值或版本，會顯示「分數更正鏈需處理」，列出事件 ID、來源 ID 與改前／來源現值。失配後續保留但暫不計入分數與 XP，畫面暫列可驗證前段；只暫停受影響學生／小隊的計分與結算，其他人可繼續，包含待處理對象的整批計分會整批拒絕。本班投影與發布待處理完才開放。
 
-遇到這種情況請先匯出合成備份，從原裝置、備份與仍待處理的版本差異核對一致來源，再用既有匯入／衝突流程恢復可驗證的完整鏈。不要重編事件 ID、手改來源或直接刪晚一步事件；沒有一致來源證據時保持需處理並交老師核對，不能自動猜選或發布。
+遇到這種情況請先匯出合成備份，從原裝置、備份與版本差異核對。可從同步文字燈開詳情，閱讀「目前可驗證來源」與「失配更正主張」兩邊數值，再按 **「以目前可驗證版本為準，將失配的後續更正標記已處理」**。例如目前來源是 0 分，失配主張 6→5 分，確認後維持 0 分，失配差額 -1 不計入。取消不改資料；明確確認只新增處理記號、時刻及原因，原事件／時間／原因完整保留。處理後可同步、重開仍有效，該對象可繼續加扣分。若仍不能判斷，保持需處理並從原裝置／備份恢復一致來源；不要重編 ID、手改來源或刪後續事件。
+
+處理記號綁定當時整條來源鏈；另一裝置改了來源或新增後續疑義，會再次要求核對，不沿用舊確認。其他對象可先「部分結算」，畫面列出尚未結算的對象；處理後可更新今日結算，重開時會補齊過去部分結算中曾被保留的對象，原本已結算的其他對象保持原值。既有完整歷史快照不回寫。
 
 ## 路徑三：舊班全部固定項目各 +30
 
@@ -36,7 +38,7 @@
 
 **07:00／16:00 只在頁面開著、網路與 Google 授權有效時執行；頁面關閉或未授權時沒有背景定時。** 授權通常約一小時到期，早上連線不保證下午仍有效。到時離線會顯示「16:00 待補：等待網路」，過期顯示「16:00 待補：需重新連線」，不冒稱已完成；重開、回前景、恢復網路或重新授權後，按條件補應做同步，完整成功才記收據。兩個錯過時段可由一次成功涵蓋。
 
-未解衝突、壞列、並發或不一致更正鏈不會記為時段成功；自動完整同步先等 10 分鐘，再等最多 15 分鐘，等待窗內每 30 秒只更新狀態，不重打 Sheets。手動同步、明確版本選擇、主動重新連線可立即再試，仍保留跨分頁鎖與 rev／CAS 檢查。試算表成功不代表學生系統已發布。
+未解衝突、壞列、並發或不一致更正鏈不會記為時段成功；**每日時段重試**先等 10 分鐘，再等最多 15 分鐘，等待窗內每 30 秒只更新狀態，不重打 Sheets。這個等待窗不壓住一般資料變更後的自動同步或網路恢復；手動同步、明確版本選擇、主動重新連線也可立即再試，仍保留單飛、跨分頁鎖與 rev／CAS 檢查。試算表成功不代表學生系統已發布。
 
 ## 回滾與限制
 
@@ -62,8 +64,8 @@ For automated coverage run `npm run verify` and `npm run test:e2e`; the focused 
 ## Event and storage contract
 
 - Existing IDs, kinds, statuses, `delta`, `batchId`, `undoOf`, `undone`, `redeem`, `xpv`, `xpGroup` and IndexedDB stores are retained. No database version upgrade. Batch membership is captured at preview; the transaction rereads class/roster/events and rejects a changed preview. Reads and writes happen in one IndexedDB readwrite transaction; failed puts leave disk and memory untouched.
-- A new correction is one compensating score event: `id = fix|sourceId`, `undoOf = sourceId`, `delta = desiredValue - currentValue`, and audit `correction = {from,to,reason,at,xpAt,sourceHash?}`. Mutable undone/update bookkeeping is excluded from the semantic source hash. Source identity/from-value/hash and path validation detect stale descendants/forks. The raw source/audit remain intact; invalid descendants are retained but quarantined, with an explicit affected-class stop and provisional verifiable prefix. Legacy audits without a hash remain readable against available identity/value evidence. Revocation/undo has `to:0`.
-- Score/earned remain a linear sum of confirmed originals and validated compensations, with redemption excluded from earned. Hearts are untouched. XP follows the same validated chain head, preserving original `xpGroup`, `xpv` and XP effective time; legacy events without XP are not backfilled or reactivated by a stale descendant. Already granted collections and settled snapshots stay intact. Unresolved classes cannot settle new snapshots or publish; their raw events stay available for backup/reconciliation.
+- A new correction is one compensating score event: `id = fix|sourceId`, `undoOf = sourceId`, `delta = desiredValue - currentValue`, and audit `correction = {from,to,reason,at,xpAt,sourceHash?}`. Mutable undone/update bookkeeping is excluded from the semantic source hash. Source identity/from-value/hash and path validation detect stale descendants/forks. Invalid descendants remain intact but quarantined; only affected targets are held, with a visible provisional prefix. An explicit Chinese confirmation can add optional `revisionResolution {fingerprint,at,reason,sourceId,actual,from,to}` to each affected event in one reread/check/write transaction. The fingerprint binds the connected chain; new/changed evidence requires another confirmation. Handled descendants remain excluded from score/XP. Legacy audits without a hash remain readable against available identity/value evidence. Revocation/undo has `to:0`.
+- Score/earned remain a linear sum of confirmed originals and validated compensations, with redemption excluded from earned. Hearts are untouched. XP follows the same validated chain head, preserving original `xpGroup`, `xpv` and XP effective time; legacy events without XP are not backfilled or reactivated by a stale descendant. Already granted collections and full settled snapshots stay intact. Partial snapshots omit unresolved targets and carry optional `revisionPending`; a later completion retains already settled target values. Class publication/projection remains blocked until all issues are handled; raw events stay available for backup/reconciliation.
 - Every teacher device should use this version for the new correction UI/XP projection. Old code still reads the ordinary numeric compensation, but does not know the optional corrected XP amount. Legacy files/rows are readable without rewriting their IDs or historical amounts.
 
 ## Sheets and scheduling compatibility

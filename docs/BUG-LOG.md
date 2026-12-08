@@ -2,6 +2,12 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## PH1-005 — acknowledged chain recovery, target-only holds and daily-only retry windows (2026-12-08)
+
+- **DETECT / ROOT_CAUSE**: second review of `7245d6e` found no in-app way to resolve quarantined descendants; class-wide assertions prevented unrelated students from working. The daily retry check also guarded ordinary dirty-data sync. Two offline +30 confirmations used the correct row conflict path but lacked a regression.
+- **FIX**: Chinese source-versus-claimed-value preview and explicit confirmation add optional `revisionResolution` on the existing event JSON, retaining all original fields. A connected-chain fingerprint and IDB transactional recheck reject stale confirmations; marked descendants remain excluded, and changed/new chain evidence resurfaces. Assertions target affected students/teams; partial snapshots carry withheld targets and later completion preserves already settled target values. Daily-only retry guard keeps normal dirty-data/online sync available, with locks/rev/CAS unchanged.
+- **PREVENT / PROVE**: `phase1-rereview.test.mjs` covers cancel/retry/reload/raw preservation, late/changed evidence and scoped all-or-nothing operations; `sync.test.mjs` covers two-device acknowledgement propagation and two independent offline +30 confirmations meeting as a whole-row conflict, teacher choice and exactly +30. Expanded browser cases cancel/confirm in App, synchronize markers, reload/unlock, retain raw history, score/settle another student before resolution, omit stale values and exercise dirty-data/online sync inside daily backoff. Full counts and exact-head CI are recorded in this round's independent evidence and PR.
+
 ## PH1-004 — review fixes: all fixed prices, truthful due slots, bounded retries and stale correction descendants (2026-12-08)
 
 - **Authority**: Chief/owner selects review 1(a), superseding the earlier exact-old-default-only limitation. All saved fixed custom items in an old class can be raised +30 once after full preview/confirmation; `redeemPriceUpgrade` travels in existing class JSON and the current list/version are checked in one IDB transaction. New classes and identifiable already-priced Draft defaults are marked; historical events/on-the-spot items are untouched. Stale other-settings writes cannot erase an applied marker/prices.

@@ -10,6 +10,8 @@ import { projectRecords, getRecord, buildChangeEvents } from '../src/core/homewo
 import { reviseScoreEvent } from '../src/core/score-operations.js';
 import { computeTotals } from '../src/core/score.js';
 import { xpLedger, sumXp } from '../src/core/xp.js';
+import { planRevisionResolution, applyRevisionResolution } from '../src/core/score-revisions.js';
+import { planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
 
 const TOKEN = 'test-token';
 const setup = async (initialA = {}, initialB = {}) => {
@@ -70,6 +72,52 @@ test('Reviewer exact race: A edits twice, B revokes offline and chooses B; A des
     assert.equal(computeTotals(events).totals.get('s1').score, 0);
     assert.equal(sumXp(xpLedger(events)).cls.get('c1') || 0, 0);
     assert.equal((await B.engine.sync()).revisionIssues.length, 1, 'no-op sync cannot hide the warning');
+});
+
+test('acknowledged stale descendant syncs as ordinary JSON, unblocks both devices and preserves original history', async () => {
+    const original = event('e1', 4);
+    const first = reviseScoreEvent(original, { delta: 6, reason: '合成A', now: 2, date: original.date });
+    const later = reviseScoreEvent(first.added[0], { delta: 5, reason: '合成A後續', now: 3, date: original.date });
+    const revoke = reviseScoreEvent(original, { reason: '合成B撤銷', now: 4, date: original.date });
+    const events = [revoke.originals[0], { ...revoke.added[0], undone: true }, later.added[0]];
+    const { A, B, emu, id } = await setup({ events });
+    await A.engine.sync(); await B.engine.sync();
+    const plan = planRevisionResolution(B.local.all('events'), 'c1');
+    const marked = applyRevisionResolution(B.local.all('events'), plan, 100);
+    marked.forEach(e => B.local.put('events', e));
+    assert.equal((await B.engine.sync()).conflicts, 0);
+    assert.equal((await A.engine.sync()).revisionIssues.length, 0);
+    for (const dev of [A, B]) {
+        const rows = dev.local.all('events');
+        assert.equal(rows.length, 3); assert.equal(computeTotals(rows).totals.get('s1').score, 0); assert.equal(xpLedger(rows).length, 0);
+        rows.forEach(e => { const { revisionResolution: _marker, ...raw } = e; assert.deepEqual(JSON.parse(JSON.stringify(raw)), JSON.parse(JSON.stringify(events.find(o => o.id === e.id)))); });
+        assert.deepEqual(applyRevisionResolution(rows, plan, 200), []);
+    }
+    assert.equal(emu.rows(id, 'ScoreEvents').length, 3);
+    assert.equal((await B.engine.sync()).pushed, 0); noOverwrite(emu);
+});
+
+test('two offline devices each confirm fixed-list +30: whole-row conflict and one chosen version, never +60', async () => {
+    const cls = { id: 'c1', name: '合成雙離線', redeemItems: [{ name: '自訂固定', cost: 17 }, { name: '小文具', cost: 10 }] };
+    const { A, B, emu, id } = await setup({ classes: [cls] });
+    await A.engine.sync(); await B.engine.sync();
+    const upgrade = (dev, at) => { const current = dev.local.get('classes', 'c1'); dev.local.put('classes', applyRedeemIncrease(current, planRedeemIncrease(current), at)); };
+    upgrade(A, 100); upgrade(B, 200);
+    assert.deepEqual(A.local.get('classes', 'c1').redeemItems.map(i => i.cost), [47, 40]);
+    assert.deepEqual(B.local.get('classes', 'c1').redeemItems.map(i => i.cost), [47, 40]);
+    await A.engine.sync(); assert.equal((await B.engine.sync()).conflicts, 1);
+    const [cf] = await B.local.getConflicts();
+    assert.equal(cf.key, 'classes|c1'); assert.equal(cf.local.redeemPriceUpgrade.at, 200); assert.equal(cf.remote.redeemPriceUpgrade.at, 100);
+    assert.equal((await B.engine.sync({ resolutions: [{ key: cf.key, use: 'local', localHash: undefined, remoteHash: undefined, remoteRev: cf.remoteRev }] })).conflicts, 0);
+    await A.engine.sync();
+    for (const dev of [A, B]) {
+        const saved = dev.local.get('classes', 'c1');
+        assert.deepEqual(saved.redeemItems.map(i => i.cost), [47, 40]); assert.equal(saved.redeemPriceUpgrade.at, 200);
+        assert.throws(() => planRedeemIncrease(saved), /已使用加價/);
+        assert.equal((await dev.engine.sync()).pushed, 0);
+    }
+    const cloud = JSON.parse(emu.rows(id, 'Classes')[0][6]);
+    assert.deepEqual(cloud.redeemItems.map(i => i.cost), [47, 40]); assert.equal(emu.rows(id, 'Classes').length, 1); noOverwrite(emu);
 });
 
 test('primary assignment needs a confirmed common setting; safe one-sided changes get a receipt, two-sided changes stop', async () => {

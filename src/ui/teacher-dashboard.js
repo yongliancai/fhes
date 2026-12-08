@@ -32,7 +32,7 @@ export const initTeacherDashboard = app => {
         const metric = (title, value, note, privateOnly = false) => h('section', { class: `phase-card phase-metric${privateOnly ? ' phase-private' : ''}` }, h('span', { text: title }), h('strong', { text: value }), h('small', { text: note }));
         const go = tab => app.enter(cls.id, tab);
         fill(root, top,
-            issues.length ? h('p', { id: 'overview-revision-warning', role: 'alert', text: `分數更正鏈需處理 ${issues.length} 筆：${issues.map(i => `${i.id} ← ${i.sourceId}（${i.reason}）`).join('；')}。不一致後續不計入分數／XP；本班分數操作、投影與發布暫停。請從歷史與同步詳情核對，先備份再恢復一致版本，所有事件保留。` }) : null,
+            issues.length ? h('p', { id: 'overview-revision-warning', role: 'alert', text: `分數更正鏈需處理 ${issues.length} 筆：${issues.map(i => `${i.id} ← ${i.sourceId}（${i.reason}）`).join('；')}。失配後續不計分／XP；只暫停受影響對象，其他人可計分與結算。本班投影與發布待處理完才開放。請先備份，再從同步詳情核對並標記已處理，所有原事件保留。` }) : null,
             h('div', { class: 'phase-metrics' }, metric('今日加扣分操作', new Set(today.map(e => e.batchId || e.id)).size, '批次以一次操作計'), metric('小隊合作', `${cls.groupCount || 4} 隊`, '小隊分數與個人分數分帳'), metric('待處理', `${homework + pending} 項`, `作業 ${homework} 筆、秩序 ${pending} 筆`, true)),
             h('div', { class: 'phase-columns' },
                 h('section', { class: 'phase-card phase-private' }, h('div', { class: 'phase-top' }, h('h3', { text: '快速肯定' }), btn('學生與提醒 →', () => go('students'))),

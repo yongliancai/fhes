@@ -1,5 +1,5 @@
-// Read-only validation/projection: an orphaned or stale correction is retained as evidence,
-// but cannot silently contribute to score/XP. No event is deleted or repaired here.
+// Validation/projection never mutates history. Explicit acknowledgements return marked
+// copies; stale descendants remain retained evidence and never contribute to score/XP.
 import { entityHash } from './ids.js';
 const counted = e => (e.status || 'confirmed') === 'confirmed';
 const revision = e => e.kind === 'score' && e.undoOf && e.correction && counted(e);
@@ -8,19 +8,33 @@ export const scoreRevisionStamp = e => entityHash({ ...Object.fromEntries(['id',
 
 export const scoreRevisionView = events => {
     const byId = new Map(events.map(e => [e.id, e]));
+    // Bind acknowledgements to the whole connected source chain, not just one row.
+    // New descendants/changed sources must require a new preview and confirmation.
+    const fingerprints = new Map();
+    const fingerprint = e => {
+        if (fingerprints.has(e.id)) return fingerprints.get(e.id);
+        const ids = new Set([e.id]); let size;
+        do { size = ids.size; for (const row of events) if (row.undoOf && (ids.has(row.id) || ids.has(row.undoOf))) { ids.add(row.id); ids.add(row.undoOf); } } while (size !== ids.size);
+        const hash = entityHash(events.filter(row => ids.has(row.id)).map(row => ({ id: row.id, stamp: scoreRevisionStamp(row), undone: !!row.undone, revoked: !!row.revoked })).sort((a, b) => a.id.localeCompare(b.id)));
+        ids.forEach(id => fingerprints.set(id, hash)); return hash;
+    };
     const revisions = events.filter(revision);
     const children = new Map();
     for (const e of revisions) { if (!children.has(e.undoOf)) children.set(e.undoOf, []); children.get(e.undoOf).push(e); }
     const state = new Map(), issues = [];
     const fail = (e, reason, parent) => {
         state.set(e.id, false);
-        issues.push({ id: e.id, sourceId: e.undoOf, classId: e.classId, targetType: e.targetType, targetId: e.targetId, reason, expected: e.correction?.from, actual: parent ? valueOf(parent) : null });
+        issues.push({ id: e.id, sourceId: e.undoOf, classId: e.classId, targetType: e.targetType, targetId: e.targetId, reason, expected: e.correction?.from, to: e.correction?.to, actual: parent ? valueOf(parent) : null, fingerprint: fingerprint(e) });
         return false;
     };
     const valid = e => {
         if (state.has(e.id)) return state.get(e.id) === true;
         state.set(e.id, 'visiting');
         const parent = byId.get(e.undoOf), audit = e.correction;
+        if (e.revisionResolution) {
+            if (e.revisionResolution.fingerprint !== fingerprint(e)) return fail(e, '處理後來源鏈已變更，請重新核對', parent);
+            state.set(e.id, false); return false;
+        }
         if (!parent) return fail(e, '找不到來源事件', parent);
         if (state.get(parent.id) === 'visiting') return fail(e, '來源鏈形成循環', parent);
         if (revision(parent) && !valid(parent)) return fail(e, '上游更正需處理', parent);
@@ -33,13 +47,21 @@ export const scoreRevisionView = events => {
     revisions.forEach(valid);
     const safe = events.filter(e => state.get(e.id) !== false);
     const superseded = new Set(safe.filter(revision).map(e => e.undoOf));
-    const staleSources = new Set(issues.map(i => i.sourceId));
+    const staleSources = new Set(revisions.filter(e => state.get(e.id) === false).map(e => e.undoOf));
     const legacyReversed = new Set(safe.filter(e => e.undoOf && !e.correction && counted(e)).map(e => e.undoOf));
     const xpEvents = safe.map(e => superseded.has(e.id) ? { ...e, undone: true } : staleSources.has(e.id) && !legacyReversed.has(e.id) ? { ...e, undone: false } : e);
     return { events: safe, xpEvents, issues };
 };
 
-export const assertScoreRevisions = (events, classId) => {
-    const issues = scoreRevisionView(events).issues.filter(i => i.classId === classId);
-    if (issues.length) throw new Error(`分數更正鏈需處理，暫停本班分數操作／發布：${issues.map(i => `${i.id} ← ${i.sourceId}（${i.reason}）`).join('；')}。事件均保留，請先恢復一致來源版本。`);
+export const assertScoreRevisions = (events, classId, targets = null) => {
+    const issues = scoreRevisionView(events).issues.filter(i => i.classId === classId && (!targets || targets.some(t => t.targetType === i.targetType && String(t.targetId) === String(i.targetId))));
+    if (issues.length) throw new Error(`分數更正鏈需處理，暫停受影響對象操作／本班發布：${issues.map(i => `${i.id} ← ${i.sourceId}（${i.reason}）`).join('；')}。事件均保留，請從同步詳情核對處理。`);
+};
+
+export const planRevisionResolution = (events, classId) => ({ classId, issues: scoreRevisionView(events).issues.filter(i => i.classId === classId).sort((a, b) => a.id.localeCompare(b.id)) });
+export const applyRevisionResolution = (events, plan, now) => {
+    const current = planRevisionResolution(events, plan.classId);
+    if (!current.issues.length && plan.issues.length && plan.issues.every(i => events.find(e => e.id === i.id)?.revisionResolution?.fingerprint === i.fingerprint)) return [];
+    if (!plan.issues.length || entityHash(current) !== entityHash(plan)) throw new Error('更正來源或後續版本已變更，請重新開啟同步詳情核對。');
+    return plan.issues.map(i => ({ ...events.find(e => e.id === i.id), revisionResolution: { fingerprint: i.fingerprint, at: now, reason: '老師確認以目前可驗證版本為準；失配後續不計入', sourceId: i.sourceId, actual: i.actual, from: i.expected, to: i.to } }));
 };

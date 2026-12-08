@@ -2,7 +2,7 @@
 // 取代 v5 的 Firebase 設定畫面。舊的 Firebase 遠端資料不會被讀取、修改或刪除。
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
-import { scoreRevisionView } from '../core/score-revisions.js';
+import { scoreRevisionView, planRevisionResolution } from '../core/score-revisions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
@@ -133,7 +133,7 @@ export const initSyncUI = (app) => {
         const remote = createSheetsAdapter({ spreadsheetId: c.spreadsheetId, getToken: () => auth.getToken() });
         engine = createSyncEngine({ local, remote, deviceId: app.deviceId(), tables: SYNC_TABLES });
     };
-    const runUnlocked = async ({ resolutions = [], manual = false } = {}) => {
+    const runUnlocked = async ({ resolutions = [], manual = false, daily = false } = {}) => {
         if (stopped) return null;
         resolutions.forEach(r => queuedResolutions.set(r.key, r));
         if (!engine) { if (manual) openModal(); return null; }
@@ -155,14 +155,14 @@ export const initSyncUI = (app) => {
             if (r.pulled) await app.onRemoteChange();
             if (manual) app.notify(`同步完成：上傳 ${r.pushed}、下載 ${r.pulled}${r.conflicts ? `、衝突 ${r.conflicts}` : ''}${r.raced ? `、${r.raced} 筆稍後重試` : ''}`, 3500);
             if (r.badRows || r.duplicates) app.notify(`試算表中有 ${r.badRows} 列無法讀取、${r.duplicates} 列重複，已略過（請勿手動修改 A–G 欄）`, 6000);
-            if (r.raced) schedule(3000);
+            if (r.raced && !daily) schedule(3000);
             return r;
         } catch (err) {
             taken.forEach(r => { if (!queuedResolutions.has(r.key)) queuedResolutions.set(r.key, r); });   // 失敗就放回去，下次再套用
             const e = asSyncError(err);
             await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() }, dailySchedule: deferScheduledSync(cfg().dailySchedule, {}, Date.now()) });
             if (e.kind === 'auth') auth.invalidate();
-            if (e.retryable) { const wait = backoffMs(attempt++); timer = setTimeout(() => runSync(), wait); setStatus('pending', `${e.message}（${Math.round(wait / 1000)} 秒後重試）`); }
+            if (e.retryable && !daily) { const wait = backoffMs(attempt++); timer = setTimeout(() => runSync(), wait); setStatus('pending', `${e.message}（${Math.round(wait / 1000)} 秒後重試）`); }
             else setStatus('error', e.message);
             if (manual) app.notify(e.message, 5000);
             return null;
@@ -183,7 +183,7 @@ export const initSyncUI = (app) => {
             await loadSyncState();
             buildEngine();
             if (!cfg().dailySchedule) await saveCfg({ dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
-            if (!options.manual && !options.resolutions?.length && !scheduledRetryReady(cfg().dailySchedule, Date.now())) { await refreshIdle(); return null; }
+            if (options.daily && !scheduledRetryReady(cfg().dailySchedule, Date.now())) { await refreshIdle(); return null; }
             if (options.daily && !scheduledSlots(cfg().dailySchedule, Date.now()).length) return null;
             return runUnlocked(options);
         };
@@ -323,6 +323,27 @@ export const initSyncUI = (app) => {
         if (r && !r.conflicts && !r.raced) app.notify(use === 'local' ? '已用本機版本更新雲端' : '已改用雲端版本');
         renderModal();
     };
+    const resolveRevisions = async (plan, btn) => {
+        if (btn.disabled) return;
+        const details = plan.issues.map(i => `${i.id} ← ${i.sourceId}：目前可驗證來源 ${i.actual ?? '缺少'} 分；失配更正主張 ${i.expected} → ${i.to} 分（差額不計入）`).join('\n');
+        if (!confirm(`以目前可驗證版本為準，將失配的後續更正標記已處理？\n${details}\n\n保留所有原事件、時間與原因；只新增處理記號，可同步。後來新增或變更的疑義仍需重新核對。`)) return;
+        btn.disabled = true;
+        try {
+            await app.resolveRevisions(plan);
+            await app.onRemoteChange();
+            schedule(500); await refreshIdle(); renderModal();
+            app.notify('已保留目前可驗證版本，失配後續標記已處理；原事件完整保留。');
+        } catch (err) { alert(err.message); btn.disabled = false; }
+    };
+    const revisionSection = () => {
+        const issues = scoreRevisionView(S.events).issues;
+        if (!issues.length) return null;
+        return h('section', { id: 'sync-revision-issues', role: 'alert' }, h('h3', { text: '分數更正鏈需處理' }), h('p', { text: '失配後續暫不計入分數／XP，所有原事件保留。只暫停受影響對象計分／結算，其他學生與小隊可繼續；本班發布待處理完才開放。請先備份，再核對下列兩邊數值。' }), [...new Set(issues.map(i => i.classId))].map(classId => {
+            const plan = planRevisionResolution(S.events, classId);
+            const btn = h('button', { class: 'btn btn-secondary', dataset: { resolveRevisions: classId }, text: '以目前可驗證版本為準，將失配的後續更正標記已處理', onclick: () => resolveRevisions(plan, btn) });
+            return h('div', {}, h('h4', { text: S.classes.find(c => c.id === classId)?.name || classId }), h('ul', {}, plan.issues.map(i => h('li', { text: `班級 ${i.classId}／對象 ${i.targetId}：${i.id} ← ${i.sourceId}；改前 ${i.expected}，來源現值 ${i.actual}；失配更正欲改成 ${i.to}；${i.reason}` }))), btn);
+        }));
+    };
 
     // ------------------------------------------------------------ 設定視窗
     const modal = makeModal('sync-modal', { wide: true, label: '雲端同步設定' });
@@ -368,7 +389,7 @@ export const initSyncUI = (app) => {
                 c.lastError ? h('li', { class: 'warn', text: `上次錯誤：${c.lastError.message}（${app.localDateTime(c.lastError.at)}）` }) : null,
                 c.lastStats ? h('li', { class: 'muted', text: `上次結果：上傳 ${c.lastStats.pushed}、下載 ${c.lastStats.pulled}、衝突 ${c.lastStats.conflicts}` }) : null),
             h('section', { id: 'sync-student-channel' }, h('h4', { text: '學生系統發布 · 獨立管道' }), h('p', { text: app.studentStatus?.() || '請從班級的「學生系統」查看發布版本；試算表同步不會自動發布。' })),
-            scoreRevisionView(S.events).issues.length ? h('section', { id: 'sync-revision-issues', role: 'alert' }, h('h3', { text: '分數更正鏈需處理' }), h('p', { text: '以下後續版本無法驗證，暫不計入分數／XP，也不會發布。本班其他分數操作暫停。所有事件保留，請先下載備份，從原裝置或合成備份核對一致來源後再同步；不會自動刪除或猜選。' }), h('ul', {}, scoreRevisionView(S.events).issues.map(i => h('li', { text: `班級 ${i.classId}／對象 ${i.targetId}：${i.id} ← ${i.sourceId}；改前 ${i.expected}，來源現值 ${i.actual}；${i.reason}` })))) : null,
+            revisionSection(),
             h('details', {}, h('summary', { text: '裝置與主要電腦' }),
                 h('p', { text: `這台：${S.meta.deviceName || '尚未命名'}（${app.deviceId()}）。主要電腦：${S.meta.primaryDevice ? `${S.meta.primaryDevice.name}，指派 ${app.localDateTime(S.meta.primaryDevice.assignedAt)}` : '尚未指派；有疑義時由老師比較並確認'}` }),
                 h('label', {}, '這台電腦名稱 ', h('input', { id: 'sync-device-name', maxlength: 40, value: S.meta.deviceName || '' })),

@@ -748,7 +748,7 @@
         import { localDate, localTime, localDateTime, addDays, mdLabel, stampForFile } from './src/core/dates.js';
         import { uid } from './src/core/ids.js';
         import { entityHash } from './src/core/ids.js';
-        import { scoreRevisionView, assertScoreRevisions } from './src/core/score-revisions.js';
+        import { scoreRevisionView, assertScoreRevisions, applyRevisionResolution } from './src/core/score-revisions.js';
         import { planScoreBatch, batchEvents, editableScore, scoreValue, reviseScoreEvent, undoScoreBatch } from './src/core/score-operations.js';
         import { initScoreUI } from './src/ui/score-ui.js';
         import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
@@ -913,7 +913,7 @@
             try {
                 const [events, classes, students] = await Promise.all(['events', 'classes', 'students'].map(t => reqP(tx.objectStore(t).getAll())));
                 const changes = build({ events, classes, students });
-                for (const classId of new Set(changes.added.map(e => e.classId))) assertScoreRevisions(events, classId);
+                for (const classId of new Set(changes.added.map(e => e.classId))) assertScoreRevisions(events, classId, changes.added.filter(e => e.classId === classId));
                 for (const e of [...changes.originals, ...changes.added]) tx.objectStore('events').put(e);
                 await done;
                 S.events = events.filter(e => !changes.originals.some(x => x.id === e.id)).concat(changes.originals, changes.added);
@@ -992,7 +992,7 @@
             const c = getCurrentClass(); if (!c) return;
             const issues = scoreRevisionView(S.events).issues.filter(i => i.classId === c.id);
             $('score-revision-warning').hidden = !issues.length;
-            $('score-revision-warning').textContent = issues.length ? `分數更正鏈需處理：${issues.map(i => `${targetName(i)}，${i.id} ← ${i.sourceId}，改前 ${i.expected}／來源現值 ${i.actual}：${i.reason}`).join('；')}。不一致後續暫不計分／XP，所有原始事件仍保留；本班分數操作與發布暫停，請先備份並恢復一致來源版本。` : '';
+            $('score-revision-warning').textContent = issues.length ? `分數更正鏈需處理：${issues.map(i => `${targetName(i)}，${i.id} ← ${i.sourceId}，改前 ${i.expected}／來源現值 ${i.actual}：${i.reason}`).join('；')}。失配後續暫不計分／XP，原事件保留；只暫停受影響對象，其他人可計分與結算。本班發布暫停，請先備份並從同步詳情核對處理。` : '';
             ({ students: renderStudentsTab, groups: renderGroupsTab, leaderboard: renderLeaderboardTab, history: renderHistoryTab, homework: (cc) => HW.render(cc), collection: (cc) => COL.render(cc) }[currentTab] || (() => {}))(c);
         };
 
@@ -1260,7 +1260,7 @@
         /** 加分（含手動調整）。等級、徽章依「累計獲得」，兌換不會降級 */
         const changeStudent = async (sid, kind, delta, reason = '', opts = {}) => {
             const c = getCurrentClass(); const s = studentById(sid); if (!c || !s) return;
-            if (kind === 'score') { try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; } }
+            if (kind === 'score') { try { assertScoreRevisions(S.events, c.id, [{ targetType: 'student', targetId: sid }]); } catch (err) { alert(err.message); return; } }
             const before = getTotal(sid).earned;
             await addEvents([makeEvent({ classId: c.id, targetId: sid, kind, delta, reason, redeem: !!opts.redeem })]);
             const after = getTotal(sid).earned;
@@ -1340,7 +1340,7 @@
         /** 兌換：從兌換清單扣加分（redeem:true），餘額不足不能換；不影響累計獲得 */
         const openRedeem = async (sid) => {
             const c = getCurrentClass(); const s = studentById(sid); if (!c || !s) return;
-            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
+            try { assertScoreRevisions(S.events, c.id, [{ targetType: 'student', targetId: sid }]); } catch (err) { alert(err.message); return; }
             const avail = getTotal(sid).score;
             const items = (c.redeemItems || []).map(it => ({
                 label: it.name, small: `${it.cost} 分`, value: { name: it.name, cost: it.cost },
@@ -1397,8 +1397,8 @@
             reason, undoOf: e.id, batchId: e.batchId ? `undo-${e.batchId}` : null, session: e.session, redeem: e.redeem });
         const undoLast = async () => {
             const c = getCurrentClass(); if (!c) return;
-            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             const list = lastUndoable(c); if (!list) return;
+            try { assertScoreRevisions(S.events, c.id, list); } catch (err) { alert(err.message); return; }
             if (!confirm(`復原這一筆？\n${describeEvents(list)}\n\n原紀錄會保留並標記「已復原」。`)) return;
             if (list.every(editableScore)) {
                 await scoreTransaction(({ events }) => {
@@ -1689,7 +1689,7 @@
 
         const changeGroup = async (g, delta, reason = '') => {
             const c = getCurrentClass(); if (!c) return;
-            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
+            try { assertScoreRevisions(S.events, c.id, [{ targetType: 'group', targetId: g }]); } catch (err) { alert(err.message); return; }
             await addEvents([makeEvent({ classId: c.id, targetType: 'group', targetId: g, kind: 'score', delta, reason })]);
             const col = document.querySelector(`.group-column[data-group-id="${g}"]`);
             if (col) { col.querySelector('.group-score').textContent = getGroupTotal(c.id, g); col.querySelector('.group-xp').textContent = `XP ${xpOf(xpLedger(S.events, S.xpEvents), 'group', groupKey(c.id, g))}`; showScoreFeedback(col, delta); }
@@ -1710,13 +1710,17 @@
          * 計算某班某日的結算（只計入已確認紀錄，依生效日）：
          * 當日依原因分列的增減、各時段愛心小計、日終可用加分／累計獲得／愛心
          */
-        const computeSnapshot = (classId, date) => {
+        const computeSnapshot = (classId, date, only = null) => {
             const students = {}; const groups = {};
+            const view = scoreRevisionView(S.events);
+            const revisionPending = [...new Map(view.issues.filter(i => i.classId === classId).map(i => [`${i.targetType}|${i.targetId}`, { targetType: i.targetType, targetId: i.targetId }])).values()];
+            const matches = (t, e) => t.targetType === e.targetType && String(t.targetId) === String(e.targetId);
+            const blocked = e => revisionPending.some(t => matches(t, e)) || (only && !only.some(t => matches(t, e)));
             const sessionTotals = Object.fromEntries(SESSIONS.map(k => [k, { penalty: 0, clear: 0 }]));
             const stu = (id) => students[id] || (students[id] = { scoreDelta: 0, heartDelta: 0, scoreByReason: {}, heartByReason: {},
                 heartBySession: Object.fromEntries(SESSIONS.map(k => [k, 0])), scoreTotal: 0, earnedTotal: 0, heartTotal: 0 });
-            studentsOf(classId).forEach(s => stu(s.id));
-            const evs = scoreRevisionView(S.events).events.filter(e => e.classId === classId && isCounted(e) && effDate(e) <= date).sort(byEffTs);
+            studentsOf(classId).filter(s => !blocked({ targetType: 'student', targetId: s.id })).forEach(s => stu(s.id));
+            const evs = view.events.filter(e => e.classId === classId && !blocked(e) && isCounted(e) && effDate(e) <= date).sort(byEffTs);
             for (const e of evs) {
                 const today = effDate(e) === date;
                 if (e.targetType === 'group') {
@@ -1744,7 +1748,7 @@
                 const s = studentById(id); r.name = s?.name ?? '（已移除）'; r.seat = s?.seat ?? null;
                 [r.scoreByReason, r.heartByReason].forEach(m => Object.keys(m).forEach(k => { if (m[k] === 0) delete m[k]; }));
             }
-            return { id: snapshotId(classId, date), classId, date, settledAt: Date.now(), v: 5.1, students, groups, sessionTotals };
+            return { id: snapshotId(classId, date), classId, date, settledAt: Date.now(), v: 5.1, students, groups, sessionTotals, ...(revisionPending.length ? { revisionPending } : {}) };
         };
         const saveSnapshots = async (list) => {
             if (!list.length) return;
@@ -1759,9 +1763,20 @@
             const created = [];
             const blocked = new Set(scoreRevisionView(S.events).issues.map(i => i.classId));
             for (const c of aliveClasses()) {
-                if (blocked.has(c.id)) continue;
                 const dates = new Set(S.events.filter(e => e.classId === c.id && e.date < today).map(e => e.date));
-                [...dates].sort().forEach(d => { if (!getSnapshot(c.id, d)) created.push(computeSnapshot(c.id, d)); });
+                [...dates].sort().forEach(d => {
+                    const old = getSnapshot(c.id, d);
+                    if (!old) created.push(computeSnapshot(c.id, d));
+                    else if (old.revisionPending?.length) {
+                        const fresh = computeSnapshot(c.id, d);
+                        if (old.revisionPending.some(t => !(fresh.revisionPending || []).some(p => p.targetType === t.targetType && String(p.targetId) === String(t.targetId)))) {
+                            // Complete only previously withheld targets; preserve everyone already settled.
+                            const added = computeSnapshot(c.id, d, old.revisionPending);
+                            const sessionTotals = Object.fromEntries(SESSIONS.map(k => [k, { penalty: (old.sessionTotals?.[k]?.penalty || 0) + added.sessionTotals[k].penalty, clear: (old.sessionTotals?.[k]?.clear || 0) + added.sessionTotals[k].clear }]));
+                            created.push({ ...fresh, students: { ...added.students, ...old.students }, groups: { ...added.groups, ...old.groups }, sessionTotals });
+                        }
+                    }
+                });
             }
             await saveSnapshots(created);
             const map = { ...(S.meta.lastSettledDate || {}) };
@@ -1775,13 +1790,12 @@
         };
         const settleToday = async () => {
             const c = getCurrentClass(); if (!c) return;
-            try { assertScoreRevisions(S.events, c.id); } catch (err) { alert(err.message); return; }
             const today = localDate();
             const sn = computeSnapshot(c.id, today);
             const existed = !!getSnapshot(c.id, today);
             await saveSnapshots([sn]);
             renderHistoryTab(c);
-            showBackupReminder(`${existed ? '已更新' : '已完成'}今日結算（${localTime(sn.settledAt)}），建議下載備份。`);
+            showBackupReminder(`${existed ? '已更新' : '已完成'}今日結算（${localTime(sn.settledAt)}）${sn.revisionPending?.length ? `；${sn.revisionPending.length} 位／隊更正需處理，暫未結算` : ''}，建議下載備份。`);
         };
 
         let reminderTimer = null;
@@ -1806,6 +1820,7 @@
         const reasonText = (m) => Object.entries(m || {}).map(([k, v]) => `${k} ${signed(v)}`).join('、');
         /** 狀態文字：待確認／已確認／駁回／已撤銷／已復原 */
         const statusText = (e) => {
+            if (e.revisionResolution) return '失配後續已處理（不計分／XP）';
             if (e.status === 'pending') return e.undone ? '記錄同學已復原' : '待確認';
             if (e.status === 'rejected') return '駁回';
             if (e.revoked) return '已撤銷';
@@ -1817,12 +1832,13 @@
             if (e.confirmedDate && e.confirmedDate !== e.date) return `已確認（${mdLabel(e.confirmedDate)}）`;
             return '已確認';
         };
-        const statusFull = (e) => statusText(e) + (e.reviewNote && !e.undoOf && e.status !== 'pending' ? `：${e.reviewNote.replace(/^撤銷：/, '')}` : '');
-        const isStruck = (e) => !isCounted(e) || e.undone || e.revoked;
+        const statusFull = (e) => statusText(e) + (e.revisionResolution ? `：${e.revisionResolution.reason}，${localDateTime(e.revisionResolution.at)}` : e.reviewNote && !e.undoOf && e.status !== 'pending' ? `：${e.reviewNote.replace(/^撤銷：/, '')}` : '');
+        const isStruck = (e) => !isCounted(e) || e.undone || e.revoked || !!e.revisionResolution;
         /** 逐筆累計（依生效時間，愛心最少 0），回傳 id → { score, heart } */
         const runningTotals = (evs) => {
             const t = { score: 0, heart: 0, earned: 0 }; const out = new Map();
-            [...evs].filter(isCounted).sort(byEffTs).forEach(e => { applyTo(t, e); out.set(e.id, { ...t }); });
+            const validIds = new Set(scoreRevisionView(S.events).events.map(e => e.id));
+            [...evs].filter(e => isCounted(e) && validIds.has(e.id)).sort(byEffTs).forEach(e => { applyTo(t, e); out.set(e.id, { ...t }); });
             return out;
         };
         const eventRowsCSV = (list) => [['日期', '時間', '時段', '座號', '對象', '項目', '增減', '原因', '狀態', '記錄人', '計入日期'],
@@ -1853,6 +1869,7 @@
                 st.className = 'history-status ' + (snap ? 'locked' : 'open');
                 st.textContent = snap ? `🔒 ${mdLabel(historyDate)} 已結算（${localDateTime(snap.settledAt)}），已鎖定。待確認的紀錄不受鎖定，確認後計入確認當天。` : `${mdLabel(historyDate)} 沒有紀錄。`;
             }
+            if (snap?.revisionPending?.length) st.textContent += ` 部分結算：${snap.revisionPending.map(t => targetName(t)).join('、')} 更正需處理，尚未計入；其他對象已結算。`;
             $('settle-today-btn').style.display = historyDate === today ? '' : 'none';
             $('settle-today-btn').textContent = getSnapshot(c.id, today) ? '📌 更新今日結算' : '📌 今日結算';
 
@@ -2315,6 +2332,7 @@
             accountTag: () => DB_NAME,
             readMeta: async key => (await reqP(idb.transaction('meta').objectStore('meta').get(key)))?.value,
             reloadLocal: async () => { await loadAll(); },
+            resolveRevisions: plan => scoreTransaction(({ events }) => ({ originals: applyRevisionResolution(events, plan, Date.now()), added: [] })),
             studentStatus: () => STUDENT?.summary?.(S.meta.recentClassId) || '未設定學生系統；試算表同步不會發布學生資料。',
             applyRemote: async (table, puts, dels, expected) => {
                 const tx = idb.transaction(table, 'readwrite'); const done = txDone(tx);

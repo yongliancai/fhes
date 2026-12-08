@@ -61,7 +61,8 @@ test('Reviewer race: A orig→6→5, B revoke orig wins parent row; stale A chil
     assert.equal(sumXp(xpLedger(merged)).cls.get('c') || 0, 0);
     assert.equal(JSON.stringify(merged), before, 'no event or audit rewritten/deleted');
     assert.throws(() => assertScoreRevisions(merged, 'c'), /fix\|fix\|orig.*fix\|orig/);
-    assert.throws(() => planScoreBatch({ cls: { id: 'c' }, students: [], events: merged, amount: 1, direction: 1, scope: 'allGroups' }), /更正鏈需處理/);
+    assert.throws(() => planScoreBatch({ cls: { id: 'c' }, students: [{ id: 's', classId: 'c' }], events: merged, amount: 1, direction: 1, scope: 'student', targetId: 's' }), /更正鏈需處理/);
+    assert.equal(planScoreBatch({ cls: { id: 'c' }, students: [], events: merged, amount: 1, direction: 1, scope: 'allGroups' }).rows.length, 4, 'unaffected teams remain operable');
     assert.equal(merged.length, 3);
     const normal = [a1.originals[0], a2.originals[0], a2.added[0]];
     assert.equal(scoreRevisionView(normal).issues.length, 0);

@@ -4,7 +4,7 @@ import { entityHash } from './ids.js';
 import { scoreRevisionStamp, assertScoreRevisions } from './score-revisions.js';
 
 export const scoreValue = e => e.correction && e.undoOf ? e.correction.to : e.delta;
-export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
+export const editableScore = e => !!e && e.kind === 'score' && isCounted(e) && !e.undone && !e.revoked && !e.revisionResolution && (!e.undoOf || !!e.correction) && scoreValue(e) !== 0 && (e.recordedBy || 'teacher') === 'teacher' && !String(e.source || '').startsWith('hw-auto') && e.batchId !== 'migrate-v4';
 export const scoreTargets = (cls, students, scope, targetId) => {
     if (!cls || cls.deleted) throw new Error('班級已變更，請重新選擇。');
     const personal = ['student', 'allStudents'].includes(scope);
@@ -15,9 +15,9 @@ export const scoreTargets = (cls, students, scope, targetId) => {
     return chosen.map(id => ({ targetType: personal ? 'student' : 'group', targetId: id }));
 };
 export const planScoreBatch = ({ cls, students, events, scope, targetId, amount, direction, reason = '' }) => {
-    assertScoreRevisions(events, cls?.id);
     if (!Number.isSafeInteger(amount) || amount <= 0 || ![1, -1].includes(direction)) throw new Error('固定量請輸入安全範圍內的正整數。');
     const targets = scoreTargets(cls, students, scope, targetId);
+    assertScoreRevisions(events, cls.id, targets);
     if (!Number.isSafeInteger(amount * targets.length)) throw new Error('總影響超出安全整數範圍。');
     const { totals, groupTotals } = computeTotals(events);
     const rows = targets.map(t => {
@@ -48,8 +48,8 @@ export const reviseScoreEvent = (event, { delta = null, reason, now, date, sessi
     return { originals: [original], added: [reverse] };
 };
 export const undoScoreBatch = (events, classId, batchId, options) => {
-    assertScoreRevisions(events, classId);
     const active = events.filter(e => e.classId === classId && e.batchId === batchId && editableScore(e));
+    assertScoreRevisions(events, classId, active);
     if (!active.length) throw new Error('此批次沒有尚未復原的成員。');
     const changes = active.map(e => reviseScoreEvent(e, { ...options, delta: null }));
     return { originals: changes.flatMap(x => x.originals), added: changes.flatMap(x => x.added) };

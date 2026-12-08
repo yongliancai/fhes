@@ -11,7 +11,7 @@
 | `src/core/ids.js` | core | `uid`, `stableStringify`, content hash |
 | `src/core/score.js` | core | v5.1 scoring rules: `isCounted`, `applyTo`, totals, `normalizeEvent` |
 | `src/core/score-operations.js` | core | teacher batch previews, active score revisions and deterministic compensation source chains |
-| `src/core/score-revisions.js` | core | read-only source-chain validation, quarantine of stale descendants and coherent score/XP projection |
+| `src/core/score-revisions.js` | core | source-chain validation, stale descendant quarantine, chain-bound acknowledgement plans and coherent score/XP projection |
 | `src/core/sync-schedule.js` | core | Taipei 07/16 due slots, next slot and success-only receipts |
 | `src/core/classes.js` | core | class defaults/back-fill (`ensureClassDefaults`, extensible fillers), sessions |
 | `src/core/backup.js` | core | backup parse/build for v4/v5/v5.1/v6, v4 conversion |
@@ -80,7 +80,7 @@ In-memory `S` mirrors the stores; totals are recomputed from events.
 
 Phase-1 additions (2026-12-08): local per-spreadsheet scheduled receipts for Taipei 07:00/16:00; missed slots catch up while open/authorized/online. Web Locks serialize tabs and each holder reloads IndexedDB. `syncState.base` is an optional confirmed entity snapshot. Optional shared Settings `primaryDevice` and SyncMeta `name` provide explicit primary attribution; ambiguous two-sided edits still require a version-bound manual choice. Existing tables/A–G/JSON/revisions and the independent student publishing API are unchanged. See `docs/TEACHER-PHASE1.md` for correction chains, compatibility and synthetic trial instructions.
 
-Review revision: incomplete automatic syncs persist a 10→15-minute capped retry window; manual recovery bypasses only that wait, retaining locks/revisions/CAS. `class.redeemPriceUpgrade` is an optional JSON marker for once-per-class all-fixed-item +30. Score correction `sourceHash` is optional audit metadata; mismatched descendants are retained/quarantined with visible source details, and affected-class operations/publication/settlement stop. Neither IDB nor Sheets schema version changes. The teacher trial guide now starts with full Traditional Chinese instructions and upgrade/rollback limits.
+Review revisions: incomplete daily syncs persist a 10→15-minute capped retry window; ordinary data-change/foreground/online sync and manual recovery remain available with locks/revisions/CAS. `class.redeemPriceUpgrade` is an optional JSON marker for once-per-class all-fixed-item +30. Score correction `sourceHash` is optional audit metadata; mismatched descendants are retained/quarantined with visible source details. Explicit confirmation adds a chain-bound optional event `revisionResolution` through the existing IDB transaction and row sync. Only affected targets stop; partial snapshots optionally list `revisionPending`, preserving other settled targets when withheld targets are later completed. Class publication/projection waits for resolution. Neither IDB nor Sheets schema version changes. The teacher trial guide starts with full Traditional Chinese instructions and upgrade/rollback limits.
 
 ## Student system (v6.2)
 See `docs/STUDENT-SYSTEM.md` (architecture, permission matrix, data flow), `docs/STUDENT-THREAT-MODEL.md`, ADR-015…020. The teacher app stays the source of truth; the server stores only projections, student accounts (Argon2id), sessions (hashed) and care events. Local demo: `npm run student:dev`.
