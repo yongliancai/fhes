@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## PH1-007 — lost devices need a receipt-bound retirement path (2026-12-09)
+
+- **DETECT / ROOT CAUSE**: review of00ed95c finds a known old ID could never upgrade after loss/reinstall/return; sticky protection had no teacher-operated exit. Long raw receipt messages also obscured the entry point.
+- **FIX**: append an independent existing SyncMeta JSON peer marker only after a Chinese name/ID/version/rev/reported-time preview and explicit confirmation. Reread sync/peer meta transactionally; retain original device/events and previous markers, fixed IDs make retries idempotent. Marker applies only to the same Sheet/current receipt and revision high water; stale/lower/same-rev contradictory observations or new old-version writes cannot reuse it. Raw old-device evidence remains underneath retirement; ordinary owner upgrade and unknown legacy compatibility remain. v6.2.2 entry messages use count/name with details folded and a real navigation button.
+- **PREVENT / PROVE**: pure cancel/confirm/stale/other-Sheet/retry/order/forged-marker/return/owner-upgrade cases, real memory-Sheets old-client peer retention and third-client propagation, plus a three-context E2E with cancel, another tab modifying the receipt during preview, transactional rejection, successful publication after retirement, other new client receiving it, old owner return/reblocking, unchanged history and zero forbidden extra PUTs. First E2E exposed the new details entry behind the still-open student dialog; the entry now closes it before opening sync details, with all assertions retained. Focused unit42/42 and Edge browser1/1 pass; final complete results are recorded in VERIFICATION/round report.
+- **PERFORMANCE**: no scoreRevisionView change; standalone synthetic script measures1k/5k/10k events, normal and handled chains at depths2/10, with command/environment/sample delays in TEACHER-PHASE1-PERFORMANCE. No new capacity rule, timing assertion, dependency or optimization.
+
 ## PH1-006 — occupied correction IDs must preserve handled evidence; observed old-device publication gate (2026-12-09)
 
 - **DETECT / REPRODUCE**: third review at `6f283216` reproduces A 4→6→5, B 4→7, choose B and explicitly handle A's stale child. A later 7→9 reused `fix|fix|orig`; ordinary IDB `put` erased the handled child and its audit. Own app-version metadata could also not establish that another device upgraded.

@@ -296,6 +296,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
         fill(modal.card, header,
             h('p', { id: 'student-msg', class: 'stu-msg', role: 'status', text: state.publishError ? `上次發布未完成：${state.publishError}` : '' }),
             h('p', { id: 'student-version-gate', role: 'status', class: 'setup-note', text: app.publicationVersionStatus?.().message || '舊老師裝置須先升級再同步；未被觀察到或仍跑舊程式的發布無法攔截。' }),
+            h('button', { class: 'btn btn-secondary', id: 'student-open-sync-details', text: '查看同步詳情／處理舊裝置', onclick: () => { close(); app.openSyncDetails?.(); } }),
             state.status !== 'ok' ? h('div', {}, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })) : [
                 h('div', { class: 'stu-publish' },
                     h('label', { class: 'stu-row' }, '學生畫面顯示：', h('select', { id: 'stu-name-mode', class: 'stu-select', onchange: async (e) => { cls.studentSystem = { ...(cls.studentSystem || {}), nameMode: e.target.value }; await app.saveClass(cls); state.dirty.add(cls.id); render(); } },

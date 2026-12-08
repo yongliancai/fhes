@@ -145,7 +145,7 @@ test('per-device old-version gate blocks newer manual/auto/override publication 
     const b = await openApp({ emu, signIn: false });
     try {
         await a.page.clock.install({ time: new Date() }); await signIn(a.page);
-        const oldModule = readFileSync(join(ROOT, 'src/core/device-versions.js'), 'utf8').replace("TEACHER_APP_VERSION = 'v6.2.1'", "TEACHER_APP_VERSION = 'v6.2'");
+        const oldModule = readFileSync(join(ROOT, 'src/core/device-versions.js'), 'utf8').replace(`TEACHER_APP_VERSION = '${TEACHER_APP_VERSION}'`, "TEACHER_APP_VERSION = 'v6.2'");
         const moduleRoute = /\/src\/core\/device-versions\.js$/;
         await b.context.route(moduleRoute, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: oldModule })); await reloadAndSignIn(b.page);
         await createClass(a.page, '合成版本發布班', 1);

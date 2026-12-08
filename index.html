@@ -750,7 +750,7 @@
         import { entityHash } from './src/core/ids.js';
         import { scoreRevisionView, assertScoreRevisions, applyRevisionResolution, unsettledRevisionTargets, completeRevisionSnapshot } from './src/core/score-revisions.js';
         import { planScoreBatch, batchEvents, editableScore, scoreCandidate, scoreValue, reviseScoreEvent, undoScoreBatch, assertNewScoreEvents, scoreChild, OCCUPIED_SCORE_MESSAGE } from './src/core/score-operations.js';
-        import { TEACHER_APP_VERSION } from './src/core/device-versions.js';
+        import { TEACHER_APP_VERSION, applyDeviceRetirement } from './src/core/device-versions.js';
         import { initScoreUI } from './src/ui/score-ui.js';
         import { initTeacherDashboard } from './src/ui/teacher-dashboard.js';
         import { planRedeemIncrease, applyRedeemIncrease, redeemPriceApplied } from './src/core/classes.js';
@@ -944,6 +944,17 @@
 
         // ---------- meta ----------
         const setMeta = async (key, value) => { await dbWrite({ meta: [{ key, value }] }); S.meta[key] = value; };
+        // Shared peer/retirement JSON is merged against the latest meta in one transaction.
+        const peerTransaction = async build => {
+            const tx = idb.transaction('meta', 'readwrite'), done = txDone(tx), store = tx.objectStore('meta');
+            try {
+                const [sync, peerRow] = await Promise.all(['sync', 'syncPeers'].map(key => reqP(store.get(key))));
+                const current = sync?.value || {}, result = build(current, peerRow?.value || {});
+                store.put({ key: 'syncPeers', value: result.peers }); await done;
+                S.meta.sync = current; S.meta.syncPeers = result.peers;
+                return result.result;
+            } catch (err) { try { tx.abort(); } catch { /* complete */ } await done.catch(() => {}); throw err || new Error('裝置紀錄交易未完成，請重新核對後重試。'); }
+        };
 
         // ---------- v4 轉換 ----------
         /** v4 的 allClasses 陣列 → v5 { classes, students, events }（規則在 src/core/backup.js）。
@@ -2287,6 +2298,7 @@
             deviceId: () => S.meta.deviceId || 'dev-unknown', saveClass, afterDataChange, downloadCSV,
             publicationGuard: () => SYNC.assertCompatibleForPublish(),
             publicationVersionStatus: () => SYNC.versionStatus(),
+            openSyncDetails: () => SYNC.openModal(),
             playSound: (n) => Sound.play(n), confetti: (emojis, n) => spawnConfetti(emojis, n), reducedMotion,
             setMeta,
             /** 小老師登記收取後寫入（事件 id 固定；已經有的略過） */
@@ -2349,6 +2361,19 @@
             S, S_KEY, dbWrite, dbGetAll, setMeta, notify, $, localDateTime, appVersion: APP_VERSION, deviceId: app.deviceId,
             accountTag: () => DB_NAME,
             readMeta: async key => (await reqP(idb.transaction('meta').objectStore('meta').get(key)))?.value,
+            readVersionMeta: async () => {
+                const store = idb.transaction('meta').objectStore('meta');
+                const [sync, peers] = await Promise.all(['sync', 'syncPeers'].map(key => reqP(store.get(key))));
+                return { sync: sync?.value, peers: peers?.value || {} };
+            },
+            retireDevice: plan => peerTransaction((sync, peers) => ({ peers: applyDeviceRetirement(sync.versionGate, sync.spreadsheetId, peers, plan, { confirmed: true, now: Date.now(), byDevice: app.deviceId() }) })),
+            applySyncPeers: (puts, dels, expected) => peerTransaction((_sync, peers) => {
+                const next = { ...peers }, skipped = []; let applied = 0;
+                const same = id => !expected.has(id) || (peers[id] ? entityHash(peers[id]) : null) === (expected.get(id) ?? null);
+                for (const e of puts) { if (e.id === app.deviceId()) { applied++; continue; } if (same(e.id)) { next[e.id] = e; applied++; } else skipped.push(e.id); }
+                for (const id of dels) { if (id === app.deviceId()) { applied++; continue; } if (same(id)) { delete next[id]; applied++; } else skipped.push(id); }
+                return { peers: next, result: { applied, skipped } };
+            }),
             reloadLocal: async () => { await loadAll(); },
             resolveRevisions: plan => scoreTransaction(({ events }) => ({ originals: applyRevisionResolution(events, plan, Date.now()), added: [] })),
             studentStatus: () => STUDENT?.summary?.(S.meta.recentClassId) || '未設定學生系統；試算表同步不會發布學生資料。',

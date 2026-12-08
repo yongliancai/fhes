@@ -12,7 +12,7 @@ import { computeTotals } from '../src/core/score.js';
 import { xpLedger, sumXp } from '../src/core/xp.js';
 import { planRevisionResolution, applyRevisionResolution } from '../src/core/score-revisions.js';
 import { planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
-import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus } from '../src/core/device-versions.js';
+import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus, planDeviceRetirement, applyDeviceRetirement } from '../src/core/device-versions.js';
 import { entityHash } from '../src/core/ids.js';
 
 const TOKEN = 'test-token';
@@ -32,6 +32,32 @@ const setup = async (initialA = {}, initialB = {}) => {
 const student = (id, name, seat) => ({ id, classId: 'c1', seat, name, group: 1, removed: false });
 const event = (id, delta = 1) => ({ id, classId: 'c1', ts: 1000 + Number(id.replace(/\D/g, '') || 0), date: '2026-11-24', targetType: 'student', targetId: 's1', kind: 'score', delta, status: 'confirmed', xpv: 1, xpGroup: 1 });
 const noOverwrite = (emu) => assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no clear / whole-sheet overwrite');
+
+test('receipt retirement is an ordinary retained SyncMeta peer on old clients, propagates to another new client and reblocks on old owner return', async () => {
+    const old = { id: 'devA', name: '合成舊機', appVersion: 'v6.2', lastSyncAt: 1 };
+    const original = event('e1', 4);
+    const { A, B, id, emu } = await setup({ syncMeta: [old], events: [original] }, { syncMeta: [{ id: 'devB', appVersion: TEACHER_APP_VERSION }] });
+    const C = { local: createMemoryLocal({ syncMeta: [{ id: 'devC', appVersion: TEACHER_APP_VERSION }] }) };
+    C.engine = createSyncEngine({ local: C.local, remote: B.remote, deviceId: 'devC' });
+    for (const dev of [A, B, C]) dev.local.observeDeviceVersions = async rows => { dev.gate = observeDeviceVersions(dev.gate, rows, id); };
+    const statusOf = dev => deviceVersionStatus(dev.gate, id, dev.local.all('syncMeta'));
+    await A.engine.sync(); await B.engine.sync();
+    const before = structuredClone(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'));
+    assert.equal(statusOf(B).blocked.length, 1);
+    const peers = applyDeviceRetirement(B.gate, id, {}, planDeviceRetirement(B.gate, id, 'devA'), { confirmed: true, now: 200, byDevice: 'devB' });
+    const marker = Object.values(peers)[0]; B.local.put('syncMeta', marker);
+    await B.engine.sync(); await C.engine.sync();
+    assert.equal(statusOf(B).blocked.length, 0); assert.equal(statusOf(C).blocked.length, 0);
+    assert.equal(statusOf(C).retired.length, 1);
+    assert.deepEqual(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'), before, 'retirement does not rewrite original device row');
+    assert.deepEqual(C.local.get('events', original.id), original);
+    A.local.put('syncMeta', { ...old, lastSyncAt: 2 }); await A.engine.sync();
+    assert.deepEqual(A.local.get('syncMeta', marker.id), marker, 'legacy peers preserve unknown JSON fields/rows');
+    await B.engine.sync(); await C.engine.sync();
+    assert.equal(statusOf(B).blocked.length, 1); assert.equal(statusOf(C).blocked.length, 1);
+    assert.ok(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA')[1] > before[1]);
+    assert.deepEqual(B.local.get('syncMeta', marker.id), marker); assert.deepEqual(C.local.get('events', original.id), original);
+});
 
 test('a genuinely changed local correction still rejects an earlier explicit conflict choice without overwriting cloud evidence', async () => {
     const original = { ...event('e1', 4), batchId: 'synthetic-cas' };

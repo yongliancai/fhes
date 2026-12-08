@@ -3,7 +3,7 @@
 import { h, makeModal, fill } from './dom.js';
 import { entityHash } from '../core/ids.js';
 import { scoreRevisionView, planRevisionResolution } from '../core/score-revisions.js';
-import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions } from '../core/device-versions.js';
+import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions, planDeviceRetirement } from '../core/device-versions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
@@ -20,6 +20,7 @@ export const initSyncUI = (app) => {
     const { S } = app;
     const cfg = () => S.meta.sync || {};
     const saveCfg = (patch) => app.setMeta('sync', { ...cfg(), ...patch });
+    const versionStatus = () => deviceVersionStatus(cfg().versionGate, cfg().spreadsheetId, Object.values(S.meta.syncPeers || {}));
     let auth = null; let engine = null;
     let identity = null; let clientId = '';
     let stopped = false;      // 登出／切換帳號後：不再同步任何東西（A 帳號的佇列絕不送到 B）
@@ -48,6 +49,7 @@ export const initSyncUI = (app) => {
     const local = {
         list: async (table) => SPECIAL[table] ? SPECIAL[table].list() : (S[app.S_KEY(table)] || []),
         apply: async (table, puts, dels, expected) => {
+            if (table === 'syncMeta' && app.applySyncPeers) return app.applySyncPeers(puts, dels, expected);
             const cur = new Map((await local.list(table)).map(e => [String(e.id), e]));
             const same = (id) => (cur.has(id) ? entityHash(cur.get(id)) : null) === (expected.get(id) ?? null);
             const okPuts = puts.filter(e => !expected.has(String(e.id)) || same(String(e.id)));
@@ -124,7 +126,8 @@ export const initSyncUI = (app) => {
         if (c.lastError) return setStatus('error', c.lastError.message);
         if (c.lastStats?.badRows || c.lastStats?.raced) return setStatus('warn', '同步尚未完成：有無法讀取或並發變更，請查看詳情');
         if (pend) return setStatus('pending', `${pend} 筆待同步`);
-        setStatus('ok', c.lastSyncAt ? `已同步 ${app.localDateTime(c.lastSyncAt).slice(11)}` : '已連線');
+        const versions = versionStatus();
+        setStatus(versions.blocked.length ? 'warn' : 'ok', (c.lastSyncAt ? `已同步 ${app.localDateTime(c.lastSyncAt).slice(11)}` : '已連線') + (versions.attention ? `；學生發布暫停，${versions.attention}` : ''));
     };
 
     // ------------------------------------------------------------ 同步執行與排程
@@ -349,6 +352,25 @@ export const initSyncUI = (app) => {
         }));
     };
 
+    const retireDevice = async id => {
+        try {
+            const plan = planDeviceRetirement(cfg().versionGate, cfg().spreadsheetId, id), r = plan.receipt;
+            if (!confirm(`這台舊裝置已停用？\n名稱：${r.name || '未知'}\nID：${id}\n最後版本：${r.appVersion || '未知'}\n列版本：${r.rev || '未知'}\n最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}\n\n請確認已遺失或停止使用，不再以舊程式同步。原裝置列與歷史保留；這只確認當下收據，之後舊版回流寫入較新列會重新封鎖。`)) return;
+            await app.retireDevice(plan);
+            schedule(500); await refreshIdle(); renderModal();
+            app.notify('已記錄這台舊裝置停用；同步後其他新版裝置也會收到。');
+        } catch (err) { alert(err.message); }
+    };
+    const versionSection = () => {
+        const v = versionStatus();
+        return h('section', { id: 'sync-version-gate' }, h('h4', { text: '老師裝置版本與發布限制' }), h('p', { role: 'status', text: v.message }),
+            h('details', { id: 'sync-version-details' }, h('summary', { text: '查看裝置與停用紀錄' }), h('p', { text: v.details }),
+                h('p', { text: '已不再使用的裝置可明確確認停用。最後同步時間是該裝置回報，不保證整批成功；未知資料顯示未知。舊程式及未被觀察到的發布無法攔截。' }),
+                ...v.devices.map(d => h('div', {}, h('p', { text: `名稱：${d.name || '未知'}；ID：${d.id}；最後版本：${d.appVersion || '未知'}；列版本：${d.rev || '未知'}；最後同步時間：${d.lastSyncAt ? app.localDateTime(d.lastSyncAt) : '未知'}；寫入裝置：${d.sourceDevice || '未知'}${v.retired.includes(d) ? '；這張收據已確認停用' : ''}` }),
+                    v.blocked.includes(d) ? h('button', { class: 'btn btn-secondary', dataset: { retireDevice: d.id }, text: '這台舊裝置已停用', onclick: () => retireDevice(d.id) }) : null)),
+                ...v.retirements.map(e => h('p', { class: 'muted', text: `停用確認：${e.retirement.deviceId}／列版本 ${e.retirement.receipt.rev}；${app.localDateTime(e.retirement.at)}，確認裝置 ${e.retirement.byDevice}（僅適用該張收據）` }))));
+    };
+
     // ------------------------------------------------------------ 設定視窗
     const modal = makeModal('sync-modal', { wide: true, label: '雲端同步設定' });
     const openModal = () => { renderModal(); modal.open(); };
@@ -393,7 +415,7 @@ export const initSyncUI = (app) => {
                 c.lastError ? h('li', { class: 'warn', text: `上次錯誤：${c.lastError.message}（${app.localDateTime(c.lastError.at)}）` }) : null,
                 c.lastStats ? h('li', { class: 'muted', text: `上次結果：上傳 ${c.lastStats.pushed}、下載 ${c.lastStats.pulled}、衝突 ${c.lastStats.conflicts}` }) : null),
             h('section', { id: 'sync-student-channel' }, h('h4', { text: '學生系統發布 · 獨立管道' }), h('p', { text: app.studentStatus?.() || '請從班級的「學生系統」查看發布版本；試算表同步不會自動發布。' })),
-            h('section', { id: 'sync-version-gate' }, h('h4', { text: '老師裝置版本與發布限制' }), h('p', { role: 'status', text: deviceVersionStatus(c.versionGate, c.spreadsheetId).message })),
+            versionSection(),
             revisionSection(),
             h('details', {}, h('summary', { text: '裝置與主要電腦' }),
                 h('p', { text: `這台：${S.meta.deviceName || '尚未命名'}（${app.deviceId()}）。主要電腦：${S.meta.primaryDevice ? `${S.meta.primaryDevice.name}，指派 ${app.localDateTime(S.meta.primaryDevice.assignedAt)}` : '尚未指派；有疑義時由老師比較並確認'}` }),
@@ -459,11 +481,13 @@ export const initSyncUI = (app) => {
         },
         /** 待同步筆數；尚未指定試算表（只存本機）時回傳 null：不是「待同步」，而是根本沒有雲端（BUG-012） */
         pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES })).pending(),
-        versionStatus: () => deviceVersionStatus(cfg().versionGate, cfg().spreadsheetId),
+        versionStatus,
         async assertCompatibleForPublish() {
-            const saved = await app.readMeta?.('sync');
+            const latest = await app.readVersionMeta?.();
+            const saved = latest ? latest.sync : await app.readMeta?.('sync');
             if (saved) S.meta.sync = saved;
-            return assertDeviceVersions(cfg().versionGate, cfg().spreadsheetId);
+            if (latest) S.meta.syncPeers = latest.peers;
+            return assertDeviceVersions(cfg().versionGate, cfg().spreadsheetId, Object.values(S.meta.syncPeers || {}));
         },
         schedule, runSync, openModal, restore, status: () => status,
     };

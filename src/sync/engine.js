@@ -12,6 +12,7 @@
 //   - 冪等：append 回應遺失但實際成功 → 下次讀到同 id 同內容 → 視為一致，不會重複新增
 //   - 雲端確認寫入成功前，不把資料標成「已同步」
 import { entityHash } from '../core/ids.js';
+import { RETIRED_DEVICE_PREFIX } from '../core/device-versions.js';
 import { scoreRevisionView } from '../core/score-revisions.js';
 import { SYNC_TABLES, toRow } from './schema.js';
 
@@ -88,7 +89,7 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         const stats = { pulled: 0, pushed: 0, appended: 0, updated: 0, conflicts: 0, raced: 0, duplicates: 0, badRows: 0, decisions: [], at: now() };
         await remote.ensureSchema(tables);
         const remoteAll = await remote.readAll(tables);
-        const versionRows = [...dedupeRows((remoteAll.syncMeta || []).filter(r => !r.bad)).byId.values()].map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, deleted: r.deleted }));
+        const versionRows = [...dedupeRows((remoteAll.syncMeta || []).filter(r => !r.bad && !String(r.id).startsWith(RETIRED_DEVICE_PREFIX))).byId.values()].map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, lastSyncAt: r.entity?.lastSyncAt || null, deleted: r.deleted }));
         // Persist old-version evidence even if a later table/write fails.
         await local.observeDeviceVersions?.(versionRows);
         const state = await local.getState();
@@ -208,7 +209,7 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         const ownState = confirmed.get(key('syncMeta', deviceId));
         const previousOwn = versionRows.find(r => r.id === deviceId);
         if (own && ownState?.hash === entityHash(own) && ownState.rev > (previousOwn?.rev || 0) && !skippedKeys.has(key('syncMeta', deviceId))) {
-            await local.observeDeviceVersions?.([{ id: deviceId, name: own.name || '', appVersion: own.appVersion, rev: ownState.rev, sourceDevice: deviceId, at: now(), deleted: false }]);
+            await local.observeDeviceVersions?.([{ id: deviceId, name: own.name || '', appVersion: own.appVersion, rev: ownState.rev, sourceDevice: deviceId, at: now(), lastSyncAt: own.lastSyncAt || null, deleted: false }]);
         }
         stats.decisions = stats.decisions.filter(d => !skippedKeys.has(d.key) && confirmed.get(d.key)?.hash === hashOrNull(d.after)).slice(-30);
         await local.setConflicts(conflicts);
