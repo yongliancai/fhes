@@ -7,6 +7,13 @@ import { classifyHttp } from '../src/sync/engine.js';
 import { createSyncEngine, backoffMs, SyncError, diffKeys } from '../src/sync/engine.js';
 import { SYNC_TABLES, headerOf } from '../src/sync/schema.js';
 import { projectRecords, getRecord, buildChangeEvents } from '../src/core/homework.js';
+import { reviseScoreEvent } from '../src/core/score-operations.js';
+import { computeTotals } from '../src/core/score.js';
+import { xpLedger, sumXp } from '../src/core/xp.js';
+import { planRevisionResolution, applyRevisionResolution } from '../src/core/score-revisions.js';
+import { planRedeemIncrease, applyRedeemIncrease } from '../src/core/classes.js';
+import { TEACHER_APP_VERSION, observeDeviceVersions, deviceVersionStatus, planDeviceRetirement, applyDeviceRetirement } from '../src/core/device-versions.js';
+import { entityHash } from '../src/core/ids.js';
 
 const TOKEN = 'test-token';
 const setup = async (initialA = {}, initialB = {}) => {
@@ -25,6 +32,203 @@ const setup = async (initialA = {}, initialB = {}) => {
 const student = (id, name, seat) => ({ id, classId: 'c1', seat, name, group: 1, removed: false });
 const event = (id, delta = 1) => ({ id, classId: 'c1', ts: 1000 + Number(id.replace(/\D/g, '') || 0), date: '2026-11-24', targetType: 'student', targetId: 's1', kind: 'score', delta, status: 'confirmed', xpv: 1, xpGroup: 1 });
 const noOverwrite = (emu) => assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no clear / whole-sheet overwrite');
+
+test('receipt retirement is an ordinary retained SyncMeta peer on old clients, propagates to another new client and reblocks on old owner return', async () => {
+    const old = { id: 'devA', name: '合成舊機', appVersion: 'v6.2', lastSyncAt: 1 };
+    const original = event('e1', 4);
+    const { A, B, id, emu } = await setup({ syncMeta: [old], events: [original] }, { syncMeta: [{ id: 'devB', appVersion: TEACHER_APP_VERSION }] });
+    const C = { local: createMemoryLocal({ syncMeta: [{ id: 'devC', appVersion: TEACHER_APP_VERSION }] }) };
+    C.engine = createSyncEngine({ local: C.local, remote: B.remote, deviceId: 'devC' });
+    for (const dev of [A, B, C]) dev.local.observeDeviceVersions = async rows => { dev.gate = observeDeviceVersions(dev.gate, rows, id); };
+    const statusOf = dev => deviceVersionStatus(dev.gate, id, dev.local.all('syncMeta'));
+    await A.engine.sync(); await B.engine.sync();
+    const before = structuredClone(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'));
+    assert.equal(statusOf(B).blocked.length, 1);
+    const peers = applyDeviceRetirement(B.gate, id, {}, planDeviceRetirement(B.gate, id, 'devA'), { confirmed: true, now: 200, byDevice: 'devB' });
+    const marker = Object.values(peers)[0]; B.local.put('syncMeta', marker);
+    await B.engine.sync(); await C.engine.sync();
+    assert.equal(statusOf(B).blocked.length, 0); assert.equal(statusOf(C).blocked.length, 0);
+    assert.equal(statusOf(C).retired.length, 1);
+    assert.deepEqual(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA'), before, 'retirement does not rewrite original device row');
+    assert.deepEqual(C.local.get('events', original.id), original);
+    A.local.put('syncMeta', { ...old, lastSyncAt: 2 }); await A.engine.sync();
+    assert.deepEqual(A.local.get('syncMeta', marker.id), marker, 'legacy peers preserve unknown JSON fields/rows');
+    await B.engine.sync(); await C.engine.sync();
+    assert.equal(statusOf(B).blocked.length, 1); assert.equal(statusOf(C).blocked.length, 1);
+    assert.ok(emu.rows(id, 'SyncMeta').find(r => r[0] === 'devA')[1] > before[1]);
+    assert.deepEqual(B.local.get('syncMeta', marker.id), marker); assert.deepEqual(C.local.get('events', original.id), original);
+});
+
+test('a genuinely changed local correction still rejects an earlier explicit conflict choice without overwriting cloud evidence', async () => {
+    const original = { ...event('e1', 4), batchId: 'synthetic-cas' };
+    const { A, B } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    for (const [dev, delta] of [[A, 6], [B, 7]]) {
+        const change = reviseScoreEvent(dev.local.get('events', original.id), { delta, reason: '合成原預覽', now: delta, date: original.date, session: '其他' }, dev.local.all('events'));
+        [...change.originals, ...change.added].forEach(e => dev.local.put('events', e));
+    }
+    await A.engine.sync(); assert.equal((await B.engine.sync()).conflicts, 1);
+    const [preview] = await B.local.getConflicts();
+    const cloud = structuredClone(A.local.get('events', 'fix|e1'));
+    B.local.put('events', { ...B.local.get('events', 'fix|e1'), reason: '合成預覽後真正修改原因' });
+    const result = await B.engine.sync({ resolutions: [{ key: preview.key, use: 'local', localHash: entityHash(preview.local), remoteHash: entityHash(preview.remote), remoteRev: preview.remoteRev }] });
+    assert.equal(result.conflicts, 1); assert.equal(result.pushed, 0); assert.equal(result.decisions.length, 0);
+    assert.deepEqual(A.local.get('events', 'fix|e1'), cloud);
+    assert.deepEqual((await B.remote.readAll()).events.find(r => r.id === 'fix|e1').entity, cloud);
+    assert.equal(B.local.get('events', 'fix|e1').reason, '合成預覽後真正修改原因');
+    assert.notEqual(entityHash((await B.local.getConflicts())[0].local), entityHash(preview.local));
+});
+
+test('offline devices correcting the same older score conflict on one stable compensation and never reverse twice', async () => {
+    const original = event('e1', 4);
+    const { A, B, emu, id } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    const revise = (dev, delta, reason, now) => {
+        const change = reviseScoreEvent(dev.local.get('events', original.id), { delta, reason, now, date: '2026-12-08', session: '其他' });
+        [...change.originals, ...change.added].forEach(e => dev.local.put('events', e));
+    };
+    revise(A, 6, '合成A修正', 2000); revise(B, null, '合成B撤銷', 3000);
+    await A.engine.sync();
+    assert.equal((await B.engine.sync()).conflicts, 1);
+    const [cf] = await B.local.getConflicts();
+    await B.engine.sync({ resolutions: [{ key: cf.key, use: 'remote' }] });
+    const events = B.local.all('events');
+    assert.equal(events.length, 2);
+    assert.equal(computeTotals(events).totals.get('s1').score, 6);
+    assert.equal(sumXp(xpLedger(events)).cls.get('c1'), 6);
+    assert.equal(emu.rows(id, 'ScoreEvents').length, 2);
+    assert.equal((await B.engine.sync()).pushed, 0);
+});
+
+test('Reviewer exact race: A edits twice, B revokes offline and chooses B; A descendant is retained as needs attention', async () => {
+    const original = event('e1', 4);
+    const { A, B } = await setup({ events: [original] });
+    await A.engine.sync(); await B.engine.sync();
+    const change = (dev, id, delta, now) => {
+        const c = reviseScoreEvent(dev.local.get('events', id), { delta, reason: '合成競爭更正', now, date: '2026-12-08', session: '其他' });
+        [...c.originals, ...c.added].forEach(e => dev.local.put('events', e));
+    };
+    change(A, 'e1', 6, 2000); change(A, 'fix|e1', 5, 3000); change(B, 'e1', null, 4000);
+    await A.engine.sync(); await B.engine.sync();
+    const [cf] = await B.local.getConflicts();
+    const result = await B.engine.sync({ resolutions: [{ key: cf.key, use: 'local' }] });
+    assert.equal(result.revisionIssues.length, 1);
+    assert.equal(result.conflicts, 1, 'unresolved chain must not acknowledge scheduled success');
+    assert.equal(result.revisionIssues[0].id, 'fix|fix|e1');
+    const events = B.local.all('events');
+    assert.equal(events.find(e => e.id === 'fix|fix|e1').correction.to, 5, 'other-device descendant is not deleted/rewritten');
+    assert.equal(computeTotals(events).totals.get('s1').score, 0);
+    assert.equal(sumXp(xpLedger(events)).cls.get('c1') || 0, 0);
+    assert.equal((await B.engine.sync()).revisionIssues.length, 1, 'no-op sync cannot hide the warning');
+});
+
+test('acknowledged stale descendant syncs as ordinary JSON, unblocks both devices and preserves original history', async () => {
+    const original = event('e1', 4);
+    const first = reviseScoreEvent(original, { delta: 6, reason: '合成A', now: 2, date: original.date });
+    const later = reviseScoreEvent(first.added[0], { delta: 5, reason: '合成A後續', now: 3, date: original.date });
+    const revoke = reviseScoreEvent(original, { reason: '合成B撤銷', now: 4, date: original.date });
+    const events = [revoke.originals[0], { ...revoke.added[0], undone: true }, later.added[0]];
+    const { A, B, emu, id } = await setup({ events });
+    await A.engine.sync(); await B.engine.sync();
+    const plan = planRevisionResolution(B.local.all('events'), 'c1');
+    const marked = applyRevisionResolution(B.local.all('events'), plan, 100);
+    marked.forEach(e => B.local.put('events', e));
+    assert.equal((await B.engine.sync()).conflicts, 0);
+    assert.equal((await A.engine.sync()).revisionIssues.length, 0);
+    for (const dev of [A, B]) {
+        const rows = dev.local.all('events');
+        assert.equal(rows.length, 3); assert.equal(computeTotals(rows).totals.get('s1').score, 0); assert.equal(xpLedger(rows).length, 0);
+        rows.forEach(e => { const { revisionResolution: _marker, ...raw } = e; assert.deepEqual(JSON.parse(JSON.stringify(raw)), JSON.parse(JSON.stringify(events.find(o => o.id === e.id)))); });
+        assert.deepEqual(applyRevisionResolution(rows, plan, 200), []);
+    }
+    assert.equal(emu.rows(id, 'ScoreEvents').length, 3);
+    assert.equal((await B.engine.sync()).pushed, 0); noOverwrite(emu);
+});
+
+test('two offline devices each confirm fixed-list +30: whole-row conflict and one chosen version, never +60', async () => {
+    const cls = { id: 'c1', name: '合成雙離線', redeemItems: [{ name: '自訂固定', cost: 17 }, { name: '小文具', cost: 10 }] };
+    const { A, B, emu, id } = await setup({ classes: [cls] });
+    await A.engine.sync(); await B.engine.sync();
+    const upgrade = (dev, at) => { const current = dev.local.get('classes', 'c1'); dev.local.put('classes', applyRedeemIncrease(current, planRedeemIncrease(current), at)); };
+    upgrade(A, 100); upgrade(B, 200);
+    assert.deepEqual(A.local.get('classes', 'c1').redeemItems.map(i => i.cost), [47, 40]);
+    assert.deepEqual(B.local.get('classes', 'c1').redeemItems.map(i => i.cost), [47, 40]);
+    await A.engine.sync(); assert.equal((await B.engine.sync()).conflicts, 1);
+    const [cf] = await B.local.getConflicts();
+    assert.equal(cf.key, 'classes|c1'); assert.equal(cf.local.redeemPriceUpgrade.at, 200); assert.equal(cf.remote.redeemPriceUpgrade.at, 100);
+    assert.equal((await B.engine.sync({ resolutions: [{ key: cf.key, use: 'local', localHash: undefined, remoteHash: undefined, remoteRev: cf.remoteRev }] })).conflicts, 0);
+    await A.engine.sync();
+    for (const dev of [A, B]) {
+        const saved = dev.local.get('classes', 'c1');
+        assert.deepEqual(saved.redeemItems.map(i => i.cost), [47, 40]); assert.equal(saved.redeemPriceUpgrade.at, 200);
+        assert.throws(() => planRedeemIncrease(saved), /已使用加價/);
+        assert.equal((await dev.engine.sync()).pushed, 0);
+    }
+    const cloud = JSON.parse(emu.rows(id, 'Classes')[0][6]);
+    assert.deepEqual(cloud.redeemItems.map(i => i.cost), [47, 40]); assert.equal(emu.rows(id, 'Classes').length, 1); noOverwrite(emu);
+});
+
+test('an actual owner sync re-attests an identical metadata payload, never upgrading other device IDs', async () => {
+    const own = { id: 'devA', appVersion: TEACHER_APP_VERSION, lastSyncAt: 1 };
+    const { A, emu, id } = await setup({ syncMeta: [own] });
+    await A.engine.sync();
+    emu.setCell(id, 'SyncMeta', 2, 1, 2); emu.setCell(id, 'SyncMeta', 2, 5, 'devB');
+    let gate = observeDeviceVersions(null, [{ id: 'devA', appVersion: 'v6.2', rev: 1, sourceDevice: 'devA' }, { id: 'devB', appVersion: 'v6.2', rev: 1, sourceDevice: 'devB' }], id);
+    A.local.observeDeviceVersions = async rows => { gate = observeDeviceVersions(gate, rows, id); };
+    await A.engine.sync();
+    assert.equal(emu.rows(id, 'SyncMeta')[0][5], 'devA'); assert.equal(emu.rows(id, 'SyncMeta')[0][1], 3);
+    assert.equal(deviceVersionStatus(gate, id).blocked.some(d => d.id === 'devA'), false);
+    assert.equal(deviceVersionStatus(gate, id).blocked.some(d => d.id === 'devB'), true);
+});
+
+test('primary assignment needs a confirmed common setting; safe one-sided changes get a receipt, two-sided changes stop', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成甲', 1)], settings: [{ id: 'primaryDevice', value: { id: 'devA', name: '合成教室電腦', assignedAt: 1 } }] });
+    await A.engine.sync(); await B.engine.sync();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: '主要電腦修改' });
+    const pushed = await A.engine.sync();
+    assert.equal(pushed.decisions.length, 1);
+    assert.equal(pushed.decisions[0].source.name, '合成教室電腦');
+    const pulled = await B.engine.sync();
+    assert.equal(pulled.decisions.length, 1);
+    assert.equal(pulled.decisions[0].use, 'remote');
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A又改' });
+    B.local.put('students', { ...B.local.get('students', 's1'), name: 'B也改' });
+    await A.engine.sync();
+    const conflict = await B.engine.sync();
+    assert.equal(conflict.conflicts, 1);
+    assert.equal(conflict.decisions.length, 0);
+    const [cf] = await B.local.getConflicts();
+    assert.equal(cf.base.name, '主要電腦修改');
+    assert.ok(cf.remoteRev > 0);
+});
+test('unknown primary stays manual for conflicts; a choice from an older preview never overwrites a newer row', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成原值', 1)] });
+    await A.engine.sync(); await B.engine.sync();
+    B.local.put('students', { ...B.local.get('students', 's1'), name: 'B修改' });
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A修改' }); await A.engine.sync();
+    assert.equal((await B.engine.sync()).conflicts, 1);
+    const [old] = await B.local.getConflicts();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: 'A更新後' }); await A.engine.sync();
+    const r = await B.engine.sync({ resolutions: [{ key: old.key, use: 'local', remoteRev: old.remoteRev }] });
+    assert.equal(r.conflicts, 1);
+    assert.equal(r.pushed, 0);
+    assert.equal(A.local.get('students', 's1').name, 'A更新後');
+});
+test('a local CAS race on pull reports incomplete and never emits a primary adoption receipt', async () => {
+    const { A, B } = await setup({ students: [student('s1', '合成基準', 1)], settings: [{ id: 'primaryDevice', value: { id: 'devA', name: '合成主要', assignedAt: 1 } }] });
+    await A.engine.sync(); await B.engine.sync();
+    A.local.put('students', { ...A.local.get('students', 's1'), name: '主要版本' }); await A.engine.sync();
+    const originalApply = B.local.apply;
+    B.local.apply = async (table, puts, dels, expected) => {
+        if (table === 'students') { B.local.put(table, { ...B.local.get(table, 's1'), name: '下載途中本機改名' }); }
+        return originalApply(table, puts, dels, expected);
+    };
+    const r = await B.engine.sync();
+    assert.equal(r.raced, 1);
+    assert.equal(r.decisions.length, 0);
+    assert.equal(B.local.get('students', 's1').name, '下載途中本機改名');
+    assert.equal((await B.engine.sync()).conflicts, 1);
+});
 
 test('createSpreadsheet makes every sheet with its header row; URL parsing', async () => {
     const { emu, id } = await setup();

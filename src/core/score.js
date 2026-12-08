@@ -5,6 +5,7 @@
 //  3. 兌換（redeem）會減少可用分數，但不減少累計獲得（earned）。
 //  4. 小隊分數與個人分數各自獨立，不互相加總。
 
+import { scoreRevisionView } from './score-revisions.js';
 export const EVENT_DEFAULTS = Object.freeze({ session: '其他', status: 'confirmed', recordedBy: 'teacher', reviewNote: '', redeem: false });
 
 export const isCounted = (e) => (e.status || 'confirmed') === 'confirmed';
@@ -36,8 +37,9 @@ export const applyEventToTotals = (totals, groupTotals, e) => {
 /** 純函式：由全部紀錄重算個人與小隊總表 */
 export const computeTotals = (events) => {
     const totals = new Map(); const groupTotals = new Map();
-    [...events].sort(byEffTs).forEach(e => applyEventToTotals(totals, groupTotals, e));
-    return { totals, groupTotals };
+    const view = scoreRevisionView(events);
+    [...view.events].sort(byEffTs).forEach(e => applyEventToTotals(totals, groupTotals, e));
+    return { totals, groupTotals, revisionIssues: view.issues };
 };
 
 /** 舊紀錄補欄位；回傳是否有補 */

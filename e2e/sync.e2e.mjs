@@ -128,6 +128,7 @@ test('two devices sync through Google Sheets: setup, join, offline queue, token 
         assert.equal(await B.page.locator('.sync-conflict').count(), 1, 'only the real (student name) conflict is shown');
         await B.page.click('.sync-conflict [data-use="remote"]');
         await B.page.waitForFunction(() => !document.querySelector('.sync-conflict'));
+        assert.match(await B.page.textContent('#sync-decisions'), /名稱：B取的名字 → A取的名字/);
         await closeSync(B.page);
         await B.page.waitForSelector('#student-grid .student-card .name-text:text-is("A取的名字")');
         assert.ok(!emu.writes.some(w => w.kind === 'CLEAR'), 'no whole-sheet clear');

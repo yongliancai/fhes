@@ -168,10 +168,11 @@ test('student page under /fhes/ subpath: page 200, approved art & backdrop 200, 
     const { classKey } = (await app.inject({ method: 'POST', url: '/api/teacher/classes', headers: { authorization: `Bearer ${token}` }, payload: { localClassId: 'cls-subpath', name: '子路徑學生班' } })).json();
     const fx = buildFixture();
     fx.events = [];
-    fx.xpEvents = [{ id: 'subpath-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: Date.now(), voided: false }];
+    const fixtureAt = Date.now();
+    fx.xpEvents = [{ id: 'subpath-xp', classId: 'cls-a', scope: 'group', scopeId: 1, delta: 45, ts: fixtureAt + 1, voided: false }];
     fx.grants.find((g) => g.classId === 'cls-a' && g.itemId === 'land-03').revoked = false;
     for (const id of ['land-04', 'land-05', 'land-06', 'land-07', 'land-08', 'land-09', 'land-10', 'land-11', 'land-12', 'fantasy-12']) {
-        fx.grants.push({ id: `g|cls-a|group|1|${id}`, classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: id, special: false, source: 'xp', cost: 20, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
+        fx.grants.push({ id: `g|cls-a|group|1|${id}`, classId: 'cls-a', ownerType: 'group', ownerId: 1, itemId: id, special: false, source: 'xp', cost: 20, note: '', acquiredAt: fixtureAt, revoked: false, revokeNote: '' });
     }
     const projection = buildClassProjection(classData(fx, 'cls-a'), { today: new Intl.DateTimeFormat('sv', { timeZone: 'Asia/Taipei' }).format(new Date()) });
     const created = (await app.inject({ method: 'POST', url: `/api/teacher/classes/${classKey}/accounts`, headers: { authorization: `Bearer ${token}` }, payload: { students: projection.students.map((s) => ({ localStudentId: s.studentId })) } })).json().created;

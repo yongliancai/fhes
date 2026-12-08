@@ -1,6 +1,7 @@
 // v6.2 教師端「學生系統」：發放學生帳號、發布每生資料、查看小組照顧（ADR-017～020）。
 // STUDENT_API_BASE 沒設定時完全不出現。初始密碼只在畫面上出現一次，關閉視窗就從記憶體清掉。
 import { h, fill, makeModal, $ } from './dom.js';
+import { assertScoreRevisions } from '../core/score-revisions.js';
 import { createStudentApi, StudentApiError } from '../sync/student-api.js';
 import { CARE_BADGES } from '../core/care.js';
 import { registrationsToEvents } from '../core/hw-helper.js';
@@ -33,8 +34,8 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
     const btn = $('student-system-btn');
     if (!base) { if (btn) btn.hidden = true; return { markDirty() {}, api: null, ready: Promise.resolve() }; }
     if (btn) btn.hidden = false;
-    const api = createStudentApi({ base, fetchFn });
-    const state = { status: 'connecting', message: '正在連線學生系統…', dirty: new Set(), published: new Map(), stale: null, slips: [], invite: null };
+    const api = createStudentApi({ base, fetchFn, publicationGuard: app.publicationGuard });
+    const state = { status: 'connecting', message: '正在連線學生系統…', publishError: '', dirty: new Set(), published: new Map(), stale: null, slips: [], invite: null };
     let timer = null;
 
     const ready = (async () => {
@@ -89,6 +90,9 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
 
     const publish = async (cls, { overrideVersion, quiet = false, skipPull = false } = {}) => {
         try {
+            state.publishError = '';
+            await app.publicationGuard?.();
+            assertScoreRevisions(app.S.events, cls.id);
             await link(cls);
             if (!skipPull) { try { await pull(cls); } catch { /* 收取失敗不擋發布；下次再收 */ } }   // 先收小老師的登記，發布的資料才會包含它們
             const r = await api.publish(classData(cls), { today: app.localDate(), nameMode: nameModeOf(cls), overrideVersion, inboxSeq: inboxOf()[cls.id] ?? 0 });
@@ -97,6 +101,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             if (!quiet) app.notify(r.unchanged ? '學生系統的資料已經是最新的' : `已發布到學生系統（${r.projection.students.length} 位學生）`);
             return true;
         } catch (e) {
+            state.publishError = e.message || '發布失敗';
             if (e instanceof StudentApiError && e.status === 409) state.stale = { classId: cls.id, currentVersion: e.body?.currentVersion || 0 };
             if (!quiet) say(e.message || '發布失敗', 'error');
             return false;
@@ -289,7 +294,9 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             h('p', { id: 'student-status', class: 'stu-status', dataset: { status: state.status }, text: state.status === 'ok' ? '已連線學生系統' : state.message }),
             h('p', { class: 'muted small', text: '學生只看得到自己的分數（不含愛心）與作業，以及所屬小組的園區。照顧動物不會影響 XP、分數或收藏。' }));
         fill(modal.card, header,
-            h('p', { id: 'student-msg', class: 'stu-msg', role: 'status' }),
+            h('p', { id: 'student-msg', class: 'stu-msg', role: 'status', text: state.publishError ? `上次發布未完成：${state.publishError}` : '' }),
+            h('p', { id: 'student-version-gate', role: 'status', class: 'setup-note', text: app.publicationVersionStatus?.().message || '舊老師裝置須先升級再同步；未被觀察到或仍跑舊程式的發布無法攔截。' }),
+            h('button', { class: 'btn btn-secondary', id: 'student-open-sync-details', text: '查看同步詳情／處理舊裝置', onclick: () => { close(); app.openSyncDetails?.(); } }),
             state.status !== 'ok' ? h('div', {}, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })) : [
                 h('div', { class: 'stu-publish' },
                     h('label', { class: 'stu-row' }, '學生畫面顯示：', h('select', { id: 'stu-name-mode', class: 'stu-select', onchange: async (e) => { cls.studentSystem = { ...(cls.studentSystem || {}), nameMode: e.target.value }; await app.saveClass(cls); state.dirty.add(cls.id); render(); } },
@@ -316,5 +323,10 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
     };
 
     btn?.addEventListener('click', async () => { modal.open(); await render(); });
-    return { markDirty, api, ready, firstPull, publish, pull, pullAll };
+    const summary = classId => {
+        const p = state.published.get(classId);
+        if (state.status !== 'ok') return `學生系統：${state.message || '尚未連線'}；與試算表同步分開。`;
+        return `學生系統發布：${p ? fmt(p.at) : '本次尚未發布／需到學生系統確認'}${state.dirty.has(classId) ? '，資料有變更，待發布' : ''}。試算表同步不會改變發布狀態。`;
+    };
+    return { markDirty, api, ready, firstPull, publish, pull, pullAll, summary };
 };

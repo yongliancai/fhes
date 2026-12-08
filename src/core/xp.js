@@ -7,18 +7,20 @@
 //   - 誤操作被復原/撤銷（undone / revoked）→ 該筆不再產生 XP（等於沖銷），已取得的收藏不受影響
 // 來源二：xpEvents（老師頒發的全班/小組 XP、作業全班交齊獎勵），voided=true 不計
 import { isCounted, effTs } from './score.js';
+import { scoreRevisionView } from './score-revisions.js';
 
 export const XP_VERSION = 1;
 export const groupKey = (classId, g) => `${classId}|${g}`;
 
 /** 一筆分數事件產生的 XP 分錄（可能 0～2 筆） */
 export const xpEntriesOfEvent = (e) => {
-    if (!e.xpv || !isCounted(e) || e.undone || e.revoked || e.undoOf) return [];
-    if (e.kind !== 'score' || e.redeem || !(e.delta > 0)) return [];
-    const ts = effTs(e);
-    const out = [{ scope: 'class', key: e.classId, delta: e.delta, ts, sourceId: e.id }];
-    if (e.targetType === 'group') out.push({ scope: 'group', key: groupKey(e.classId, e.targetId), delta: e.delta, ts, sourceId: e.id });
-    else if (e.targetType === 'student' && e.xpGroup != null) out.push({ scope: 'group', key: groupKey(e.classId, e.xpGroup), delta: e.delta, ts, sourceId: e.id });
+    if (!e.xpv || !isCounted(e) || e.undone || e.revoked || (e.undoOf && !e.correction)) return [];
+    const amount = e.correction && e.undoOf ? e.correction.to : e.delta;
+    if (e.kind !== 'score' || e.redeem || !(amount > 0)) return [];
+    const ts = e.correction?.xpAt ?? effTs(e);
+    const out = [{ scope: 'class', key: e.classId, delta: amount, ts, sourceId: e.id }];
+    if (e.targetType === 'group') out.push({ scope: 'group', key: groupKey(e.classId, e.targetId), delta: amount, ts, sourceId: e.id });
+    else if (e.targetType === 'student' && e.xpGroup != null) out.push({ scope: 'group', key: groupKey(e.classId, e.xpGroup), delta: amount, ts, sourceId: e.id });
     return out;
 };
 
@@ -29,8 +31,9 @@ export const xpEntriesOfManual = (x) => {
 };
 
 /** 全部分錄（依時間） */
-export const xpLedger = (events, xpEvents = []) =>
-    [...events.flatMap(xpEntriesOfEvent), ...xpEvents.flatMap(xpEntriesOfManual)].sort((a, b) => a.ts - b.ts);
+export const xpLedger = (events, xpEvents = []) => {
+    return [...scoreRevisionView(events).xpEvents.flatMap(xpEntriesOfEvent), ...xpEvents.flatMap(xpEntriesOfManual)].sort((a, b) => a.ts - b.ts);
+};
 
 /** 加總：{ group: Map(key→xp), cls: Map(classId→xp) }；since：只算某時間之後（獎勵期間） */
 export const sumXp = (ledger, since = 0) => {

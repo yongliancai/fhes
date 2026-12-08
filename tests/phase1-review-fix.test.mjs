@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planRedeemIncrease, applyRedeemIncrease, ensureClassDefaults, newClassObj, DEFAULT_REDEEM_ITEMS } from '../src/core/classes.js';
+import { scheduledSlots, deferScheduledSync, scheduledRetryReady, scheduleText, completeScheduledSlots } from '../src/core/sync-schedule.js';
+import { reviseScoreEvent, undoScoreBatch, planScoreBatch } from '../src/core/score-operations.js';
+import { scoreRevisionView, assertScoreRevisions } from '../src/core/score-revisions.js';
+import { computeTotals } from '../src/core/score.js';
+import { xpLedger, sumXp } from '../src/core/xp.js';
+import { createStudentApi } from '../src/sync/student-api.js';
+
+const ctx = n => ({ now: n, date: '2026-12-08', session: '其他', reason: '合成更正' });
+const orig = { id: 'orig', classId: 'c', targetType: 'student', targetId: 's', kind: 'score', delta: 4, ts: 1, date: '2026-12-08', status: 'confirmed', xpv: 1, xpGroup: 1 };
+test('every old saved fixed item including custom upgrades once; cancellation, stale preview and class isolation', () => {
+    const a = { id: 'a', redeemItems: [{ name: '自訂固定', cost: 17 }, { name: '小文具', cost: 10 }] };
+    const b = structuredClone({ ...a, id: 'b' }); const historical = { delta: -17, reason: '兌換：自訂固定', redeem: true };
+    const preview = planRedeemIncrease(a);
+    assert.deepEqual(preview.items.map(i => [i.cost, i.next]), [[17, 47], [10, 40]]);
+    assert.equal(a.redeemItems[0].cost, 17, 'preview/cancel has no mutation');
+    const raised = applyRedeemIncrease(a, preview, 100);
+    assert.equal(raised.redeemPriceUpgrade.version, 1);
+    assert.equal(raised.redeemItems[0].cost, 47);
+    assert.equal(b.redeemItems[0].cost, 17);
+    assert.deepEqual(historical, { delta: -17, reason: '兌換：自訂固定', redeem: true });
+    const restored = JSON.parse(JSON.stringify(raised)); ensureClassDefaults(restored);
+    assert.throws(() => applyRedeemIncrease(restored, preview, 200));
+    assert.throws(() => applyRedeemIncrease({ ...a, redeemItems: [{ name: '已改', cost: 30 }] }, preview, 200), /已變更/);
+    assert.throws(() => applyRedeemIncrease(b, preview, 200), /已變更/);
+    assert.throws(() => planRedeemIncrease(newClassObj('合成新班')));
+    const oldDraft = { id: 'draft', createdAt: 123, redeemItems: structuredClone(DEFAULT_REDEEM_ITEMS) };
+    ensureClassDefaults(oldDraft); assert.equal(oldDraft.redeemPriceUpgrade.source, 'draft-new-defaults');
+    assert.throws(() => planRedeemIncrease(oldDraft));
+});
+test('due text names missed slots and auth/network reasons; incomplete retries use 10 then capped 15 minutes', () => {
+    const now = Date.parse('2026-12-08T16:01:00+08:00');
+    const schedule = { startedAt: now, completedThrough: Date.parse('2026-12-08T07:00:00+08:00') };
+    const format = n => new Date(n + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+    assert.match(scheduleText({ schedule, now, connected: false, online: true, format }), /16:00 待補：需重新連線/);
+    assert.match(scheduleText({ schedule, now, connected: true, online: false, format }), /16:00 待補：等待網路/);
+    for (const stats of [{ conflicts: 1 }, { badRows: 1 }, { raced: 1 }]) {
+        const deferred = deferScheduledSync(schedule, stats, now);
+        assert.equal(scheduledRetryReady(deferred, now + 10 * 60000 - 1), false);
+        assert.equal(scheduledRetryReady(deferred, now + 10 * 60000), true);
+        assert.equal(deferred.completedThrough, schedule.completedThrough);
+        assert.equal(completeScheduledSlots(deferred, scheduledSlots(schedule, now), stats, now), deferred);
+        const retry = deferScheduledSync(deferred, stats, now + 10 * 60000);
+        assert.equal(retry.retryAt - retry.lastAttemptAt, 15 * 60000);
+        assert.equal(deferScheduledSync(retry, stats, retry.retryAt).retryAt - retry.retryAt, 15 * 60000);
+    }
+});
+test('Reviewer race: A orig→6→5, B revoke orig wins parent row; stale A child is visible and quarantined, histories retained', () => {
+    const a1 = reviseScoreEvent(orig, { ...ctx(2), delta: 6 });
+    const a2 = reviseScoreEvent(a1.added[0], { ...ctx(3), delta: 5 });
+    const b = reviseScoreEvent(orig, ctx(4));
+    const merged = [b.originals[0], { ...b.added[0], undone: true }, a2.added[0]];
+    const before = JSON.stringify(merged); const view = scoreRevisionView(merged);
+    assert.equal(view.issues.length, 1);
+    assert.equal(view.issues[0].sourceId, 'fix|orig');
+    assert.equal(view.issues[0].id, 'fix|fix|orig');
+    assert.equal(view.issues[0].expected, 6); assert.equal(view.issues[0].actual, 0);
+    assert.equal(computeTotals(merged).totals.get('s').score, 0, 'chosen coherent prefix is used; stale -1 is excluded');
+    assert.equal(sumXp(xpLedger(merged)).cls.get('c') || 0, 0);
+    assert.equal(JSON.stringify(merged), before, 'no event or audit rewritten/deleted');
+    assert.throws(() => assertScoreRevisions(merged, 'c'), /fix\|fix\|orig.*fix\|orig/);
+    assert.throws(() => planScoreBatch({ cls: { id: 'c' }, students: [{ id: 's', classId: 'c' }], events: merged, amount: 1, direction: 1, scope: 'student', targetId: 's' }), /更正鏈需處理/);
+    assert.equal(planScoreBatch({ cls: { id: 'c' }, students: [], events: merged, amount: 1, direction: 1, scope: 'allGroups' }).rows.length, 4, 'unaffected teams remain operable');
+    assert.equal(merged.length, 3);
+    const normal = [a1.originals[0], a2.originals[0], a2.added[0]];
+    assert.equal(scoreRevisionView(normal).issues.length, 0);
+    assert.equal(computeTotals(normal).totals.get('s').score, 5);
+    assert.equal(sumXp(xpLedger(normal)).cls.get('c'), 5);
+    const undone = undoScoreBatch(normal.map(e => ({ ...e, batchId: 'b' })), 'c', 'b', ctx(5));
+    const final = normal.filter(e => !undone.originals.some(x => x.id === e.id)).concat(undone.originals, undone.added);
+    assert.equal(computeTotals(final).totals.get('s').score, 0);
+    assert.equal(xpLedger(final).length, 0);
+});
+test('same amount but changed source version and multiple children are also surfaced; legacy audit-less chains remain readable', () => {
+    const a = reviseScoreEvent(orig, { ...ctx(2), delta: 6 });
+    const child = reviseScoreEvent(a.added[0], { ...ctx(3), delta: 8 }).added[0];
+    const changed = { ...a.added[0], reason: '他端同值但不同版本' };
+    assert.match(scoreRevisionView([a.originals[0], changed, child]).issues[0].reason, /版本/);
+    const fork = { ...a.added[0], id: 'other-id' };
+    assert.equal(scoreRevisionView([a.originals[0], a.added[0], fork]).issues.length, 2);
+    const legacy = [a.originals[0], { ...a.added[0], correction: { ...a.added[0].correction, sourceHash: undefined } }];
+    assert.equal(scoreRevisionView(legacy).issues.length, 0);
+    assert.equal(computeTotals(legacy).totals.get('s').score, 6);
+});
+test('teacher API client refuses an inconsistent chain before any publish request or class-link request', async () => {
+    const a = reviseScoreEvent(orig, { ...ctx(2), delta: 6 });
+    const child = reviseScoreEvent(a.added[0], { ...ctx(3), delta: 5 });
+    const b = reviseScoreEvent(orig, ctx(4));
+    let requests = 0;
+    const api = createStudentApi({ base: 'https://synthetic.invalid', fetchFn: async () => { requests++; throw new Error('must not request'); } });
+    await assert.rejects(api.publish({ cls: { id: 'c' }, events: [b.originals[0], b.added[0], child.added[0]] }), /更正鏈需處理/);
+    assert.equal(requests, 0);
+});
+test('quarantining a bad descendant never reactivates XP from an already reversed legacy original', () => {
+    const child = reviseScoreEvent(orig, { ...ctx(2), delta: 6 }).added[0];
+    const source = { ...orig, undone: true, reason: 'legacy changed' };
+    const reverse = { ...orig, id: 'old-undo', undoOf: orig.id, delta: -4 };
+    const events = [source, reverse, child];
+    assert.equal(scoreRevisionView(events).issues.length, 1);
+    assert.equal(computeTotals(events).totals.get('s').score, 0);
+    assert.equal(xpLedger(events).length, 0);
+});
