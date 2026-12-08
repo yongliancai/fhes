@@ -2,7 +2,15 @@
 
 export const DEFAULT_PENALTY_REASONS = ['講話', '走動', '傳紙條', '吵鬧', '作業', '其他'];
 export const DEFAULT_CLEAR_REASONS = ['表現改善', '主動幫忙', '老師另訂'];
-export const DEFAULT_REDEEM_ITEMS = [{ name: '小文具', cost: 10 }, { name: '自選座位一天', cost: 20 }, { name: '當一天小老師', cost: 15 }, { name: '優先選打掃工作', cost: 10 }];
+export const LEGACY_REDEEM_ITEMS = [{ name: '小文具', cost: 10 }, { name: '自選座位一天', cost: 20 }, { name: '當一天小老師', cost: 15 }, { name: '優先選打掃工作', cost: 10 }];
+export const DEFAULT_REDEEM_ITEMS = LEGACY_REDEEM_ITEMS.map(it => ({ ...it, cost: it.cost + 30 }));
+// Old classes have no provenance marker: even an identical custom list must wait for consent.
+export const canUpgradeRedeemDefaults = c => JSON.stringify(c.redeemItems) === JSON.stringify(LEGACY_REDEEM_ITEMS);
+export const upgradeRedeemDefaults = c => {
+    if (!canUpgradeRedeemDefaults(c)) return false;
+    c.redeemItems = DEFAULT_REDEEM_ITEMS.map(it => ({ ...it }));
+    return true;
+};
 export const SESSIONS = ['早自修', '午休', '其他'];
 export const DEFAULT_SESSION_TIMES = { '早自修': ['07:30', '08:40'], '午休': ['12:20', '13:30'] };
 
