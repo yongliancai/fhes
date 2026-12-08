@@ -82,3 +82,27 @@ test('old acknowledgements, forged evidence and same-rev compatible declarations
     assert.equal(status(observe([row({ rev: 3, appVersion: versions.MIN_COMPATIBLE_VERSION })], state), saved).blocked.length, 0, 'newer owner upgrade still works');
     assert.equal(status(observe([row({ rev: 3, appVersion: versions.MIN_COMPATIBLE_VERSION, sourceDevice: 'peer' })], state), saved).blocked.length, 1);
 });
+
+test('fresh clients must compare current compatible receipts with synced review evidence, including higher peer rewrites', () => {
+    const reviewed = observe([row(), row({ name: '合成已核對' })]), saved = save(reviewed);
+    const fresh = observe([row({ name: '合成新矛盾', appVersion: versions.MIN_COMPATIBLE_VERSION })]);
+    assert.equal(status(fresh, saved).blocked.length, 1, 'shared evidence prevents a fresh compatible declaration bypass');
+    assert.match(status(fresh, saved).message, /請檢查試算表是否被手動改過/);
+    const preview = versions.planContradictionRetirement(fresh, sheet, 'lost', Object.values(saved));
+    assert.equal(preview.evidence.length, 3);
+    const acknowledged = versions.applyDeviceRetirement(fresh, sheet, saved, preview, options);
+    assert.equal(status(fresh, acknowledged).blocked.length, 0, 'fresh client can explicitly review and recover using shared evidence');
+    assert.equal(Object.keys(acknowledged).length, 2);
+    const newEvidence = observe([row({ name: '合成未核對的第四份', appVersion: versions.MIN_COMPATIBLE_VERSION })]);
+    assert.equal(status(newEvidence, acknowledged).blocked.length, 1);
+    const expanded = versions.applyDeviceRetirement(newEvidence, sheet, acknowledged, versions.planContradictionRetirement(newEvidence, sheet, 'lost', Object.values(acknowledged)), options);
+    assert.throws(() => versions.applyDeviceRetirement(fresh, sheet, expanded, preview, options), /已變更/, 'new shared evidence also invalidates a stale preview');
+    const peer = observe([row({ rev: 3, appVersion: versions.MIN_COMPATIBLE_VERSION, sourceDevice: 'peer' })]);
+    assert.equal(status(peer, saved).blocked.length, 1, 'shared old-device evidence still requires owner recovery');
+    const owner = observe([row({ rev: 3, appVersion: versions.MIN_COMPATIBLE_VERSION })]);
+    assert.equal(status(owner, saved).blocked.length, 0, 'a genuinely newer compatible owner receipt still works');
+    assert.equal(status(observe([row({ rev: 3, appVersion: 'third-party' })]), saved).blocked.length, 1);
+    const pending = versions.planDeviceRetirement(peer, sheet, 'lost', Object.values(saved));
+    const retiredPeer = versions.applyDeviceRetirement(peer, sheet, saved, pending, options);
+    assert.equal(status(peer, retiredPeer).blocked.length, 0, 'higher peer receipt can still be explicitly retired without pretending to be an upgrade');
+});

@@ -355,7 +355,7 @@ export const initSyncUI = (app) => {
     const receiptText = r => `名稱：${r.name || '未知'}；版本：${r.appVersion || '未知'}；列版本：${r.rev}；寫入裝置：${r.sourceDevice || '未知'}；寫入時間：${r.at || '未知'}；最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}；刪除：${r.deleted ? '是' : '否'}`;
     const retireDevice = async (id, contradictory = false) => {
         try {
-            const plan = (contradictory ? planContradictionRetirement : planDeviceRetirement)(cfg().versionGate, cfg().spreadsheetId, id), r = plan.receipt;
+            const plan = (contradictory ? planContradictionRetirement : planDeviceRetirement)(cfg().versionGate, cfg().spreadsheetId, id, Object.values(S.meta.syncPeers || {})), r = plan.receipt;
             if (!confirm(`${contradictory ? '請檢查試算表是否被手動改過。已核對以下矛盾，並確認這台裝置已遺失或停用？\n' + plan.evidence.map(receiptText).join('\n') : '這台舊裝置已停用？'}\n名稱：${r.name || '未知'}\nID：${id}\n最後版本：${r.appVersion || '未知'}\n列版本：${r.rev || '未知'}\n最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}\n\n請先備份並核對，確認已遺失或停止使用，不再以舊程式同步。原裝置列與歷史保留；這只確認當下收據及矛盾證據，新矛盾或之後舊版回流寫入較新列會重新封鎖。`)) return;
             await app.retireDevice(plan);
             schedule(500); await refreshIdle(); renderModal();

@@ -108,7 +108,7 @@ test('same-revision contradiction has an executable evidence-bound recovery; sta
     await apiServer.listen({ host: '127.0.0.1', port: 0 }); const api = `https://127.0.0.1:${apiServer.server.address().port}`;
     const emu = createSheetsEmulator({ validTokens: [], tokenOwner: subOfAccessToken });
     const a = await openApp({ emu, studentApi: api, reducedMotion: 'reduce' }), b = await openApp({ emu });
-    let probe, puts = 0;
+    let probe, fresh, puts = 0;
     try {
         await a.context.route(`${api}/api/teacher/classes/*/projection`, route => { if (route.request().method() === 'PUT') puts++; return route.continue(); });
         await createClass(a.page, '合成矛盾收據班', 1);
@@ -120,7 +120,7 @@ test('same-revision contradiction has an executable evidence-bound recovery; sta
         const cloud = toRow(SYNC_TABLES.find(t => t.table === 'syncMeta'), { id: lostId, rev: 2, hash: entityHash(lost), updatedAt: 110, deleted: false, device: lostId, entity: lost });
         emu.books.get(sheet).sheets.get('SyncMeta').push(cloud);
         await sync(a.page); await joinSheet(b.page, sheet);
-        const edit = name => { const entity = { ...JSON.parse(cloud[6]), name }; cloud[6] = JSON.stringify(entity); cloud[2] = entityHash(entity); };
+        const edit = (name, appVersion) => { const entity = { ...JSON.parse(cloud[6]), name, ...(appVersion ? { appVersion } : {}) }; cloud[6] = JSON.stringify(entity); cloud[2] = entityHash(entity); };
         edit('合成手改名稱'); await sync(a.page); await sync(b.page);
         await a.page.click('#student-system-btn'); await a.page.waitForSelector('#student-status[data-status="ok"]');
         assert.match(await a.page.textContent('#student-version-gate'), /請檢查試算表是否被手動改過/);
@@ -152,11 +152,24 @@ test('same-revision contradiction has an executable evidence-bound recovery; sta
         await sync(a.page); await sync(b.page);
         assert.deepEqual(await markers(b.page), saved); assert.deepEqual(emu.rows(sheet, 'SyncMeta').find(r => r[0] === lostId), originalCloud);
         await openSync(b.page); assert.match(await b.page.textContent('#sync-version-gate > p'), /已停用 1 台/); await closeSync(b.page);
-        edit('合成新的矛盾證據'); await sync(a.page); await sync(b.page);
+        edit('合成新的矛盾證據', TEACHER_APP_VERSION); await sync(a.page); await sync(b.page);
         for (const app of [a, b]) { await openSync(app.page); assert.match(await app.page.textContent('#sync-version-gate > p'), /請檢查試算表是否被手動改過/); await closeSync(app.page); assert.deepEqual(await markers(app.page), saved); assert.deepEqual(await db(app.page, 'events'), history); }
         await a.page.click('#student-system-btn'); await a.page.waitForSelector('#stu-publish'); await a.page.click('#stu-publish'); await a.page.waitForFunction(() => document.querySelector('#student-msg')?.textContent.includes('請檢查試算表')); assert.equal(puts, 1); await closeStudent(a.page);
+        // This browser never saw either earlier declaration: the synchronized
+        // acknowledgement itself must supply the missing contradictory evidence.
+        fresh = await openApp({ emu }); await joinSheet(fresh.page, sheet); await openSync(fresh.page);
+        assert.match(await fresh.page.textContent('#sync-version-gate > p'), /請檢查試算表是否被手動改過/);
+        await fresh.page.click('#sync-version-details > summary');
+        for (const text of ['合成遺失原名稱', '合成手改名稱', '合成新的矛盾證據']) assert.ok((await fresh.page.textContent('#sync-version-details')).includes(text));
+        await fresh.page.locator(`[data-retire-device="${lostId}"]`).click(); await fresh.page.waitForFunction(() => !document.querySelector('[data-retire-device]'));
+        assert.equal((await markers(fresh.page)).length, 2); await closeSync(fresh.page); await sync(fresh.page); await sync(a.page);
+        await a.page.click('#student-system-btn'); await a.page.waitForSelector('#stu-publish');
+        const republished = a.page.waitForResponse(r => r.url().endsWith('/projection') && r.request().method() === 'PUT' && r.status() === 200);
+        await a.page.click('#stu-publish'); await republished; await a.page.waitForFunction(() => document.querySelector('#student-msg')?.textContent === ''); assert.equal(puts, 2); await closeStudent(a.page);
+        edit('合成第四份未核對證據', 'v6.2'); await sync(a.page);
+        await a.page.click('#student-system-btn'); await a.page.waitForSelector('#stu-publish'); await a.page.click('#stu-publish'); await a.page.waitForFunction(() => document.querySelector('#student-msg')?.textContent.includes('請檢查試算表')); assert.equal(puts, 2); await closeStudent(a.page);
         await a.page.setViewportSize({ width: 768, height: 1024 }); await openSync(a.page); await a.page.click('#sync-version-details > summary');
         assert.deepEqual(await overflow(a.page), []); assert.deepEqual(await axe(a.page, '#sync-version-gate'), []); await shot(a.page, 'minimum-version-contradiction-details');
-        for (const app of [a, b]) assert.deepEqual(app.errors, []);
-    } finally { await probe?.close(); await a.close(); await b.close(); await apiServer.close(); }
+        for (const app of [a, b, fresh]) assert.deepEqual(app.errors, []);
+    } finally { await probe?.close(); await fresh?.close(); await a.close(); await b.close(); await apiServer.close(); }
 });

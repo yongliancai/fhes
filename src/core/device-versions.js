@@ -40,9 +40,22 @@ export const observeDeviceVersions = (previous, rows, spreadsheetId) => {
     }
     return { spreadsheetId, devices: [...devices.values()].sort((a, b) => a.id.localeCompare(b.id)) };
 };
+// A fresh browser has no local observation history. Valid shared confirmations
+// retain that history too: a new declaration cannot hide reviewed contradictions
+// or turn another writer's higher revision into an owner upgrade.
+const effectiveDevices = (state, sheet, retirements) => (state && state.spreadsheetId === sheet ? state.devices || [] : []).map(d => {
+    const prior = retirements.map(e => e.retirement).filter(v => v.deviceId === d.id && v.receipt.rev <= d.rev);
+    if (!prior.length) return d;
+    const evidence = receiptSet([...contradictionEvidence(d), ...prior.filter(v => v.receipt.rev === d.rev).flatMap(v => v.evidence || [v.receipt])]);
+    const ambiguous = d.ambiguous || evidence.length > 1;
+    const order = compareAppVersions(d.appVersion, MIN_COMPATIBLE_VERSION);
+    const ownerUpgrade = !ambiguous && !d.deleted && d.sourceDevice === d.id && order !== null && order >= 0 && prior.every(v => d.rev > v.receipt.rev);
+    const blocked = d.blocked || !ownerUpgrade;
+    return { ...d, evidence, ambiguous, blocked, blockedRev: blocked ? Math.max(d.blockedRev || 0, d.rev) : d.blockedRev || 0, oldVersion: d.oldVersion || prior.flatMap(v => v.evidence || [v.receipt]).find(r => compareAppVersions(r.appVersion, MIN_COMPATIBLE_VERSION) === -1)?.appVersion };
+});
 export const deviceVersionStatus = (state, spreadsheetId, peers = []) => {
-    const devices = state && state.spreadsheetId === spreadsheetId ? state.devices || [] : [];
     const retirements = peers.filter(e => isDeviceRetirement(e, spreadsheetId));
+    const devices = effectiveDevices(state, spreadsheetId, retirements);
     const retired = devices.filter(d => d.blocked && d.rev === d.blockedRev && retirements.some(e => {
         const v = e.retirement;
         if (v.deviceId !== d.id || v.receipt.rev !== d.rev) return false;
@@ -69,19 +82,19 @@ export const assertDeviceVersions = (state, spreadsheetId, peers = []) => {
     return status;
 };
 
-export const planDeviceRetirement = (state, sheet, id) => {
-    const d = state?.spreadsheetId === sheet && state.devices?.find(d => d.id === id);
+export const planDeviceRetirement = (state, sheet, id, peers = []) => {
+    const d = effectiveDevices(state, sheet, peers.filter(e => isDeviceRetirement(e, sheet))).find(d => d.id === id);
     if (!sheet || !d?.blocked || !d.rev || d.rev !== d.blockedRev || d.ambiguous) throw new Error('裝置收據不足或已變更，請先同步並重新核對。');
     return { spreadsheetId: sheet, deviceId: id, receipt: versionReceipt(d) };
 };
-export const planContradictionRetirement = (state, sheet, id) => {
-    const d = state?.spreadsheetId === sheet && state.devices?.find(d => d.id === id);
+export const planContradictionRetirement = (state, sheet, id, peers = []) => {
+    const d = effectiveDevices(state, sheet, peers.filter(e => isDeviceRetirement(e, sheet))).find(d => d.id === id);
     if (!sheet || !d?.blocked || !d.ambiguous || !d.rev || d.rev !== d.blockedRev) throw new Error('矛盾證據不足或已變更，請先同步並重新核對。');
     return { spreadsheetId: sheet, deviceId: id, receipt: versionReceipt(d), evidence: contradictionEvidence(d) };
 };
 export const applyDeviceRetirement = (state, sheet, peers, plan, { confirmed, now, byDevice }) => {
     if (!confirmed) return peers;
-    const current = (plan.evidence ? planContradictionRetirement : planDeviceRetirement)(state, sheet, plan.deviceId);
+    const current = (plan.evidence ? planContradictionRetirement : planDeviceRetirement)(state, sheet, plan.deviceId, Object.values(peers));
     if (entityHash(current) !== entityHash(plan)) throw new Error('裝置收據或試算表已變更，請重新預覽停用。');
     const value = { version: 1, ...current, at: now, byDevice };
     const marker = { id: retirementId(value), retirement: value };
