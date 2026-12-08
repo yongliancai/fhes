@@ -20,7 +20,7 @@ export const initTeacherDashboard = app => {
         if (!cls) { fill(root, top, h('div', { class: 'phase-card' }, h('h3', { text: '尚未建立班級' }), h('p', { text: '先建立班級，或從備份與 Google 雲端載入。' }), btn('建立班級', app.addClass), btn('管理與備份', app.manage))); return; }
         const students = app.studentsOf(cls.id);
         const events = app.S.events.filter(e => e.classId === cls.id);
-        const today = events.filter(e => e.date === app.localDate() && isCounted(e) && !e.undoOf && !e.undone && !e.revoked && e.kind === 'score');
+        const today = events.filter(e => e.date === app.localDate() && isCounted(e) && (!e.undoOf || (e.correction && e.correction.to !== 0)) && !e.undone && !e.revoked && e.kind === 'score');
         const pending = events.filter(e => e.status === 'pending' && !e.undone).length;
         const assignments = app.S.hwAssignments.filter(a => a.classId === cls.id && !a.archived);
         const follow = followUpLists(projectRecords(app.S.hwEvents.filter(e => e.classId === cls.id), assignments), assignments, students.map(s => s.id));

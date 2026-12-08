@@ -10,6 +10,8 @@
 | `src/core/dates.js` | core | Asia/Taipei local date/time helpers |
 | `src/core/ids.js` | core | `uid`, `stableStringify`, content hash |
 | `src/core/score.js` | core | v5.1 scoring rules: `isCounted`, `applyTo`, totals, `normalizeEvent` |
+| `src/core/score-operations.js` | core | teacher batch previews, active score revisions and deterministic compensation source chains |
+| `src/core/sync-schedule.js` | core | Taipei 07/16 due slots, next slot and success-only receipts |
 | `src/core/classes.js` | core | class defaults/back-fill (`ensureClassDefaults`, extensible fillers), sessions |
 | `src/core/backup.js` | core | backup parse/build for v4/v5/v5.1/v6, v4 conversion |
 | `src/core/homework.js` | core | homework types, assignments, event projection (DAG heads → conflicts), batch/undo, statistics, follow-up lists |
@@ -33,6 +35,7 @@
 | `src/ui/dom.js` | ui | `h()`/`s()` DOM builders (textContent only), dynamic modals |
 | `src/ui/homework-ui.js` | ui | homework tab: projection-safe stats, teacher matrix, batch, follow-up, history, settings, reward rule |
 | `src/ui/features.css` | ui | styles for v6 features |
+| `src/ui/teacher-dashboard.js`, `src/ui/score-ui.js` | ui | phase-1 teacher overview, privacy-safe projection, atomic batch/correction controls |
 
 | `src/core/student-projection.js` | core | v6.2: per-student DTO from v6.1 rules (no hearts), validation, SHA-256 hash (shared with the server) |
 | `src/core/care.js` | core | v6.2: group care rules (3/day, mood, badges, team days); cosmetic only |
@@ -73,6 +76,8 @@ In-memory `S` mirrors the stores; totals are recomputed from events.
 - `syncState` store: `{ key: "<table>|<id>", hash, rev, row }` = last state confirmed by the sheet. Pending count = entities whose hash differs.
 - Sync runs 4 s after any change, on `online`, on tab focus, or manually; retryable errors back off 5 s → 5 min; auth errors wait for the teacher to click 重新連線.
 - Teacher-facing setup: `docs/GOOGLE-SHEETS-SETUP.md`.
+
+Phase-1 additions (2026-12-08): local per-spreadsheet scheduled receipts for Taipei 07:00/16:00; missed slots catch up while open/authorized/online. Web Locks serialize tabs and each holder reloads IndexedDB. `syncState.base` is an optional confirmed entity snapshot. Optional shared Settings `primaryDevice` and SyncMeta `name` provide explicit primary attribution; ambiguous two-sided edits still require a version-bound manual choice. Existing tables/A–G/JSON/revisions and the independent student publishing API are unchanged. See `docs/TEACHER-PHASE1.md` for correction chains, compatibility and synthetic trial instructions.
 
 ## Student system (v6.2)
 See `docs/STUDENT-SYSTEM.md` (architecture, permission matrix, data flow), `docs/STUDENT-THREAT-MODEL.md`, ADR-015…020. The teacher app stays the source of truth; the server stores only projections, student accounts (Argon2id), sessions (hashed) and care events. Local demo: `npm run student:dev`.

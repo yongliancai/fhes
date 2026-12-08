@@ -2,6 +2,18 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## PH1-001 — teacher score writes and competing corrections must be atomic (2026-12-08)
+
+- **DETECT / ROOT_CAUSE**: legacy `addEvents` changed memory before IndexedDB completed. New independently randomized reverse/replacement events would also let two offline devices compensate the same source twice.
+- **FIX**: publish memory only after transaction success; new teacher batches reread/check/write classes/roster/events in one readwrite transaction. Corrections use one stable `fix|sourceId` compensation with retained audit and original XP time, so two offline revisions meet as one row conflict.
+- **PREVENT / PROVE**: `teacher-phase1.e2e.mjs` throws on the second real IndexedDB put and requires zero partial disk/memory writes before retry; another tab changes the preview ledger and the stale commit must refuse. `score-operations.test.mjs` covers nonlatest/chained edits, XP period, already-revoked members and double undo. `sync.test.mjs` makes offline correction versus revoke conflict, resolves one version, and requires exactly one compensation/no double subtraction.
+
+## PH1-002 — secondary display tools and recent-class preference must preserve keyboard navigation (2026-12-08)
+
+- **DETECT**: the first integrated E2E run had **61/63 PASS**: the unchanged collection reduced-motion control and keyboard collection-entry tests failed. The earlier focused overview axe run also caught a label with 2.32 contrast.
+- **ROOT_CAUSE / FIX**: tools moved inside the inactive dashboard were unavailable from a class; a preference persistence await delayed rendering after clicking a class, before the next keyboard focus. Keep a secondary display/audio section available from both screens, render class navigation immediately and persist the recent choice afterward. Set the overview label to the same dark readable foreground as the panel.
+- **PROVE**: the original failing collection/keyboard cases plus the three then-current new cases passed **5/5**, with no test/assertion/timeout relaxation. Final complete verification is recorded in VERIFICATION and PR checks.
+
 ## ART-013 — hosted macOS ARM capacity prevented a runner from starting (2026-12-04)
 
 - **DETECT**: report `eaa80ab`, [PR CI 47149556149](https://github.com/yongliancai/fhes/actions/runs/47149556149) and push **47149542454** both failed after roughly 15 minutes waiting for macOS. Linux/Windows PR verify **309/309 PASS** each; macOS cancelled with runner_id 0 / empty runner_name, dependent browsers skipped. No test executed on that macOS job. Failed runs retained, not rerun.

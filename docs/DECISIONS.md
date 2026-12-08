@@ -1,5 +1,14 @@
 # Architecture Decisions — FHES
 
+## ADR-030 — Teacher workbench phase 1, compatible compensation and page-open scheduling (2026-12-08)
+
+- Authorized scope is the new isolated teacher-phase1 branch and a Draft PR: overview, fixed/batch score changes, arbitrary permitted score correction, personal default redemption prices, and clearer/scheduled Sheets sync. No deployment, student backend/DTO changes, new collections or evolution.
+- Keep the existing linear confirmed-score ledger, `batchId`, `undoOf`, `undone`, redemption and XP ownership. A correction appends one deterministic `fix|sourceId` event with the numeric difference and an optional `{from,to,reason,at,xpAt}` audit; the source amount/reason/time remain intact. Stable source IDs route competing offline corrections into ordinary row conflicts instead of double reversals. XP uses the latest active corrected amount at its original XP time; historical snapshots and existing grants stay intact. Batch preview/read/check/write is an IndexedDB transaction, and a changed class/roster/event set refuses the old preview.
+- New classes use 40/50/45/40. Existing lists have no provenance, so preserve them; only a complete exact legacy list offers an explicit confirmed upgrade, idempotent after save. Never rewrite old redemptions or blanket-adjust custom lists.
+- Keep Sheets schema version 1, A–G and all existing readable columns/JSON/rev behavior. Add only optional local base snapshots and shared device/primary metadata. Primary attribution is trusted only against matching confirmed local/remote assignment; doubtful two-sided changes remain manual. Conflict confirmation binds both observed hashes and remote revision.
+- Persist Taipei 07/16 receipts per account and selected spreadsheet, serialize tabs with native Web Locks, and recheck due work inside the lock. Offline/expired/failed/conflicted/raced/bad-row runs cannot complete slots. A later successful run can cover both missed slots. No closed-browser executor, permission expansion or token storage. Student publishing remains an independent channel.
+- No new dependencies or database version. Browser trials use the existing fake Google/Sheets harness and temporary contexts. Detailed compatibility/rollback and the executable synthetic demo are in `docs/TEACHER-PHASE1.md`.
+
 ## ADR-001 — Branch-based safety (2026-11-24)
 All work happens on `chore/code-factory-p0-p2` with Draft PR #1. No merge, deployment or production-data operation without a separate user decision.
 
