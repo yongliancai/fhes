@@ -87,9 +87,14 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
     const sync = async ({ resolutions = [] } = {}) => {
         const res = new Map(resolutions.map(r => [r.key, r]));
         const stats = { pulled: 0, pushed: 0, appended: 0, updated: 0, conflicts: 0, raced: 0, duplicates: 0, badRows: 0, decisions: [], at: now() };
+        let ownWrittenAt = null;
         await remote.ensureSchema(tables);
         const remoteAll = await remote.readAll(tables);
-        const versionRows = [...dedupeRows((remoteAll.syncMeta || []).filter(r => !r.bad && !String(r.id).startsWith(RETIRED_DEVICE_PREFIX))).byId.values()].map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, lastSyncAt: r.entity?.lastSyncAt || null, deleted: r.deleted }));
+        const declarations = (remoteAll.syncMeta || []).filter(r => !r.bad && !String(r.id).startsWith(RETIRED_DEVICE_PREFIX));
+        const latest = dedupeRows(declarations).byId;
+        // Keep every highest-revision declaration as evidence, including
+        // contradictory duplicates. Ordinary row conflict handling is unchanged.
+        const versionRows = declarations.filter(r => r.rev === latest.get(r.id).rev).map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, lastSyncAt: r.entity?.lastSyncAt || null, deleted: r.deleted }));
         // Persist old-version evidence even if a later table/write fails.
         await local.observeDeviceVersions?.(versionRows);
         const state = await local.getState();
@@ -186,6 +191,7 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
             if (appends.length) {
                 const rowNumbers = await remote.append(cfg.table, appends.map(a => a.values));
                 await local.setState(appends.map((a, i) => [a.k, { hash: a.lh, rev: 1, row: rowNumbers[i] ?? null, base: localById.get(a.id) }]));
+                if (cfg.table === 'syncMeta') ownWrittenAt = appends.find(a => a.id === deviceId)?.values[3] ?? ownWrittenAt;
                 stats.appended += appends.length; stats.pushed += appends.length;
             }
             // 3) 更新列：寫入前再讀一次，rev 被別台改過就放棄（下次變成衝突），不盲目覆蓋
@@ -198,6 +204,7 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
                 if (ok.length) {
                     await remote.update(cfg.table, ok.map(u => ({ row: u.row, values: u.values })));
                     await local.setState(ok.map(u => [u.k, { hash: u.lh ?? null, rev: u.rev, row: u.row, base: localById.get(u.id) ?? null }]));
+                    if (cfg.table === 'syncMeta') ownWrittenAt = ok.find(u => u.id === deviceId)?.values[3] ?? ownWrittenAt;
                     stats.updated += ok.length; stats.pushed += ok.length;
                 }
             }
@@ -208,8 +215,8 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         const own = (await local.list('syncMeta')).find(e => e.id === deviceId);
         const ownState = confirmed.get(key('syncMeta', deviceId));
         const previousOwn = versionRows.find(r => r.id === deviceId);
-        if (own && ownState?.hash === entityHash(own) && ownState.rev > (previousOwn?.rev || 0) && !skippedKeys.has(key('syncMeta', deviceId))) {
-            await local.observeDeviceVersions?.([{ id: deviceId, name: own.name || '', appVersion: own.appVersion, rev: ownState.rev, sourceDevice: deviceId, at: now(), lastSyncAt: own.lastSyncAt || null, deleted: false }]);
+        if (own && ownWrittenAt !== null && ownState?.hash === entityHash(own) && ownState.rev > (previousOwn?.rev || 0) && !skippedKeys.has(key('syncMeta', deviceId))) {
+            await local.observeDeviceVersions?.([{ id: deviceId, name: own.name || '', appVersion: own.appVersion, rev: ownState.rev, sourceDevice: deviceId, at: ownWrittenAt, lastSyncAt: own.lastSyncAt || null, deleted: false }]);
         }
         stats.decisions = stats.decisions.filter(d => !skippedKeys.has(d.key) && confirmed.get(d.key)?.hash === hashOrNull(d.after)).slice(-30);
         await local.setConflicts(conflicts);
