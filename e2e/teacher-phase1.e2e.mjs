@@ -146,6 +146,9 @@ test('scheduled Sheets sync: frozen Taipei 07/16, offline/auth recovery, restart
         const tab = await context.newPage(); tab.on('dialog', d => d.accept());
         await tab.goto(app.url); await signIn(tab); await tab.click('#db-status-badge'); await tab.click('#sync-connect');
         await tab.waitForFunction(() => document.querySelector('#sync-now')?.disabled === false);
+        // Authorization enables the button before connect's manual sync ends.
+        // Finish that setup write before counting the scheduled run's writes.
+        await tab.waitForFunction(() => document.querySelector('#db-status-text').textContent.includes('已同步'));
         await tab.click('#sync-modal .modal-actions:last-child .btn');
         const before = emu.writes.length;
         await page.clock.setSystemTime(time('07:00')); await page.clock.runFor(31_000);
