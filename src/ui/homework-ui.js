@@ -69,9 +69,10 @@ export const initHomeworkUI = (app) => {
         const all = assignmentsOf(c);
         const todays = all.filter(a => a.assignedDate === date && (showArchived || !a.archived)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         const today = app.localDate();
+        const ext = extensionsOf(c);
         const inSummary = teacherView && overviewMode === 'summary';
         const summary = teacherView
-            ? incompleteHomeworkSummary({ records, assignments: all, students, today, heartItems: homeworkHeartItems({ classId: c.id, events: S.events, hwEvents: S.hwEvents }) })
+            ? incompleteHomeworkSummary({ records, assignments: all, students, today, heartItems: homeworkHeartItems({ classId: c.id, events: S.events, hwEvents: S.hwEvents }), extensions: ext })
             : null;
 
         const toolbar = h('div', { class: 'hw-toolbar' },
@@ -102,10 +103,9 @@ export const initHomeworkUI = (app) => {
                     onclick: () => { overviewMode = 'summary'; selected.clear(); render(c); } }))
             : null;
 
-        const ext = extensionsOf(c);
         const parts = [toolbar, banner, modeBar];
         if (inSummary) {
-            parts.push(incompleteSummaryView(c, summary, ext));
+            parts.push(incompleteSummaryView(c, summary));
         } else {
             const cards = todays.length
                 ? h('div', { class: 'hw-cards' }, todays.map(a => assignmentCard(c, a, students, ext)))
@@ -279,13 +279,16 @@ export const initHomeworkUI = (app) => {
     const fieldName = (field) => field === 'submission' ? '繳交' : field === EXTEND_FIELD ? '延長' : '訂正';
 
     // ---------------------------------------------------------------- incomplete summary (teacher, cross-date)
-    const incompleteSummaryView = (c, summary, ext) => {
+    const incompleteSummaryView = (c, summary) => {
         const stateTag = (state) => h('span', { class: `hw-tag hw-st-${state}`, dataset: { state }, text: state === 'missing' ? '✗ 未繳交' : '✎ 未訂正' });
         const overdueTag = (dueDate, overdue) => !dueDate
             ? h('span', { class: 'hw-tag hw-ontime', dataset: { overdue: 'none' }, text: '未設期限' })
             : overdue
                 ? h('span', { class: 'hw-tag hw-overdue', dataset: { overdue: 'true' }, text: '已逾期' })
                 : h('span', { class: 'hw-tag hw-ontime', dataset: { overdue: 'false' }, text: '未逾期' });
+        const cellTimingTag = (it) => it.extension
+            ? h('span', { class: 'hw-tag hw-paused', dataset: { paused: 'true', overdue: 'false' }, title: `延長到 ${untilLabel(it.extension.until)}`, text: `⏸ 到 ${shortMD(it.extension.until)}` })
+            : overdueTag(it.dueDate, it.overdue);
         const heartTag = (n) => h('span', { class: 'hw-tag ' + (n > 0 ? 'hw-hearts' : 'hw-hearts-zero'), dataset: { hearts: String(n) }, text: `❤️ ${n} 顆` });
         const quickActions = (it) => h('div', { class: 'hw-sum-actions' },
             it.state === 'missing'
@@ -319,19 +322,16 @@ export const initHomeworkUI = (app) => {
                             g.needsCount ? h('span', { class: 'hw-tag hw-st-needs', text: `未訂正 ${g.needsCount}` }) : null,
                             g.overdueCount ? h('span', { class: 'hw-tag hw-overdue', text: `已逾期 ${g.overdueCount}` }) : null,
                             heartTag(g.hearts))),
-                    h('ul', { class: 'hw-sum-items' }, g.items.map(it => {
-                        const x = ext.get(`${it.assignmentId}|${it.studentId}`);
-                        return h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
+                    h('ul', { class: 'hw-sum-items' }, g.items.map(it =>
+                        h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
                             h('div', { class: 'hw-sum-main' },
                                 h('span', { class: 'hw-sum-title', text: aLabel(c, it.assignment) }),
                                 h('span', { class: 'hw-sum-dates muted', text: `${app.mdLabel(it.assignedDate)} 指派${it.dueDate ? `・期限 ${app.mdLabel(it.dueDate)}` : '・未設期限'}` })),
                             h('div', { class: 'hw-sum-badges' },
                                 stateTag(it.state),
-                                overdueTag(it.dueDate, it.overdue),
-                                heartTag(it.hearts),
-                                x ? h('span', { class: 'hw-tag hw-paused', title: `延長到 ${untilLabel(x.until)}`, text: `⏸ 到 ${shortMD(x.until)}` }) : null),
-                            quickActions(it));
-                    })))))
+                                cellTimingTag(it),
+                                heartTag(it.hearts)),
+                            quickActions(it)))))))
             : h('div', { class: 'hw-sum-list', dataset: { view: 'assignment' } }, summary.byAssignment.map(g =>
                 h('article', { class: 'hw-sum-group', dataset: { group: 'assignment', aid: g.assignmentId } },
                     h('div', { class: 'hw-sum-group-head' },
@@ -341,23 +341,20 @@ export const initHomeworkUI = (app) => {
                                 g.assignment.title ? h('span', { class: 'hw-title', text: g.assignment.title }) : null),
                             h('span', { class: 'hw-sum-dates muted', text: `${app.mdLabel(g.assignment.assignedDate)} 指派${g.assignment.dueDate ? `・期限 ${app.mdLabel(g.assignment.dueDate)}` : '・未設期限'}` })),
                         h('div', { class: 'hw-sum-badges' },
-                            overdueTag(g.assignment.dueDate, g.overdue),
+                            g.allExtended ? h('span', { class: 'hw-tag hw-paused', dataset: { paused: 'true', overdue: 'false' }, text: '⏸ 延長中' }) : overdueTag(g.assignment.dueDate, g.overdue),
                             h('span', { class: 'hw-tag', text: `未完成 ${g.items.length} 人` }),
                             g.missingCount ? h('span', { class: 'hw-tag hw-st-missing', text: `未繳交 ${g.missingCount}` }) : null,
                             g.needsCount ? h('span', { class: 'hw-tag hw-st-needs', text: `未訂正 ${g.needsCount}` }) : null,
                             heartTag(g.hearts))),
-                    h('ul', { class: 'hw-sum-items' }, g.items.map(it => {
-                        const x = ext.get(`${it.assignmentId}|${it.studentId}`);
-                        return h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
+                    h('ul', { class: 'hw-sum-items' }, g.items.map(it =>
+                        h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
                             h('div', { class: 'hw-sum-main' },
                                 h('button', { class: 'linkish', text: app.seatName(it.student), title: '查看作業歷程', onclick: () => openStudent(c, it.student) })),
                             h('div', { class: 'hw-sum-badges' },
                                 stateTag(it.state),
-                                overdueTag(it.dueDate, it.overdue),
-                                heartTag(it.hearts),
-                                x ? h('span', { class: 'hw-tag hw-paused', title: `延長到 ${untilLabel(x.until)}`, text: `⏸ 到 ${shortMD(x.until)}` }) : null),
-                            quickActions(it));
-                    })))));
+                                cellTimingTag(it),
+                                heartTag(it.hearts)),
+                            quickActions(it)))))));
 
         return h('section', { class: 'hw-summary', id: 'hw-summary', 'aria-label': '所有未完成作業總表' }, head, body);
     };

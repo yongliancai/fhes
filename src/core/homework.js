@@ -249,15 +249,17 @@ const bySummaryAssignment = (today) => (a, b) => {
  * 不分日期的「所有未完成作業」總表（教師檢視用，純函式）。
  * 未完成＝未繳交（missing）或未訂正（submitted + needs）；不含已封存作業、未登記、免交。
  * heartItems：homeworkHeartItems() 回傳的有效自動作業愛心清單，用來累計每格已加的作業愛心數。
+ * extensions：activeExtensionsByCell() 回傳的延長中 Map（`${assignmentId}|${studentId}` → { until, reason }）；延長中的格子不標成逾期。
  * 回傳 { items, byStudent, byAssignment, totals }。
  */
-export const incompleteHomeworkSummary = ({ records, assignments = [], students = [], today = '', heartItems = [] }) => {
+export const incompleteHomeworkSummary = ({ records, assignments = [], students = [], today = '', heartItems = [], extensions = new Map() }) => {
     const cellHearts = new Map();
     for (const it of heartItems || []) {
         if (!it || !it.assignmentId || it.studentId == null) continue;
         const k = recordKey(it.assignmentId, String(it.studentId));
         cellHearts.set(k, (cellHearts.get(k) || 0) + 1);
     }
+    const extMap = extensions instanceof Map ? extensions : new Map();
     const cmpA = bySummaryAssignment(today);
     const active = [...(assignments || [])].filter(a => !a.archived).sort(cmpA);
     const sortedStudents = [...(students || [])].sort(bySeatId);
@@ -266,7 +268,7 @@ export const incompleteHomeworkSummary = ({ records, assignments = [], students 
     const byAssignment = [];
 
     for (const a of active) {
-        const overdue = isOverdueDueDate(a.dueDate, today);
+        const pastDue = isOverdueDueDate(a.dueDate, today);
         const aItems = [];
         let aMissing = 0, aNeeds = 0, aHearts = 0;
         for (const s of sortedStudents) {
@@ -274,10 +276,14 @@ export const incompleteHomeworkSummary = ({ records, assignments = [], students 
             const state = r.submission === 'missing' ? 'missing' : (r.submission === 'submitted' && r.correction === 'needs') ? 'needs' : null;
             if (!state) continue;
             const sid = String(s.id);
-            const hearts = cellHearts.get(recordKey(a.id, sid)) || 0;
+            const key = recordKey(a.id, sid);
+            const extension = extMap.get(key) || null;
+            const extended = !!extension;
+            const overdue = !extended && pastDue;
+            const hearts = cellHearts.get(key) || 0;
             const item = {
                 assignment: a, assignmentId: a.id, student: s, studentId: sid,
-                state, overdue, assignedDate: a.assignedDate || null, dueDate: a.dueDate || null, hearts,
+                state, overdue, extended, extension, assignedDate: a.assignedDate || null, dueDate: a.dueDate || null, hearts,
             };
             items.push(item);
             aItems.push(item);
@@ -296,7 +302,7 @@ export const incompleteHomeworkSummary = ({ records, assignments = [], students 
         }
         if (aItems.length) {
             byAssignment.push({
-                assignment: a, assignmentId: a.id, overdue,
+                assignment: a, assignmentId: a.id, overdue: aItems.some(i => i.overdue), allExtended: aItems.every(i => i.extended),
                 missingCount: aMissing, needsCount: aNeeds, hearts: aHearts, items: aItems,
             });
         }

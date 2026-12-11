@@ -6,7 +6,9 @@ import {
     assignmentStats, followUpLists, incompleteHomeworkSummary, validateChange, addHwType, renameHwType, setHwTypeActive, canDeleteHwType, makeAssignment, copyAssignments, studentHistory,
 } from '../src/core/homework.js';
 import { ensureClassDefaults, registerClassDefaults } from '../src/core/classes.js';
-import { addDays } from '../src/core/dates.js';
+import { addDays, localDate } from '../src/core/dates.js';
+import { dueHomeworkHearts, homeworkHeartItems } from '../src/core/hw-hearts.js';
+import { buildExtendEvents, activeExtensionsByCell } from '../src/core/hw-extend.js';
 
 let n = 0; let clock = 1000;
 const ctx = (over = {}) => ({ uid: () => `u${++n}`, now: (clock += 10), date: '2026-11-24', deviceId: 'devA', ...over });
@@ -329,4 +331,77 @@ test('incompleteHomeworkSummary: cross-date byStudent & byAssignment views with 
     assert.deepEqual(empty.totals, { items: 0, students: 0, assignments: 0, missing: 0, needs: 0, overdue: 0, hearts: 0 });
     assert.deepEqual(empty.byStudent, []);
     assert.deepEqual(empty.byAssignment, []);
+});
+
+test('incompleteHomeworkSummary integration: real dueHomeworkHearts → homeworkHeartItems and activeExtensionsByCell (extended cell not overdue)', () => {
+    const t = (iso) => Date.parse(`${iso}+08:00`);
+    const now = t('2026-12-11T10:00:00');
+    const today = localDate(now);
+    const cls = { id: 'c', hwAutoHeart: { enabled: true, hours: 24, holidays: [], since: t('2026-12-01T00:00:00'), skipBefore: t('2026-12-01T00:00:00') } };
+    const students = [
+        { id: 's1', seat: 1, name: '代號甲' },
+        { id: 's2', seat: 2, name: '代號乙' },
+        { id: 's3', seat: 3, name: '代號丙' },
+    ];
+    const assignments = [
+        { id: 'a1', classId: 'c', typeId: 'hwt-02', title: 'L6', assignedDate: '2026-12-07', dueDate: '2026-12-08', archived: false, createdAt: 1 },
+        { id: 'a2', classId: 'c', typeId: 'hwt-09', title: 'P10', assignedDate: '2026-12-07', dueDate: '2026-12-08', archived: false, createdAt: 2 },
+    ];
+    const hwEvents = [
+        // a1: s1 未繳交（期限 12/8 → 12/9 00:00 起算，到 12/11 10:00 滿 2 個上課日 = 2 顆）
+        { id: 'he1', classId: 'c', assignmentId: 'a1', studentId: 's1', field: 'submission', value: 'missing', prev: 'unchecked', prevIds: [], ts: t('2026-12-08T12:00:00'), date: '2026-12-08' },
+        // a1: s2 未訂正（12/9 09:00 登記 → 到 12/11 10:00 滿 2 個上課日 = 2 顆）
+        { id: 'he2', classId: 'c', assignmentId: 'a1', studentId: 's2', field: 'submission', value: 'submitted', prev: 'unchecked', prevIds: [], ts: t('2026-12-08T12:00:00'), date: '2026-12-08' },
+        { id: 'he3', classId: 'c', assignmentId: 'a1', studentId: 's2', field: 'correction', value: 'needs', prev: 'ungraded', prevIds: [], ts: t('2026-12-09T09:00:00'), date: '2026-12-09' },
+        // a1: s3 曾經未繳交拿到愛心，但後來已交 → 已完成，不列入未完成總表
+        { id: 'he4', classId: 'c', assignmentId: 'a1', studentId: 's3', field: 'submission', value: 'missing', prev: 'unchecked', prevIds: [], ts: t('2026-12-08T12:00:00'), date: '2026-12-08' },
+        { id: 'he5', classId: 'c', assignmentId: 'a1', studentId: 's3', field: 'submission', value: 'submitted', prev: 'missing', prevIds: ['he4'], ts: t('2026-12-10T12:00:00'), date: '2026-12-10' },
+        // a2: s2 未繳交，並由老師延長期限到 12/14 23:59 → 延長中不標成逾期
+        { id: 'he6', classId: 'c', assignmentId: 'a2', studentId: 's2', field: 'submission', value: 'missing', prev: 'unchecked', prevIds: [], ts: t('2026-12-08T12:00:00'), date: '2026-12-08' },
+    ];
+    // 先算應加的自動愛心並轉成實際 events 結構（同 index.html）
+    const due = dueHomeworkHearts({ cls, hwEvents, assignments, studentIds: students.map(s => s.id), existingIds: new Set(), now });
+    const events = due.map(d => ({
+        id: d.id, classId: 'c', targetType: 'student', targetId: d.studentId, kind: 'heart', delta: 1,
+        source: 'hw-auto', date: localDate(d.accruedAt), accruedAt: d.accruedAt, ts: now, reason: `作業逾期（${d.state}）`,
+    }));
+    // 模擬老師撤銷其中 1 顆 s1 的自動愛心 → homeworkHeartItems 應自動排除
+    const s1Heart = events.find(e => e.targetId === 's1');
+    s1Heart.undone = true;
+
+    // 延長 a1 的 s1（單一學生延長）以及 a2 的 s2（該份作業唯一未完成者，故全體未完成皆延長）
+    const ext1 = buildExtendEvents({ hwEvents, classId: 'c', assignmentId: 'a1', studentIds: ['s1'], until: t('2026-12-14T23:59:59'), reason: '生病' }, ctx({ now: now - 2, date: today }));
+    const ext2 = buildExtendEvents({ hwEvents: [...hwEvents, ...ext1.events], classId: 'c', assignmentId: 'a2', studentIds: ['s2'], until: t('2026-12-14T23:59:59'), reason: '請假' }, ctx({ now: now - 1, date: today }));
+    const allHwEvents = [...hwEvents, ...ext1.events, ...ext2.events];
+
+    const heartItems = homeworkHeartItems({ classId: 'c', events, hwEvents: allHwEvents });
+    const extensions = activeExtensionsByCell(allHwEvents, now);
+    const sum = incompleteHomeworkSummary({
+        records: projectRecords(allHwEvents, assignments), assignments, students, today, heartItems, extensions,
+    });
+
+    // a1: s1(未繳交, 延長中 → overdue=false, 剩 1 顆有效愛心), s2(未訂正, 未延長 → overdue=true, 2 顆愛心); s3 已完成不列入
+    // a2: s2(未繳交, 延長中 → overdue=false, 2 顆愛心)
+    assert.equal(sum.totals.items, 3);
+    assert.equal(sum.totals.overdue, 1, 'extended past-due cells are not counted as overdue');
+    assert.equal(sum.totals.hearts, 5, 'counts only valid non-undone auto hearts on incomplete cells (1 + 2 + 2)');
+
+    const g1 = sum.byStudent.find(g => g.studentId === 's1');
+    assert.equal(g1.overdueCount, 0, 'student with only an extended past-due item has 0 overdueCount');
+    assert.equal(g1.hearts, 1, 'undone heart excluded via homeworkHeartItems');
+    assert.equal(g1.items[0].extended, true);
+    assert.equal(g1.items[0].overdue, false);
+
+    const g2 = sum.byStudent.find(g => g.studentId === 's2');
+    assert.equal(g2.overdueCount, 1);
+    assert.equal(g2.items.find(i => i.assignmentId === 'a1').overdue, true);
+    assert.equal(g2.items.find(i => i.assignmentId === 'a2').overdue, false);
+    assert.equal(g2.items.find(i => i.assignmentId === 'a2').extended, true);
+
+    const a1Group = sum.byAssignment.find(g => g.assignmentId === 'a1');
+    assert.equal(a1Group.overdue, true, 'assignment stays overdue while another incomplete student is not extended');
+    assert.equal(a1Group.allExtended, false);
+    const a2Group = sum.byAssignment.find(g => g.assignmentId === 'a2');
+    assert.equal(a2Group.overdue, false, 'assignment is not marked overdue when every incomplete student is extended');
+    assert.equal(a2Group.allExtended, true);
 });

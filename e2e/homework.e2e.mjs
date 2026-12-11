@@ -440,11 +440,26 @@ test('batch B: cross-date incomplete summary (by student / by assignment), submi
         assert.deepEqual(await axe(page, '#homework-tab'), [], 'axe clean on summary by-assignment');
         await page.screenshot({ path: join(OUT, 'batchB-summary-by-assignment.png'), fullPage: true });
 
-        // 5. 在總表直接按「已訂正」快捷鍵 → 該項即時消失、總數從 4 降成 3
+        // 5. 延長中不標成逾期：在總表開詳情幫 s3 的逾期作業延長 +2 天 → 只顯示 ⏸ 延長，不出現紅標「已逾期」
+        await page.locator('#hw-summary .hw-sum-item[data-aid="hw-past"][data-sid="s3"] button', { hasText: '詳情' }).click();
+        await page.waitForSelector('#hw-cell-modal.visible');
+        await page.click('#hw-cell-modal [data-ext-days="2"]');
+        await page.waitForFunction(() => !document.querySelector('#hw-cell-modal.visible'));
+        const s3PastItem = page.locator('#hw-summary .hw-sum-item[data-aid="hw-past"][data-sid="s3"]');
+        assert.match(await s3PastItem.textContent(), /⏸ 到/);
+        assert.doesNotMatch(await s3PastItem.textContent(), /已逾期/, 'extended cell must not show overdue badge');
+        assert.equal(await s3PastItem.locator('[data-overdue="true"]').count(), 0);
+        // 切回依學生檢視：s3 頂部標籤也不再顯示「已逾期」
+        await page.click('#hw-summary-by-student');
+        await page.waitForSelector('#hw-summary [data-view="student"]');
+        assert.equal(await page.locator('#hw-summary .hw-sum-group[data-sid="s3"] [data-overdue="true"]').count(), 0);
+        assert.doesNotMatch(await page.locator('#hw-summary .hw-sum-group[data-sid="s3"] .hw-sum-group-head').textContent(), /已逾期/);
+
+        // 6. 在總表直接按「已訂正」快捷鍵 → 該項即時消失、總數從 4 降成 3
         await page.locator('#hw-summary .hw-sum-item[data-aid="hw-today-a"][data-sid="s2"] .btn-success').click();
         await page.waitForFunction(() => /所有未完成總表（3）/.test(document.querySelector('#hw-mode-summary')?.textContent || ''));
 
-        // 6. 切回投影模式 → 總表立即收起、無任何姓名殘留
+        // 7. 切回投影模式 → 總表立即收起、無任何姓名殘留
         await page.click('#hw-view-toggle');
         assert.equal(await page.locator('#hw-summary').count(), 0);
         const pubAfter = await page.textContent('#homework-tab');
