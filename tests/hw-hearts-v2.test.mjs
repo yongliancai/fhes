@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { projectRecords, buildSimpleChange } from '../src/core/homework.js';
-import { dueHomeworkHearts, heartId, parseHeartId, accrualStart, dueEndOf, homeworkHeartItems, autoHeartConfig } from '../src/core/hw-hearts.js';
+import { dueHomeworkHearts, withdrawnHomeworkHearts, heartId, parseHeartId, accrualStart, dueEndOf, homeworkHeartItems, autoHeartConfig } from '../src/core/hw-hearts.js';
 import { buildClassProjection, validateProjection } from '../src/core/student-projection.js';
 import { makeHarness, seedClass, publish } from './helpers/server-harness.mjs';
 import { buildFixture, classData } from './helpers/v62-fixture.mjs';
@@ -126,6 +126,20 @@ test('the same heart is never added twice; hearts given under the old rule are k
     const legacy = new Set([1, 2, 3, 4].map(k => heartId(ev[0].id, k)));
     assert.deepEqual(due(ev, A, now, { existing: legacy }), []);
     assert.deepEqual(due(ev, A, T('2026-12-16T12:00:00'), { existing: legacy }).map(x => x.n), [5], 'continues only once the new count passes the old one');
+});
+
+test('due date postponed: counting waits for the new due date; hearts already given stay and are not duplicated', () => {
+    const before = hw('2026-12-07');                                              // 原本期限週一
+    const ev = mark([], before, ['s1'], 'missing', T('2026-12-07T09:00:00'));     // 週二 00:00 起算
+    const given = due(ev, before, T('2026-12-09T12:00:00'));                      // 週三 00:00 一顆
+    assert.deepEqual(given.map(x => [x.n, x.accruedAt]), [[1, T('2026-12-09T00:00:00')]]);
+    const existing = new Set(given.map(x => x.id));
+    const later = hw('2026-12-10');                                               // 老師把期限延到週四 → 週五 00:00 起算
+    assert.equal(due(ev, later, T('2026-12-11T23:59:59'), { existing }).length, 0, 'nothing new before one school day after the new due date');
+    assert.equal(due(ev, later, T('2026-12-14T23:59:59'), { existing }).length, 0, 'Fri full day → n=1, which already exists (given before the change): no duplicate');
+    assert.deepEqual(due(ev, later, T('2026-12-15T12:00:00'), { existing }).map(x => [x.n, x.accruedAt]), [[2, T('2026-12-15T00:00:00')]], 'continues with n=2 after Monday');
+    assert.equal(due(ev, later, T('2026-12-09T12:00:00')).length, 0, 'without the earlier heart nothing would be due yet: the given heart is simply kept, not withdrawn');
+    assert.deepEqual(withdrawnHomeworkHearts({ cls: cls(), hwEvents: ev, autoHearts: given, now: T('2026-12-15T12:00:00') }), [], 'postponing never withdraws a given heart');
 });
 
 test('parseHeartId reads old and new ids', () => {
