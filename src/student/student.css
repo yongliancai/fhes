@@ -100,3 +100,35 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .stu-heart-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .stu-heart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stu-heart-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
+.stu-brand { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.stu-brand-en { font-size: 0.85em; font-weight: 600; color: var(--muted); }
+.stu-brand-sub { color: var(--muted); margin: -6px 0 8px; font-size: 0.95em; font-weight: 600; }
+
+/* 芽芽園 SproutPark 階段 1 樣張範圍：學生端登入頁與「我的成長」（共用 src/art/theme.css） */
+body.sp-student-pilot { background: var(--sp-bg); color: var(--sp-text); font-family: var(--sp-font-sans); }
+body.sp-student-pilot .stu-brand, body.sp-student-pilot .stu-login h1 { color: var(--sp-brand); }
+body.sp-student-pilot .stu-brand-en, body.sp-student-pilot .stu-brand-sub, body.sp-student-pilot .stu-sub,
+body.sp-student-pilot .stu-hint, body.sp-student-pilot .stu-updated, body.sp-student-pilot .stu-loading,
+body.sp-student-pilot .stu-rules, body.sp-student-pilot .stu-or { color: var(--sp-text-muted); }
+body.sp-student-pilot h2, body.sp-student-pilot h3 { color: var(--sp-text); }
+body.sp-student-pilot .stu-card, body.sp-student-pilot .stu-stat { background: var(--sp-card-bg); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); }
+body.sp-student-pilot .stu-login { border-radius: var(--sp-radius-xl); padding: 24px 20px; box-shadow: var(--sp-shadow-sm); }
+body.sp-student-pilot .stu-stat-num { color: var(--sp-brand); font-variant-numeric: tabular-nums; }
+body.sp-student-pilot input, body.sp-student-pilot select { background: var(--sp-surface); border: 1.5px solid var(--sp-border); border-radius: var(--sp-radius-sm); color: var(--sp-text); }
+body.sp-student-pilot input:focus-visible, body.sp-student-pilot select:focus-visible, body.sp-student-pilot button:focus-visible, body.sp-student-pilot .stu-hint a:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 2px; }
+body.sp-student-pilot .stu-btn { background: var(--sp-btn-bg); border: 1px solid var(--sp-btn-border); border-radius: var(--sp-btn-radius); color: var(--sp-btn-text); }
+body.sp-student-pilot .stu-btn:hover { background: var(--sp-btn-hover); }
+body.sp-student-pilot .stu-btn-primary { background: var(--sp-btn-primary-bg); border-color: var(--sp-btn-primary-bg); color: var(--sp-btn-primary-text); }
+body.sp-student-pilot .stu-btn-primary:hover { background: var(--sp-btn-primary-hover); }
+body.sp-student-pilot .stu-link, body.sp-student-pilot .stu-hint a { color: var(--sp-brand); font-weight: 700; }
+body.sp-student-pilot .stu-note-error { background: var(--sp-danger-bg); border: 1px solid var(--sp-danger-border); color: var(--sp-danger); }
+body.sp-student-pilot .stu-note-warn { background: var(--sp-warn-bg); border: 1px solid var(--sp-warn-border); color: var(--sp-warn); }
+body.sp-student-pilot .stu-note-ok { background: var(--sp-ok-bg); border: 1px solid var(--sp-ok-border); color: var(--sp-ok); }
+body.sp-student-pilot .stu-note-info { background: var(--sp-info-bg); border: 1px solid var(--sp-info-border); color: var(--sp-info); }
+body.sp-student-pilot .stu-todo { color: var(--sp-warn); }
+body.sp-student-pilot .stu-todo-missing { color: var(--sp-danger); }
+body.sp-student-pilot .stu-todo-needs { color: var(--sp-warn); }
+body.sp-student-pilot .stu-todo-heart { color: var(--sp-heart); }
+body.sp-student-pilot .stu-tabs { background: var(--sp-surface); border-color: var(--sp-border-subtle); box-shadow: var(--sp-shadow-xs); }
+body.sp-student-pilot .stu-tab { color: var(--sp-text-muted); }
+body.sp-student-pilot .stu-tab[aria-current="page"] { color: var(--sp-brand); background: var(--sp-brand-soft); border-radius: var(--sp-radius-md); font-weight: 800; }

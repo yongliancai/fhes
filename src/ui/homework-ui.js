@@ -62,6 +62,7 @@ export const initHomeworkUI = (app) => {
     const render = (c) => {
         const tab = document.getElementById('homework-tab');
         if (!tab) return;
+        tab.classList.toggle('sp-projection', !teacherView);
         if (!date) date = app.localDate();
         refreshRecords(c);
         const students = app.studentsOf(c.id);

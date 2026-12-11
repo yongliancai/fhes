@@ -382,6 +382,7 @@
     .row-btn { min-height: 40px !important; padding: 4px 12px !important; font-size: 0.85em !important; }
     .version-tag { position: fixed; left: 10px; bottom: 6px; z-index: 45; font-family: 'Share Tech Mono', monospace; font-size: 12px; color: var(--text-secondary); opacity: 0.8; pointer-events: none; }
 </style>
+<link rel="stylesheet" href="src/art/theme.css">
 <link rel="stylesheet" href="src/ui/features.css">
 <link rel="stylesheet" href="src/ui/zoo.css">
 <link rel="stylesheet" href="src/ui/zoo-ambient.css">
@@ -391,9 +392,9 @@
     <!-- 登入畫面（方案 A）：驗證 Google 登入之前，不開啟任何帳號資料庫、不渲染任何班級資料 -->
     <main id="auth-gate" class="auth-gate" aria-labelledby="auth-title">
         <div class="auth-card">
-            <div class="auth-logo" aria-hidden="true">🚀</div>
-            <h1 id="auth-title">班級經營動力站</h1>
-            <p class="auth-sub">CLASS COMMAND CENTER</p>
+            <div class="auth-logo" aria-hidden="true">🌱</div>
+            <h1 id="auth-title">芽芽園</h1>
+            <p class="auth-sub">SproutPark</p>
             <p class="auth-lead">請用老師的 Google 帳號登入，才能進入班級資料。</p>
             <div id="gsi-button" class="gsi-button"></div>
             <p id="auth-status" class="auth-status" role="status" aria-live="polite"></p>
@@ -454,7 +455,7 @@
         <div class="container">
             <div class="header">
                 <div class="title-block">
-                    <h1>班級動力站<small>CLASS COMMAND CENTER</small></h1>
+                    <h1>芽芽園<small>SproutPark</small></h1>
                     <div class="credit-pill">設計：永濂老師</div>
                 </div>
                 <div class="header-actions">
@@ -980,12 +981,19 @@
         let currentClassId = null;
         let currentTab = 'students';
         const getCurrentClass = () => classById(currentClassId);
-        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); document.body.classList.toggle('dashboard-mode', name === 'dashboard'); };
+        const syncThemeScope = () => {
+            const inClass = screens.classView.classList.contains('active');
+            const pilot = inClass && (currentTab === 'students' || currentTab === 'homework');
+            document.body.classList.toggle('sp-pilot', pilot);
+            screens.classView.classList.toggle('sp-pilot', pilot);
+        };
+        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); document.body.classList.toggle('dashboard-mode', name === 'dashboard'); syncThemeScope(); };
         const switchTab = (tab) => {
             if (tab !== currentTab && currentTab === 'homework') HW.reset();   // 離開作業分頁 → 回到投影安全模式
             currentTab = tab;
             document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
             document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `${tab}-tab`));
+            syncThemeScope();
             renderCurrentTab();
         };
         const showModal = (id) => $(id).classList.add('visible');

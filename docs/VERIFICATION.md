@@ -1,5 +1,12 @@
 # Verification
 
+## Batch C Stage 1 — SproutPark design tokens, pilot screens & projection sample (2026-12-11, branch `feat/batch-c-sproutpark-theme`)
+
+- Unit **PASS**: `npm run verify` **390/390** (syntax, guardrails across 182 files, ESLint across 131 files, unit tests), zero failed/skipped. Shared CSS custom properties extracted from the approved quiet green/white overview into `src/art/theme.css` (served without backend changes under the existing `/src/art/*.css` allow-list), applied in Stage 1 to login/header (renamed 「芽芽園 SproutPark」), overview, teacher personal mode (`#students-tab`), teacher homework tab (`#homework-tab`), homework & dashboard projection modes (`.sp-projection` enlarged text + ≥ 7:1 contrast on light green/white), and student 「我的成長」 + login.
+- Browser **PASS**: `npm run test:e2e` **74/74** (Edge, 486.6s), zero failed/skipped. All 4 viewports (phone/tablet/laptop/projector), subpath smoke (`/fhes/`), student multi-class/CSP, and all `axe-core` accessibility & color-contrast assertions pass with 0 violations (after fixing `body` text color leaking into `#notice` and untouched dark `.modal` dialogs).
+- Mockups & Plan **PASS**: 7 before/after screenshot pairs (login, teacher personal mode, teacher homework tab, student growth desktop/phone, homework projection, dashboard projection) + `axe-core` PASS (0) log and 11-line full-site rollout plan saved outside the repo under `batchC/`.
+- Real Google/Sheets/Firebase/student data/production server **NOT_CONFIGURED**; Stage 2 full-site rollout, merge, and deployment **NOT_APPLICABLE** (awaiting owner review of Stage 1 mockups).
+
 ## Batch B — cross-date incomplete homework summary & submit rate (2026-12-11, branch `yongliancai/fhes-batch-b-homework`)
 
 - Unit **PASS**: `npm run verify` **390/390** (389 at the first commit + 1 integration test after review; syntax, guardrails across 182 files, ESLint across 131 files, unit tests), zero failed/skipped. `tests/homework.test.mjs` covers `assignmentStats` using `expected = total - exempt` as the `submitRate` denominator (including unchecked students so 4/12 reports 33%, never 100%; exempt excluded; 0-expected boundary returns `null`), `incompleteHomeworkSummary` for both `byStudent` and `byAssignment` views across dates (overdue vs due-today vs future vs no-due-date, `missing` + `needs`, homework heart counts, archived/unchecked/exempt/completed excluded), and real `dueHomeworkHearts` → `homeworkHeartItems` + `activeExtensionsByCell` integration (extended past-due cells are not marked overdue).
