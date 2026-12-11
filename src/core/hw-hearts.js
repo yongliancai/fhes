@@ -1,12 +1,16 @@
-// v6.2 作業逾期自動愛心（純函式）。
-// 規則（使用者 2026-11-26 決定，之後可調整）：
-//   - 「未繳交」或「未訂正」從被登記的那一刻開始計時。
-//   - 只算上課日：週六、週日與老師標記的放假日不計時（Asia/Taipei）。
-//   - 每累計 hours（預設 24）小時的上課時間，自動加一顆愛心；一直沒改就每天再加一顆。
-//   - 之後補交或訂正，已經加的愛心保留（老師可以手動消除）。
-//   - 只計算 since（啟用時間）之後「才開始」的等待；升級或重新開啟前就已經是未繳交的不追溯（BUG-028）。封存的作業不再加。
-//   - v6.4：老師「延長時間」的期間不計時（src/core/hw-extend.js）；延長結束後接著原本累計的時間繼續算，延長前已加的愛心不收回。
-//   - 後來收到「更早」的登記（例如小老師在老師開電腦前就登記了繳交），已加但其實不該加的愛心會被撤回（BUG-027，withdrawnHomeworkHearts）。
+// v6.2 作業自動愛心（純函式）。
+// 規則（主人 2026-12-11 定案，取代 2026-11-26 的「一登記就開始計時」）：自動加愛心只有兩種情況，其他一律老師手動加減。
+//   (a) 未繳交：作業有期限（dueDate，期限日 23:59 結束＝隔天 00:00 Asia/Taipei），期限已過且被登記「未繳交」；
+//       從「期限過了」與「登記未繳交」兩者較晚的時間點起算。沒有期限的作業不會因未繳交加愛心。
+//   (b) 未訂正：被登記「未訂正」後，滿一個上課日仍未消除就加第一顆（有沒有期限都一樣）。
+//   - 起算後每滿 hours（預設 24）小時的上課日時間 +1 顆，不設上限。只算上課日：週六、週日與班級放假日整天不算。
+//   - 之後補交或訂正：已經加的保留（老師可以手動消除），只停止繼續加。
+//   - 老師電腦關著的期間，下次執行時一次補上（依時間本來就該累積的）。
+//   - 功能關閉再打開（since）：之前就在等待的，從重新打開那一刻起算，不回溯關閉期間。
+//   - skipBefore：在這之前就開始等待的完全不算（升級前的舊資料不追溯，BUG-028）。舊班級沒有這個欄位時＝since。
+//   - 老師「延長時間」的期間不計時（src/core/hw-extend.js）；封存的作業不再加。
+//   - 後來收到「更早」的登記，已加但其實不該加的愛心會被撤回（BUG-027，withdrawnHomeworkHearts）。
+//   - 舊資料相容：已依舊規則加過的愛心不收回、不重算；id 規則相同，所以新規則不會再重複加同一顆。
 // 每顆愛心的 id 是固定的（由開始狀態的事件 id ＋第幾顆組成）：多台裝置、重複執行都不會重複加；
 // 老師撤銷或刪除後也不會再自動加回來（呼叫端用所有既有事件 id 判斷）。
 import { localDate, addDays } from './dates.js';
@@ -28,6 +32,8 @@ export const autoHeartConfig = (cls) => {
         hours: Number.isFinite(hours) ? Math.min(168, Math.max(1, Math.round(hours))) : 24,
         holidays: new Set((Array.isArray(c.holidays) ? c.holidays : []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))),
         since: Number.isFinite(c.since) ? c.since : null,
+        // 舊班級（2026-12-11 之前）沒有 skipBefore：維持「since 之前開始的等待不算」
+        skipBefore: Number.isFinite(c.skipBefore) ? c.skipBefore : (Number.isFinite(c.since) ? c.since : null),
     };
 };
 
@@ -94,7 +100,19 @@ export const pendingIntervals = (cellEvents) => {
     return out;
 };
 
-export const heartId = (startEventId, n) => `hwheart|${startEventId}|${n}`;
+/** epoch：功能重新打開的時間（等待被 since 截斷時才有），避免和關閉前的愛心同號 */
+export const heartId = (startEventId, n, epoch = null) => `hwheart|${startEventId}${epoch === null ? '' : `@${epoch}`}|${n}`;
+
+/** 期限日結束的時刻（隔天 00:00 Asia/Taipei）；沒有或格式不對 → null */
+export const dueEndOf = (dueDate) => (typeof dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dayStart(addDays(dueDate, 1)) : null);
+
+/** 依新規則，一段等待從什麼時候開始累計；不會自動加 → null */
+export const accrualStart = (iv, dueDate) => {
+    if (iv.state === 'needs') return iv.start;
+    if (iv.state !== 'missing') return null;
+    const dueEnd = dueEndOf(dueDate);
+    return dueEnd === null ? null : Math.max(iv.start, dueEnd);
+};
 
 /**
  * 計算現在應該存在、但還沒建立的自動愛心。
@@ -105,7 +123,7 @@ export const dueHomeworkHearts = ({ cls, hwEvents, assignments, studentIds, exis
     const cfg = autoHeartConfig(cls);
     if (!cfg.enabled || cfg.since === null) return [];
     const period = cfg.hours * 3600_000;
-    const live = new Set(assignments.filter(a => a.classId === cls.id && !a.archived).map(a => a.id));
+    const live = new Map(assignments.filter(a => a.classId === cls.id && !a.archived).map(a => [a.id, a]));
     const sids = new Set([...studentIds].map(String));
     const cells = new Map();
     for (const e of hwEvents) {
@@ -118,11 +136,16 @@ export const dueHomeworkHearts = ({ cls, hwEvents, assignments, studentIds, exis
     for (const evs of cells.values()) {
         const { assignmentId, studentId } = evs[0];
         const pauses = extensionWindows(evs);
+        const { dueDate } = live.get(assignmentId);
         for (const iv of pendingIntervals(evs)) {
-            if (iv.start < cfg.since) continue;
+            if (cfg.skipBefore !== null && iv.start < cfg.skipBefore) continue;
+            const ruleStart = accrualStart(iv, dueDate);
+            if (ruleStart === null) continue;
+            const from = Math.max(ruleStart, cfg.since);
+            const epoch = ruleStart < cfg.since ? cfg.since : null;
             const to = Math.min(iv.end ?? now, now);
-            accrualTimes(iv.start, to, period, cfg.holidays, pauses).forEach((t, i) => {
-                const id = heartId(iv.startId, i + 1);
+            accrualTimes(from, to, period, cfg.holidays, pauses).forEach((t, i) => {
+                const id = heartId(iv.startId, i + 1, epoch);
                 if (!existingIds.has(id)) out.push({ id, assignmentId, studentId: String(studentId), state: iv.state, accruedAt: t, n: i + 1 });
             });
         }
@@ -130,7 +153,12 @@ export const dueHomeworkHearts = ({ cls, hwEvents, assignments, studentIds, exis
     return out.sort((a, b) => a.accruedAt - b.accruedAt || (a.id < b.id ? -1 : 1));
 };
 
-const parseHeartId = (id) => { const m = /^hwheart\|(.+)\|(\d+)$/.exec(String(id)); return m ? { startId: m[1], n: Number(m[2]) } : null; };
+/** 由自動愛心 id 取回「開始等待的事件 id」與第幾顆 */
+export const parseHeartId = (id) => {
+    const m = /^hwheart\|(.+)\|(\d+)$/.exec(String(id)); if (!m) return null;
+    const e = /^(.+)@(\d+)$/.exec(m[1]);
+    return e ? { startId: e[1], n: Number(m[2]), epoch: Number(e[2]) } : { startId: m[1], n: Number(m[2]), epoch: null };
+};
 
 /**
  * 已經建立、但依現在的事件來看不該存在的自動愛心（BUG-027）：
@@ -155,4 +183,26 @@ export const withdrawnHomeworkHearts = ({ cls, hwEvents, autoHearts, now }) => {
         if (!iv || (iv.end !== null && iv.end <= h.accruedAt)) out.push(h);
     }
     return out;
+};
+
+export const HEART_REASONS = Object.freeze({ missing: '未繳交', needs: '未訂正' });
+
+/**
+ * 已經加上、仍然有效的作業自動愛心（沒有被撤銷或撤回），附上是哪份作業、哪種原因。
+ * 教師統計的「作業愛心」欄與學生投影共用。fromDate（YYYY-MM-DD，含）之前的不列。
+ * @returns {Array<{ id, studentId, assignmentId: string|null, reason: 'missing'|'needs', date, accruedAt, n }>}（新到舊）
+ */
+export const homeworkHeartItems = ({ classId, events, hwEvents, fromDate = null }) => {
+    const byEvent = new Map((hwEvents || []).filter(e => e.classId === classId).map(e => [e.id, e]));
+    const out = [];
+    for (const e of events || []) {
+        if (e.classId !== classId || e.source !== 'hw-auto' || e.kind !== 'heart' || !(e.delta > 0) || e.undone || e.revoked || e.undoOf) continue;
+        if (fromDate && !(String(e.date || '') >= fromDate)) continue;
+        const p = parseHeartId(e.id); if (!p) continue;
+        const start = byEvent.get(p.startId);
+        // 開始等待的事件：繳交狀態 → 未繳交；訂正狀態 → 未訂正。還沒同步到時用原因文字判斷
+        const reason = start ? (start.field === 'correction' ? 'needs' : 'missing') : (String(e.reason || '').includes('未訂正') ? 'needs' : 'missing');
+        out.push({ id: e.id, studentId: String(e.targetId), assignmentId: start ? String(start.assignmentId) : null, reason, date: e.date || null, accruedAt: Number.isFinite(e.accruedAt) ? e.accruedAt : e.ts, n: p.n });
+    }
+    return out.sort((a, b) => (b.accruedAt - a.accruedAt) || (a.id < b.id ? -1 : 1));
 };

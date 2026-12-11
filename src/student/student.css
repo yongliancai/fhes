@@ -95,3 +95,8 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .stu-hw-alert p { margin: 2px 0; font-weight: 800; color: var(--todo); }
 .stu-hw-alert p.stu-sub { font-weight: 400; color: var(--muted); }
 .stu-badge-paused { color: var(--accent); border-style: dashed; }
+/* 作業愛心（2026-12-11）：本人看得到每顆是哪份作業、哪種原因 */
+.stu-hw-hearts h3 { margin: 0 0 4px; }
+.stu-heart-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.stu-heart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stu-heart-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }

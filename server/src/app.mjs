@@ -1049,6 +1049,8 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
                 total: me.homework.length,
                 missing: me.homework.filter(h => h.submission === 'missing').length,
                 needsCorrection: me.homework.filter(h => h.correction === 'needs').length,
+                // 作業愛心（只給本人；舊投影沒有這個欄位 → 0）
+                hearts: Array.isArray(me.homeworkHearts) ? me.homeworkHearts.length : 0,
             },
         });
     });
@@ -1057,7 +1059,8 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const { account: a } = req.student;
         const p = myProjection(a); const c = classInfo(a);
         if (!p) return json(reply, 200, { published: false, homework: [] });
-        return json(reply, 200, { published: true, publishedAt: c.published_at, homework: JSON.parse(p.data).homework });
+        const me = JSON.parse(p.data);
+        return json(reply, 200, { published: true, publishedAt: c.published_at, homework: me.homework, homeworkHearts: Array.isArray(me.homeworkHearts) ? me.homeworkHearts : [] });
     });
 
     const zooView = (a) => {

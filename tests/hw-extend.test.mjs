@@ -8,7 +8,8 @@ import { buildClassProjection, validateProjection } from '../src/core/student-pr
 import { buildFixture, classData } from './helpers/v62-fixture.mjs';
 
 const T = (s) => Date.parse(`${s}+08:00`);               // 台北時間
-const A = [{ id: 'a1', classId: 'c1', typeId: 't', title: 'L1', assignedDate: '2026-11-23', dueDate: null, archived: false }];
+// 2026-12-11 新規則：未繳交只有期限過了才算。期限設在事件之前，這些測試的計時從登記那一刻開始（與舊規則相同）
+const A = [{ id: 'a1', classId: 'c1', typeId: 't', title: 'L1', assignedDate: '2026-11-20', dueDate: '2026-11-20', archived: false }];
 let n = 0;
 const ctxAt = (now) => ({ uid: () => `x${String(++n).padStart(5, '0')}`, now, date: '2026-11-23', deviceId: 'dev-test' });
 const mark = (events, sids, state, now) => [...events, ...buildSimpleChange({ hwEvents: events, assignments: A, records: projectRecords(events, A), classId: 'c1', assignmentId: 'a1', studentIds: sids, state }, ctxAt(now)).events];

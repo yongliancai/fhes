@@ -242,6 +242,37 @@ test('teacher: connect, issue accounts (shown once), publish; student: first log
     await S.context.close(); await t.close();
 });
 
+test('批次 A: a student sees their own homework hearts — how many, which homework and why (未繳交／未訂正)', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const heart = (id, targetId, date) => ({ id, classId: 'cls-a', targetType: 'student', targetId, kind: 'heart', delta: 1, ts: Date.parse(`${date}T09:00:00+08:00`), date, reason: '作業逾期', source: 'hw-auto', undone: false, status: 'confirmed', session: '其他', recordedBy: 'teacher' });
+    const seeded = await seedViaApi(A, (fx) => {
+        const d = new Intl.DateTimeFormat('sv', { timeZone: 'Asia/Taipei' }).format(new Date());
+        fx.hwEvents.push({ id: 'h9', classId: 'cls-a', assignmentId: 'hw-a2', studentId: 'cls-a-s2', field: 'submission', value: 'submitted', prevIds: [], ts: 1, date: '2026-11-20' },
+            { id: 'h10', classId: 'cls-a', assignmentId: 'hw-a2', studentId: 'cls-a-s2', field: 'correction', value: 'needs', prevIds: [], ts: 2, date: '2026-11-20' });
+        fx.events.push(heart('hwheart|h3|1', 'cls-a-s2', d), heart('hwheart|h3|2', 'cls-a-s2', d), heart('hwheart|h10|1', 'cls-a-s2', d), heart('manual-x', 'cls-a-s1', d));
+        fx.events.at(-1).source = undefined;
+        return fx;
+    }, { name: '合成愛心班', account: TEACHER_C });
+    const acc = seeded.accounts.get('cls-a-s2');
+    const S = await openStudent(A);
+    await studentLogin(S.page, acc.username, acc.initialPassword);
+    await changePassword(S.page, acc.initialPassword, 'Heart-River-2026');
+    await S.page.waitForSelector('.stu-stats');
+    assert.match(await S.page.textContent('[data-hw-hearts]'), /作業愛心：3 顆/);
+    await S.page.click('.stu-tab[data-tab="homework"]');
+    await S.page.waitForSelector('.stu-hw-hearts');
+    assert.match(await S.page.textContent('.stu-hw-hearts h3'), /作業愛心 3 顆/);
+    const rows = await S.page.$$eval('.stu-heart', li => li.map(x => [x.dataset.reason, x.textContent]));
+    assert.equal(rows.length, 3);
+    assert.deepEqual(rows.map(r => r[0]).sort(), ['missing', 'missing', 'needs']);
+    assert.ok(rows.some(r => /國語隨堂 1/.test(r[1]) && /未繳交/.test(r[1])) && rows.some(r => /國語隨堂 2/.test(r[1]) && /未訂正/.test(r[1])), JSON.stringify(rows));
+    assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+    await S.snap('batchA-student-hearts');
+    assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'only the expected 401 before signing in');
+    await S.context.close();
+});
+
 test('student zoo: care is decided by the server (3 per day), names with HTML stay text, CSP holds, mobile layout fits', async () => {
     const { url } = await setup();
     const A = await startApi(url.replace(/\/$/, ''));

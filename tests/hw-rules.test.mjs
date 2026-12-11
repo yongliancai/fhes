@@ -8,7 +8,8 @@ import { registrationsToEvents, regEventId } from '../src/core/hw-helper.js';
 
 const T = (s) => Date.parse(`${s}+08:00`);               // 台北時間
 const H = 3600_000;
-const A = [{ id: 'a1', classId: 'c1', typeId: 't', title: 'L1', assignedDate: '2026-11-23', dueDate: null, archived: false }];
+// 2026-12-11 新規則：未繳交只有期限過了才算。期限設在事件之前，這些測試的計時從登記那一刻開始（與舊規則相同）
+const A = [{ id: 'a1', classId: 'c1', typeId: 't', title: 'L1', assignedDate: '2026-11-20', dueDate: '2026-11-20', archived: false }];
 let n = 0;
 const ctxAt = (now) => ({ uid: () => `u${String(++n).padStart(5, '0')}`, now, date: '2026-11-23', deviceId: 'dev-test' });
 const apply = (events, sids, state, now, assignments = A) => {
