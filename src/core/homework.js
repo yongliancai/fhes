@@ -192,7 +192,8 @@ export const buildResolveEvent = ({ records, classId, assignmentId, studentId, f
 
 /**
  * 單份作業統計（匿名數字，可投影）
- *  繳交率 = 已交 ÷（已交＋未交）；分母排除免交，也不把未登記算成未交
+ *  應交人數 = 全班人數 − 免交
+ *  繳交率 = 已交 ÷ 應交人數（分母排除免交，未登記不再被漏算；與進度條「已交 / 應交」一致）
  *  查核覆蓋率 = 已登記（未交/已交/免交）÷ 全部
  *  訂正完成率 = 已訂正 ÷（待訂正＋已訂正）
  */
@@ -206,10 +207,10 @@ export const assignmentStats = (records, assignmentId, studentIds) => {
         if (r.conflict) s.conflicts++;
     }
     const ratio = (a, b) => b > 0 ? a / b : null;
-    s.submitRate = ratio(s.submitted, s.submitted + s.missing);
+    s.expected = s.total - s.exempt;
+    s.submitRate = ratio(s.submitted, s.expected);
     s.coverage = ratio(s.total - s.unchecked, s.total);
     s.correctionRate = ratio(s.done, s.needs + s.done);
-    s.expected = s.total - s.exempt;
     s.allIn = s.expected > 0 && s.submitted === s.expected;
     return s;
 };
@@ -227,6 +228,101 @@ export const followUpLists = (records, assignments, studentIds) => {
         }
     }
     return { missing, needs, unchecked };
+};
+
+const bySeatId = (a, b) => ((a.seat ?? 999) - (b.seat ?? 999)) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+const isOverdueDueDate = (dueDate, today) => !!(dueDate && today && dueDate < today);
+const bySummaryAssignment = (today) => (a, b) => {
+    const oa = isOverdueDueDate(a.dueDate, today) ? 1 : 0;
+    const ob = isOverdueDueDate(b.dueDate, today) ? 1 : 0;
+    if (oa !== ob) return ob - oa;
+    const da = a.dueDate || '9999-99-99';
+    const db = b.dueDate || '9999-99-99';
+    if (da !== db) return da < db ? -1 : 1;
+    const aa = a.assignedDate || '';
+    const ab = b.assignedDate || '';
+    if (aa !== ab) return aa < ab ? -1 : 1;
+    return ((a.createdAt || 0) - (b.createdAt || 0)) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+};
+
+/**
+ * 不分日期的「所有未完成作業」總表（教師檢視用，純函式）。
+ * 未完成＝未繳交（missing）或未訂正（submitted + needs）；不含已封存作業、未登記、免交。
+ * heartItems：homeworkHeartItems() 回傳的有效自動作業愛心清單，用來累計每格已加的作業愛心數。
+ * extensions：activeExtensionsByCell() 回傳的延長中 Map（`${assignmentId}|${studentId}` → { until, reason }）；延長中的格子不標成逾期。
+ * 回傳 { items, byStudent, byAssignment, totals }。
+ */
+export const incompleteHomeworkSummary = ({ records, assignments = [], students = [], today = '', heartItems = [], extensions = new Map() }) => {
+    const cellHearts = new Map();
+    for (const it of heartItems || []) {
+        if (!it || !it.assignmentId || it.studentId == null) continue;
+        const k = recordKey(it.assignmentId, String(it.studentId));
+        cellHearts.set(k, (cellHearts.get(k) || 0) + 1);
+    }
+    const extMap = extensions instanceof Map ? extensions : new Map();
+    const cmpA = bySummaryAssignment(today);
+    const active = [...(assignments || [])].filter(a => !a.archived).sort(cmpA);
+    const sortedStudents = [...(students || [])].sort(bySeatId);
+    const items = [];
+    const byStudentMap = new Map();
+    const byAssignment = [];
+
+    for (const a of active) {
+        const pastDue = isOverdueDueDate(a.dueDate, today);
+        const aItems = [];
+        let aMissing = 0, aNeeds = 0, aHearts = 0;
+        for (const s of sortedStudents) {
+            const r = getRecord(records, a.id, s.id);
+            const state = r.submission === 'missing' ? 'missing' : (r.submission === 'submitted' && r.correction === 'needs') ? 'needs' : null;
+            if (!state) continue;
+            const sid = String(s.id);
+            const key = recordKey(a.id, sid);
+            const extension = extMap.get(key) || null;
+            const extended = !!extension;
+            const overdue = !extended && pastDue;
+            const hearts = cellHearts.get(key) || 0;
+            const item = {
+                assignment: a, assignmentId: a.id, student: s, studentId: sid,
+                state, overdue, extended, extension, assignedDate: a.assignedDate || null, dueDate: a.dueDate || null, hearts,
+            };
+            items.push(item);
+            aItems.push(item);
+            if (state === 'missing') aMissing++; else aNeeds++;
+            aHearts += hearts;
+
+            let sg = byStudentMap.get(sid);
+            if (!sg) {
+                sg = { student: s, studentId: sid, missingCount: 0, needsCount: 0, overdueCount: 0, hearts: 0, items: [] };
+                byStudentMap.set(sid, sg);
+            }
+            sg.items.push(item);
+            if (state === 'missing') sg.missingCount++; else sg.needsCount++;
+            if (overdue) sg.overdueCount++;
+            sg.hearts += hearts;
+        }
+        if (aItems.length) {
+            byAssignment.push({
+                assignment: a, assignmentId: a.id, overdue: aItems.some(i => i.overdue), allExtended: aItems.every(i => i.extended),
+                missingCount: aMissing, needsCount: aNeeds, hearts: aHearts, items: aItems,
+            });
+        }
+    }
+
+    const byStudent = sortedStudents
+        .map(s => byStudentMap.get(String(s.id)))
+        .filter(Boolean);
+    // active 已依 cmpA 排好，所以每位學生底下的 items 也已依逾期→期限→指派日排序
+
+    const totals = {
+        items: items.length,
+        students: byStudent.length,
+        assignments: byAssignment.length,
+        missing: items.filter(x => x.state === 'missing').length,
+        needs: items.filter(x => x.state === 'needs').length,
+        overdue: items.filter(x => x.overdue).length,
+        hearts: items.reduce((acc, x) => acc + x.hearts, 0),
+    };
+    return { items, byStudent, byAssignment, totals };
 };
 
 /** 學生個人作業歷程（教師用） */
