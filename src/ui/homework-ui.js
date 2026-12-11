@@ -4,6 +4,7 @@ import {
     SUBMISSION, CORRECTION, SIMPLE, SIMPLE_ICON, simpleState, simpleLabel, buildSimpleChange, projectRecords, getRecord, buildChangeEvents, buildUndoBatch, buildResolveEvent,
     assignmentStats, followUpLists, studentHistory, lastUndoableBatch, addHwType, renameHwType, setHwTypeActive, canDeleteHwType, typeName, makeAssignment, copyAssignments,
 } from '../core/homework.js';
+import { homeworkHeartItems } from '../core/hw-hearts.js';
 import { EXTEND_FIELD, EXTEND_REASONS, EXTEND_DAY_OPTIONS, addSchoolDays, untilEndOf, activeExtensionsByCell, buildExtendEvents } from '../core/hw-extend.js';
 
 const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
@@ -414,8 +415,11 @@ export const initHomeworkUI = (app) => {
             t.n++; t.submitted += st.submitted; t.missing += st.missing; t.needs += st.needs; t.done += st.done; t.late += st.late;
             byType.set(a.typeId, t);
         }
+        // 主人 2026-12-11：統計加「作業愛心」欄（這段期間加上、仍然有效的自動愛心）
+        const heartCount = new Map();
+        for (const it of homeworkHeartItems({ classId: c.id, events: app.S.events, hwEvents: app.S.hwEvents, fromDate: from })) heartCount.set(it.studentId, (heartCount.get(it.studentId) || 0) + 1);
         const perStudent = students.map(s => {
-            const r = { s, missing: 0, late: 0, needs: 0, done: 0 };
+            const r = { s, missing: 0, late: 0, needs: 0, done: 0, hearts: heartCount.get(String(s.id)) || 0 };
             list.forEach(a => { const x = getRecord(records, a.id, s.id); if (x.submission === 'missing') r.missing++; if (x.late) r.late++; if (x.correction === 'needs') r.needs++; if (x.correction === 'done') r.done++; });
             return r;
         });
@@ -432,18 +436,20 @@ export const initHomeworkUI = (app) => {
                     h('td', { text: ratio(t.submitted, t.submitted + t.missing) }), h('td', { text: t.late }), h('td', { text: ratio(t.done, t.done + t.needs) })))))),
             h('h3', { class: 'section-title', text: '個人（僅限教師）' }),
             h('div', { class: 'table-wrap' }, h('table', { class: 'data-table' },
-                h('thead', {}, h('tr', {}, ['座號', '姓名', '目前未交', '補交次數', '待訂正', '已訂正'].map(t => h('th', { text: t })))),
+                h('thead', {}, h('tr', {}, ['座號', '姓名', '目前未交', '補交次數', '待訂正', '已訂正', '作業愛心'].map(t => h('th', { text: t })))),
                 h('tbody', {}, perStudent.map(r => h('tr', {}, h('td', { text: r.s.seat ?? '' }), h('td', { class: 'left', text: r.s.name }),
-                    h('td', { text: r.missing }), h('td', { text: r.late }), h('td', { text: r.needs }), h('td', { text: r.done })))))),
+                    h('td', { text: r.missing }), h('td', { text: r.late }), h('td', { text: r.needs }), h('td', { text: r.done }), h('td', { class: 'hw-stat-hearts', text: r.hearts })))))),
             h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-primary', text: '關閉', onclick: () => statsModal.close() })));
         statsModal.open();
     };
     const exportCSV = (c, list, students) => {
-        const rows = [['指派日期', '期限', '類別', '範圍', '座號', '姓名', '繳交', '交件日', '補交', '訂正', '訂正完成時間']];
+        const rows = [['指派日期', '期限', '類別', '範圍', '座號', '姓名', '繳交', '交件日', '補交', '訂正', '訂正完成時間', '作業愛心']];
+        const cellHearts = new Map();
+        for (const it of homeworkHeartItems({ classId: c.id, events: app.S.events, hwEvents: app.S.hwEvents })) if (it.assignmentId) { const k = `${it.assignmentId}|${it.studentId}`; cellHearts.set(k, (cellHearts.get(k) || 0) + 1); }
         for (const a of list) for (const s of students) {
             const r = getRecord(records, a.id, s.id);
             rows.push([a.assignedDate, a.dueDate || '', typeName(c, a.typeId), a.title, s.seat ?? '', s.name, SUBMISSION[r.submission], r.submittedDate || '', r.late ? '是' : '',
-                r.correction ? CORRECTION[r.correction] : '', r.correctedAt ? `${app.localDate(r.correctedAt)} ${app.localTime(r.correctedAt)}` : '']);
+                r.correction ? CORRECTION[r.correction] : '', r.correctedAt ? `${app.localDate(r.correctedAt)} ${app.localTime(r.correctedAt)}` : '', cellHearts.get(`${a.id}|${s.id}`) || 0]);
         }
         app.downloadCSV(`${c.name}_作業紀錄_${app.stampForFile()}.csv`, rows);
     };
@@ -486,7 +492,7 @@ export const initHomeworkUI = (app) => {
             h('p', { class: 'modal-sub', text: '作業預設不影響個人分數或 XP。開啟後，某份作業「應交的同學全部交齊」時，老師可以按按鈕頒發全班 XP（不會因個別同學未交而扣分）。' }),
             h('label', { class: 'inline-check' }, rewardOn, ' 開啟「全班交齊」獎勵，每份作業全班 XP +', rewardXp),
             h('h3', { class: 'hw-sec', text: '❤️ 逾期自動愛心' }),
-            h('p', { class: 'modal-sub', text: '「未繳交」或「未訂正」從被登記的那一刻開始計時，只算上課日（週六、週日和下面的放假日不算）。每滿設定的時數加一顆愛心，一直沒改就每天再加一顆。之後補交或訂正，已加的愛心會保留，可以在學生卡片上手動消除。請假、生病時可以在作業格子裡「⏸ 延長時間」，延長期間不計時，結束後接著原本累計的時間繼續算。' }),
+            h('p', { class: 'modal-sub', text: '只有兩種情況會自動加愛心：①作業有期限、期限過了且被登記「未繳交」，從「期限過了」和「登記未繳交」較晚的時間起算；②被登記「未訂正」後，滿一個上課日仍未消除。起算後每滿設定的時數加一顆，只算上課日（週六、週日和下面的放假日不算）。沒有期限的作業不會因為未繳交加愛心。之後補交或訂正，已加的愛心會保留、不再繼續加，可以在學生卡片上手動消除。請假、生病時可以在作業格子裡「⏸ 延長時間」，延長期間不計時。關閉後再打開，從重新打開的時候起算，不補算關閉期間。' }),
             h('label', { class: 'inline-check' }, autoOn, ' 開啟，每滿 ', autoHours, ' 小時（上課日）加一顆愛心'),
             h('div', { class: 'field' }, h('label', { for: 'hw-auto-holidays', text: '放假日（不計時）：每行一個日期，例如 2027-01-01' }), autoHolidays),
             h('div', { class: 'modal-actions' },
@@ -516,7 +522,10 @@ export const initHomeworkUI = (app) => {
                         c.hwTypes = next.hwTypes; c.hwReward = { enabled: rewardOn.checked, xp: xp >= 1 ? xp : 5 };
                         c.hwShowSeats = seatsOn.checked;
                         // 重新開啟時從現在開始算（關閉期間不補記）
-                        c.hwAutoHeart = { enabled: autoOn.checked, hours: hours >= 1 ? hours : 24, holidays: holidays.sort(), since: autoOn.checked && !wasOn ? Date.now() : (c.hwAutoHeart?.since ?? Date.now()) };
+                        const prevAh = c.hwAutoHeart || {};
+                        const since = autoOn.checked && !wasOn ? Date.now() : (prevAh.since ?? Date.now());
+                        // skipBefore：升級前就在等待的舊資料永遠不算（沒有這個欄位的舊班級＝原本的 since）
+                        c.hwAutoHeart = { enabled: autoOn.checked, hours: hours >= 1 ? hours : 24, holidays: holidays.sort(), since, skipBefore: prevAh.skipBefore ?? prevAh.since ?? since };
                         pendingAdds.length = 0;
                         await app.saveClass(c);
                         settingsModal.close(); render(c); app.notify('作業設定已儲存');

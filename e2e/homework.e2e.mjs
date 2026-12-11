@@ -163,7 +163,7 @@ test('v6.2 overdue homework adds a heart per school day automatically, once, and
     const b = fixture('backup-v5.1.json');
     b.version = 6;
     b.classes[0].hwAutoHeart = { enabled: true, hours: 24, holidays: [], since: now - 30 * day };
-    b.hwAssignments = [{ id: 'hw-x', classId: b.classes[0].id, typeId: 'hwt-02', title: 'L9 逾期測試', note: '', assignedDate: localDate(now - 9 * day), dueDate: null, archived: false, createdAt: now - 9 * day, updatedAt: now - 9 * day }];
+    b.hwAssignments = [{ id: 'hw-x', classId: b.classes[0].id, typeId: 'hwt-02', title: 'L9 逾期測試', note: '', assignedDate: localDate(now - 9 * day), dueDate: localDate(now - 9 * day), archived: false, createdAt: now - 9 * day, updatedAt: now - 9 * day }];
     b.hwEvents = [{ id: 'hx-1', classId: b.classes[0].id, assignmentId: 'hw-x', studentId: 's3', field: 'submission', value: 'missing', prev: 'unchecked', prevIds: [], ts: now - 8 * day, date: localDate(now - 8 * day), batchId: null, deviceId: 'dev-e2e', reason: '' }];
     const want = dueHomeworkHearts({ cls: b.classes[0], hwEvents: b.hwEvents, assignments: b.hwAssignments, studentIds: ['s3'], existingIds: new Set(), now: now + 60_000 }).length;
     assert.ok(want >= 4, `expected several school days in 8 calendar days, got ${want}`);
@@ -195,6 +195,18 @@ test('v6.2 overdue homework adds a heart per school day automatically, once, and
         assert.equal(again.length, hearts.length, 'running again adds nothing');
         hearts = again;
         assert.ok(await cardVal(page, 3, 'heart') >= hearts.length);
+        // 批次 A：作業統計多一欄「作業愛心」（這段期間加上、仍然有效的自動愛心）
+        await page.click('.nav-tab[data-tab="homework"]');
+        await page.waitForSelector('#homework-tab .hw-banner');
+        await teacher(page);
+        await page.click('#hw-stats');
+        await page.waitForSelector('#hw-stats-modal .data-table');
+        const heads = await page.$$eval('#hw-stats-modal table:last-of-type thead th', ths => ths.map(t => t.textContent));
+        assert.equal(heads.at(-1), '作業愛心');
+        const s3 = await page.$$eval('#hw-stats-modal .hw-stat-hearts', tds => tds.map(t => t.textContent));
+        assert.ok(s3.includes(String(hearts.length)), `stats column shows ${hearts.length}: ${s3}`);
+        await shot(page, 'batchA-teacher-stats-hearts');
+        await page.click('#hw-stats-modal .modal-actions .btn');
         // 歷程顯示記錄人＝自動
         await page.click('.nav-tab[data-tab="history"]');
         await page.waitForFunction(() => /自動（作業逾期）/.test(document.body.textContent));

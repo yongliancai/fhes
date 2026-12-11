@@ -21,14 +21,14 @@ export const CORRECTION_ICON = Object.freeze({ ungraded: '○', needs: '✎', do
 export const DEFAULT_HW_TYPE_NAMES = ['國隨', '國習', '甲本', '乙本', '數課', '數講', '數練', '數重', '數習', '成語', '考卷'];
 export const DEFAULT_HW_TYPES = Object.freeze(DEFAULT_HW_TYPE_NAMES.map((name, i) => Object.freeze({ id: `hwt-${String(i + 1).padStart(2, '0')}`, name, active: true, builtin: true })));
 export const DEFAULT_HW_REWARD = Object.freeze({ enabled: false, xp: 5 });
-/** v6.2 作業逾期自動愛心（src/core/hw-hearts.js）。since：開始計算的時間（升級當下），之前的未交不會補記 */
+/** v6.2 作業自動愛心（src/core/hw-hearts.js）。since：開始計算的時間（啟用或重新打開）；skipBefore：在這之前就開始等待的不算（升級前的舊資料） */
 export const DEFAULT_HW_AUTO_HEART = Object.freeze({ enabled: true, hours: 24, holidays: [] });
 
 /** 班級補值器（registerClassDefaults 用） */
 export const fillHomeworkDefaults = (c, fill) => {
     let changed = fill('hwTypes', DEFAULT_HW_TYPES.map(t => ({ ...t })));
     if (!c.hwReward) { c.hwReward = { ...DEFAULT_HW_REWARD }; changed = true; }
-    if (!c.hwAutoHeart) { c.hwAutoHeart = { ...DEFAULT_HW_AUTO_HEART, holidays: [], since: Date.now() }; changed = true; }
+    if (!c.hwAutoHeart) { const t = Date.now(); c.hwAutoHeart = { ...DEFAULT_HW_AUTO_HEART, holidays: [], since: t, skipBefore: t }; changed = true; }
     return changed;
 };
 

@@ -1,5 +1,12 @@
 # Verification
 
+## Batch A — homework hearts new rule (2026-12-11, branch `feat/hw-hearts-batch-a`)
+
+- Unit **PASS**: `npm run verify` **388/388** at the final head (386 at the first commit, 387 after the version follow-up; syntax, guardrails, ESLint, unit), zero failed/skipped. New `tests/hw-hearts-v2.test.mjs` 15 tests (incl. due date postponed: counting waits for the new due date, given hearts kept, no duplicates): 未繳交 before the due date adds nothing; counting starts only after the due date (or the later registration); 未訂正 adds nothing before one school day and the first heart at one day; weekends and class holidays skipped; handing in / correcting stops (given hearts kept); computer-off catch-up; no due date → no 未繳交 hearts; switch off/on counts from reopening (no back-fill, no id collision); same heart never twice and legacy hearts not duplicated; projection carries only the student's own auto hearts; old projections still validate, malformed hearts rejected; server returns hearts to the student only and never in the helper view. Existing fixtures got a past due date so their (unchanged) expectations keep the original timing.
+- Browser **PASS**: `npm run test:e2e` **73/73** (Edge), zero skipped. Teacher stats column 「作業愛心」 asserted; student page shows count and per-heart reason. Screenshots `test-results/batchA-teacher-stats-hearts.png`, `test-results/batchA-student-hearts.png` (synthetic data).
+- Follow-up (Chief rulings): app and minimum version v6.2.3; `tests/min-compatible-version.test.mjs` proves a v6.2.2 device blocks student publishing and an upgraded receipt releases it. Student heading 「近 60 天作業愛心紀錄」 + 「老師消除愛心不會從紀錄中移除」 asserted in e2e.
+- Real Google/Sheets/Firebase/student data/production server **NOT_CONFIGURED**; merge/deployment **NOT_APPLICABLE**.
+
 ## Post-release item 53 — independent minimum and contradiction recovery (2026-12-09)
 
 - Fresh-client self-review **PASS 50/50 focused** after retained negative **FAIL 4/5** and missing-state-guard **FAIL 49/50**: validated synchronized receipts now supply missing history to fresh browsers, blocking compatible same-rev new evidence and higher peer/unknown rewrites while preserving owner recovery. New shared evidence rejects old previews. The existing App case is extended to a fresh third browser and second explicit recovery / actual publication, followed by another unseen-variant block. Final shared-evidence complete verify/E2E and new-head CI are recorded separately from the first head below.

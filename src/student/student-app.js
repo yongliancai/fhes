@@ -228,6 +228,7 @@ const renderGrowth = async (body, get) => {
             h('p', { text: `最近的作業 ${hs.total} 項` }),
             hs.missing ? h('p', { class: 'stu-todo', text: `未繳交：${hs.missing} 項` }) : h('p', { text: '沒有未繳交的作業 👍' }),
             hs.needsCorrection ? h('p', { class: 'stu-todo', text: `未訂正：${hs.needsCorrection} 項` }) : null,
+            hs.hearts ? h('p', { class: 'stu-todo', dataset: { hwHearts: String(hs.hearts) }, text: `❤️ 近 60 天作業愛心紀錄：${hs.hearts} 筆（到「我的作業」看原因）` }) : null,
             h('button', { class: 'stu-btn', type: 'button', text: '看作業', onclick: () => { tab = 'homework'; showMain(); } })),
         staleNote(d.publishedAt));
 };
@@ -237,6 +238,20 @@ const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'todo', needs: 'todo
 // v6.4 老師延長時間：還沒到期才顯示
 const extended = (x) => Number.isInteger(x.extendUntil) && x.extendUntil > Date.now();
 const untilText = (ms) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
+// 主人 2026-12-11：學生看得到自己的作業愛心，每顆是哪份作業、哪種原因
+const HEART_REASON = { missing: '未繳交', needs: '未訂正' };
+const heartSection = (hearts) => {
+    if (!Array.isArray(hearts) || !hearts.length) return null;
+    return h('section', { class: 'stu-card stu-hw-hearts', 'aria-label': '作業愛心' },
+        h('h3', { text: '❤️ 近 60 天作業愛心紀錄' }),
+        h('p', { class: 'stu-sub stu-heart-note', text: '老師消除愛心不會從紀錄中移除' }),
+        h('p', { class: 'stu-heart-count', text: `共 ${hearts.length} 筆` }),
+        h('p', { class: 'stu-sub', text: '期限過了還沒交，或登記「未訂正」滿一個上課日還沒訂正，每個上課日會加一顆。交了或訂正好就不會再加。' }),
+        h('ul', { class: 'stu-heart-list' }, hearts.map(x => h('li', { class: 'stu-heart', dataset: { reason: x.reason } },
+            h('span', { class: 'stu-heart-date', text: x.date ? x.date.slice(5).replace('-', '/') : '' }),
+            h('strong', { text: x.title }),
+            h('span', { class: `stu-badge stu-badge-todo`, text: `${HEART_REASON[x.reason] || ''}${x.n > 1 ? `・第 ${x.n} 顆` : ''}` })))));
+};
 const renderHomework = async (body, get) => {
     const d = await get('homework');
     if (!d.published) return notPublished(body);
@@ -259,6 +274,7 @@ const renderHomework = async (body, get) => {
             needs ? h('p', { text: `✎ 你有 ${needs} 項要訂正` }) : null,
             missing ? h('p', { text: `✗ 你有 ${missing} 項還沒交` }) : null,
             h('p', { class: 'stu-sub', text: '交給老師登記後就會消失。' })) : null,
+        heartSection(d.homeworkHearts),
         h('p', { class: 'stu-sub', text: '「未登記」是老師還沒登記，不代表沒交。' }),
         h('div', { class: 'stu-chips', role: 'group', 'aria-label': '篩選' }, chip('all', '全部'), chip('missing', '未繳交'), chip('needs', '未訂正')),
         list, staleNote(d.publishedAt));

@@ -1,7 +1,9 @@
 // v6.2 學生系統的「投影」（ADR-020）：教師端用 v6.1 既有規則，算出每位學生「只看得到自己」的最小資料。
 // 純函式：教師端（瀏覽器）建構與雜湊，後端（Node）驗證與雜湊，共用同一份程式。
 // 不變的規則：
-//   - 分數只計已確認的紀錄（computeTotals）；不發布愛心（個人負向紀錄不給學生系統）。
+//   - 分數只計已確認的紀錄（computeTotals）；不發布老師手動加的愛心。
+//   - 例外（主人 2026-12-11 定案）：作業自動愛心發布給「本人」看（homeworkHearts：哪份作業、未繳交／未訂正、日期）；
+//     後端只回給學生本人，小老師與小組都看不到。舊投影沒有這個欄位也合法（向下相容）。
 //   - 作業「繳交」與「訂正」分開；unchecked ≠ missing、submitted ≠ done（projectRecords）。
 //   - 小組 XP、成長階段沿用 xpLedger／growthStage；照顧值不在這裡，也不會影響這裡的任何數字。
 import { computeTotals } from './score.js';
@@ -10,12 +12,13 @@ import { extensionWindows, EXTEND_FIELD } from './hw-extend.js';
 import { xpLedger, xpOf, groupKey } from './xp.js';
 import { activeGrants, growthStage } from './collection.js';
 import { addDays } from './dates.js';
+import { homeworkHeartItems } from './hw-hearts.js';
 import { stableStringify } from './ids.js';
 import { catalogById, WORLDS, RARITIES } from '../data/catalog.js';
 
 export const PROJECTION_SCHEMA = 1;
 export const HOMEWORK_WINDOW_DAYS = 60;
-export const LIMITS = Object.freeze({ students: 80, groups: 20, homework: 120, animals: 120, text: 60, title: 80 });
+export const LIMITS = Object.freeze({ students: 80, groups: 20, homework: 120, hearts: 200, animals: 120, text: 60, title: 80 });
 export const NAME_MODES = Object.freeze(['name', 'seat']);
 
 const groupName = (g) => `第 ${g} 小隊`;
@@ -44,6 +47,14 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
     const extCells = new Map();
     for (const e of mine(data.hwEvents)) if (e.field === EXTEND_FIELD) { const k = `${e.assignmentId}|${e.studentId}`; if (!extCells.has(k)) extCells.set(k, []); extCells.get(k).push(e); }
     const extendUntil = (aid, sid) => { const w = extensionWindows(extCells.get(`${aid}|${sid}`) || []); return w.length ? w[w.length - 1].end : null; };
+    // 主人 2026-12-11：學生看得到自己的作業愛心（近 HOMEWORK_WINDOW_DAYS 天、仍然有效的自動愛心）
+    const allAssignments = new Map(mine(data.hwAssignments).map(a => [String(a.id), a]));
+    const heartsBy = new Map();
+    for (const it of homeworkHeartItems({ classId: cls.id, events, hwEvents: mine(data.hwEvents), fromDate: since })) {
+        if (!heartsBy.has(it.studentId)) heartsBy.set(it.studentId, []);
+        const a = it.assignmentId ? allAssignments.get(it.assignmentId) : null;
+        heartsBy.get(it.studentId).push({ assignmentId: it.assignmentId, title: clip(a ? (a.title ? `${typeName(cls, a.typeId)} ${a.title}` : typeName(cls, a.typeId)) : '作業', LIMITS.title), reason: it.reason, date: it.date, n: it.n });
+    }
     const specials = new Map(mine(data.specialItems).map(s => [s.id, s]));
     const groupCount = Math.min(Number(cls.groupCount) || 0, LIMITS.groups);
 
@@ -64,6 +75,7 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
                     submission: r.submission, correction: r.correction, late: !!r.late, extendUntil: extendUntil(a.id, s.id),
                 };
             }),
+            homeworkHearts: (heartsBy.get(String(s.id)) || []).slice(0, LIMITS.hearts),
         };
     });
 
@@ -132,7 +144,7 @@ export const validateProjection = (p) => {
     const ids = new Set();
     p.students.forEach((s, i) => {
         const at = `students[${i}]`;
-        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework'])) { err.push(at); return; }
+        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework', 'homeworkHearts'])) { err.push(at); return; }
         if (!isStr(s.studentId, 64) || !s.studentId || ids.has(s.studentId)) err.push(`${at}.studentId`);
         ids.add(s.studentId);
         if (s.seat !== null && !isInt(s.seat)) err.push(`${at}.seat`);
@@ -140,6 +152,18 @@ export const validateProjection = (p) => {
         else if (p.nameMode === 'seat' && !/^\d*號$/.test(s.name)) err.push(`${at}.name 只顯示座號時不可以有姓名`);
         if (s.groupId !== null && !groupIds.has(s.groupId)) err.push(`${at}.groupId`);
         if (!onlyKeys(s.score, ['score', 'earned']) || !isInt(s.score.score) || !isInt(s.score.earned)) err.push(`${at}.score`);
+        // homeworkHearts 是 2026-12-11 新增的可選欄位：舊投影沒有也合法
+        if (s.homeworkHearts !== undefined) {
+            if (!Array.isArray(s.homeworkHearts) || s.homeworkHearts.length > LIMITS.hearts) err.push(`${at}.homeworkHearts`);
+            else s.homeworkHearts.forEach((x, j) => {
+                const xat = `${at}.homeworkHearts[${j}]`;
+                if (!onlyKeys(x, ['assignmentId', 'title', 'reason', 'date', 'n'])) { err.push(xat); return; }
+                if (!(x.assignmentId === null || (isStr(x.assignmentId, 64) && x.assignmentId)) || !isStr(x.title, LIMITS.title)) err.push(xat);
+                if (!['missing', 'needs'].includes(x.reason)) err.push(`${xat}.reason`);
+                if (!isDate(x.date)) err.push(`${xat}.date`);
+                if (!isInt(x.n) || x.n < 1) err.push(`${xat}.n`);
+            });
+        }
         if (!Array.isArray(s.homework) || s.homework.length > LIMITS.homework) { err.push(`${at}.homework`); return; }
         s.homework.forEach((h, j) => {
             const hat = `${at}.homework[${j}]`;
