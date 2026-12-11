@@ -12,27 +12,36 @@ const options = { confirmed: true, now: 300, byDevice: 'synthetic-new' };
 const plan = state => versions.planContradictionRetirement(state, sheet, 'lost');
 const save = (state, peers = {}, preview = plan(state)) => versions.applyDeviceRetirement(state, sheet, peers, preview, options);
 
-test('independent minimum stays v6.2.2: future app accepts minimum and versions between minimum and app, including owner recovery', async () => {
-    assert.equal(versions.MIN_COMPATIBLE_VERSION, 'v6.2.2');
+test('minimum is v6.2.3 (batch A homework-heart rule): future app accepts minimum and versions between minimum and app, including owner recovery', async () => {
+    assert.equal(versions.MIN_COMPATIBLE_VERSION, 'v6.2.3');
     const code = readFileSync(new URL('../src/core/device-versions.js', import.meta.url), 'utf8')
         .replace("from './ids.js'", `from '${new URL('../src/core/ids.js', import.meta.url).href}'`)
-        .replace("TEACHER_APP_VERSION = 'v6.2.2'", "TEACHER_APP_VERSION = 'v6.9.0'");
+        .replace("TEACHER_APP_VERSION = 'v6.2.3'", "TEACHER_APP_VERSION = 'v6.9.0'");
     const future = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
     assert.equal(future.TEACHER_APP_VERSION, 'v6.9.0');
     const old = future.observeDeviceVersions(null, [row()], sheet);
     assert.throws(() => future.assertDeviceVersions(old, sheet), /舊版裝置/);
-    for (const version of ['v6.2.2', '6.2.3', 'v6.8.9', 'v6.10']) {
+    for (const version of ['v6.2.3', '6.2.4', 'v6.8.9', 'v6.10']) {
         const clean = future.observeDeviceVersions(null, [row({ appVersion: version })], sheet);
         assert.equal(future.assertDeviceVersions(clean, sheet).blocked.length, 0);
-        assert.match(future.deviceVersionStatus(clean, sheet).details, /均達 v6\.2\.2/);
+        assert.match(future.deviceVersionStatus(clean, sheet).details, /均達 v6\.2\.3/);
         const upgraded = future.observeDeviceVersions(old, [row({ appVersion: version, rev: 3 })], sheet);
         assert.equal(future.assertDeviceVersions(upgraded, sheet).blocked.length, 0);
     }
-    for (const version of ['v6.2', 'v6.2.1']) assert.equal(future.deviceVersionStatus(future.observeDeviceVersions(null, [row({ appVersion: version })], sheet), sheet).blocked.length, 1);
-    for (const version of ['', 'third-party', 'v6.2.2-beta', '6.02.2']) {
+    for (const version of ['v6.2', 'v6.2.1', 'v6.2.2']) assert.equal(future.deviceVersionStatus(future.observeDeviceVersions(null, [row({ appVersion: version })], sheet), sheet).blocked.length, 1);
+    for (const version of ['', 'third-party', 'v6.2.3-beta', '6.02.3']) {
         assert.equal(future.deviceVersionStatus(future.observeDeviceVersions(null, [row({ appVersion: version })], sheet), sheet).blocked.length, 0);
         assert.equal(future.deviceVersionStatus(future.observeDeviceVersions(old, [row({ appVersion: version, rev: 3 })], sheet), sheet).blocked.length, 1);
     }
+});
+
+test('batch A: a v6.2.2 teacher device (old homework-heart rule) blocks student-system publishing until it upgrades or is retired', () => {
+    const state = observe([row({ appVersion: 'v6.2.2' })]);
+    assert.equal(status(state).blocked.length, 1);
+    assert.throws(() => versions.assertDeviceVersions(state, sheet), /舊版裝置.*已暫停學生發布/);
+    assert.match(status(state).details, /v6\.2\.3/);
+    const upgraded = observe([row({ appVersion: 'v6.2.3', rev: 3 })], state);
+    assert.equal(versions.assertDeviceVersions(upgraded, sheet).blocked.length, 0, 'upgrading the old computer (it syncs a newer receipt itself) releases the gate');
 });
 
 test('same revision contradiction has short Chinese prompt, preserved evidence and explicit lost-device recovery without mutating originals', () => {

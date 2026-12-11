@@ -259,10 +259,12 @@ test('批次 A: a student sees their own homework hearts — how many, which hom
     await studentLogin(S.page, acc.username, acc.initialPassword);
     await changePassword(S.page, acc.initialPassword, 'Heart-River-2026');
     await S.page.waitForSelector('.stu-stats');
-    assert.match(await S.page.textContent('[data-hw-hearts]'), /作業愛心：3 顆/);
+    assert.match(await S.page.textContent('[data-hw-hearts]'), /近 60 天作業愛心紀錄：3 筆/);
     await S.page.click('.stu-tab[data-tab="homework"]');
     await S.page.waitForSelector('.stu-hw-hearts');
-    assert.match(await S.page.textContent('.stu-hw-hearts h3'), /作業愛心 3 顆/);
+    assert.equal(await S.page.textContent('.stu-hw-hearts h3'), '❤️ 近 60 天作業愛心紀錄');
+    assert.equal(await S.page.textContent('.stu-heart-note'), '老師消除愛心不會從紀錄中移除');
+    assert.equal(await S.page.textContent('.stu-heart-count'), '共 3 筆');
     const rows = await S.page.$$eval('.stu-heart', li => li.map(x => [x.dataset.reason, x.textContent]));
     assert.equal(rows.length, 3);
     assert.deepEqual(rows.map(r => r[0]).sort(), ['missing', 'missing', 'needs']);

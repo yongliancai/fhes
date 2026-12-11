@@ -228,7 +228,7 @@ const renderGrowth = async (body, get) => {
             h('p', { text: `最近的作業 ${hs.total} 項` }),
             hs.missing ? h('p', { class: 'stu-todo', text: `未繳交：${hs.missing} 項` }) : h('p', { text: '沒有未繳交的作業 👍' }),
             hs.needsCorrection ? h('p', { class: 'stu-todo', text: `未訂正：${hs.needsCorrection} 項` }) : null,
-            hs.hearts ? h('p', { class: 'stu-todo', dataset: { hwHearts: String(hs.hearts) }, text: `❤️ 作業愛心：${hs.hearts} 顆（到「我的作業」看原因）` }) : null,
+            hs.hearts ? h('p', { class: 'stu-todo', dataset: { hwHearts: String(hs.hearts) }, text: `❤️ 近 60 天作業愛心紀錄：${hs.hearts} 筆（到「我的作業」看原因）` }) : null,
             h('button', { class: 'stu-btn', type: 'button', text: '看作業', onclick: () => { tab = 'homework'; showMain(); } })),
         staleNote(d.publishedAt));
 };
@@ -243,8 +243,10 @@ const HEART_REASON = { missing: '未繳交', needs: '未訂正' };
 const heartSection = (hearts) => {
     if (!Array.isArray(hearts) || !hearts.length) return null;
     return h('section', { class: 'stu-card stu-hw-hearts', 'aria-label': '作業愛心' },
-        h('h3', { text: `❤️ 作業愛心 ${hearts.length} 顆` }),
-        h('p', { class: 'stu-sub', text: '期限過了還沒交，或登記「未訂正」滿一個上課日還沒訂正，每個上課日會加一顆。交了或訂正好就不會再加；已經加的請找老師處理。（近 60 天）' }),
+        h('h3', { text: '❤️ 近 60 天作業愛心紀錄' }),
+        h('p', { class: 'stu-sub stu-heart-note', text: '老師消除愛心不會從紀錄中移除' }),
+        h('p', { class: 'stu-heart-count', text: `共 ${hearts.length} 筆` }),
+        h('p', { class: 'stu-sub', text: '期限過了還沒交，或登記「未訂正」滿一個上課日還沒訂正，每個上課日會加一顆。交了或訂正好就不會再加。' }),
         h('ul', { class: 'stu-heart-list' }, hearts.map(x => h('li', { class: 'stu-heart', dataset: { reason: x.reason } },
             h('span', { class: 'stu-heart-date', text: x.date ? x.date.slice(5).replace('-', '/') : '' }),
             h('strong', { text: x.title }),
