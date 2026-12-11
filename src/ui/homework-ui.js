@@ -2,7 +2,7 @@
 import { h, makeModal, pct, fill } from './dom.js';
 import {
     SUBMISSION, CORRECTION, SIMPLE, SIMPLE_ICON, simpleState, simpleLabel, buildSimpleChange, projectRecords, getRecord, buildChangeEvents, buildUndoBatch, buildResolveEvent,
-    assignmentStats, followUpLists, studentHistory, lastUndoableBatch, addHwType, renameHwType, setHwTypeActive, canDeleteHwType, typeName, makeAssignment, copyAssignments,
+    assignmentStats, followUpLists, incompleteHomeworkSummary, studentHistory, lastUndoableBatch, addHwType, renameHwType, setHwTypeActive, canDeleteHwType, typeName, makeAssignment, copyAssignments,
 } from '../core/homework.js';
 import { homeworkHeartItems } from '../core/hw-hearts.js';
 import { EXTEND_FIELD, EXTEND_REASONS, EXTEND_DAY_OPTIONS, addSchoolDays, untilEndOf, activeExtensionsByCell, buildExtendEvents } from '../core/hw-extend.js';
@@ -18,6 +18,8 @@ export const initHomeworkUI = (app) => {
     const { S } = app;
     let date = null;              // 目前檢視日期
     let teacherView = false;      // 預設投影安全（匿名）；每次進入分頁都重設
+    let overviewMode = 'daily';   // 'daily'（一天一頁）| 'summary'（不分日期的所有未完成總表）
+    let summaryGroup = 'student'; // 'student'（依學生）| 'assignment'（依作業）
     let showArchived = false;
     const selected = new Set();   // 批次選取的學生
     let records = new Map();
@@ -67,39 +69,57 @@ export const initHomeworkUI = (app) => {
         const all = assignmentsOf(c);
         const todays = all.filter(a => a.assignedDate === date && (showArchived || !a.archived)).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         const today = app.localDate();
+        const inSummary = teacherView && overviewMode === 'summary';
+        const summary = teacherView
+            ? incompleteHomeworkSummary({ records, assignments: all, students, today, heartItems: homeworkHeartItems({ classId: c.id, events: S.events, hwEvents: S.hwEvents }) })
+            : null;
 
         const toolbar = h('div', { class: 'hw-toolbar' },
-            h('div', { class: 'field inline' }, h('label', { for: 'hw-date', text: '作業日期' }),
-                h('input', { type: 'date', id: 'hw-date', value: date, onchange: (e) => { if (e.target.value) { date = e.target.value; render(c); } } })),
-            h('button', { class: 'btn btn-secondary', title: '前一天', 'aria-label': '前一天', text: '◀', onclick: () => { date = app.addDays(date, -1); render(c); } }),
-            h('button', { class: 'btn btn-secondary', title: '後一天', 'aria-label': '後一天', text: '▶', onclick: () => { date = app.addDays(date, 1); render(c); } }),
-            h('button', { class: 'btn btn-secondary', text: '今天', disabled: date === today ? true : null, onclick: () => { date = today; render(c); } }),
+            !inSummary ? h('div', { class: 'field inline' }, h('label', { for: 'hw-date', text: '作業日期' }),
+                h('input', { type: 'date', id: 'hw-date', value: date, onchange: (e) => { if (e.target.value) { date = e.target.value; render(c); } } })) : null,
+            !inSummary ? h('button', { class: 'btn btn-secondary', title: '前一天', 'aria-label': '前一天', text: '◀', onclick: () => { date = app.addDays(date, -1); render(c); } }) : null,
+            !inSummary ? h('button', { class: 'btn btn-secondary', title: '後一天', 'aria-label': '後一天', text: '▶', onclick: () => { date = app.addDays(date, 1); render(c); } }) : null,
+            !inSummary ? h('button', { class: 'btn btn-secondary', text: '今天', disabled: date === today ? true : null, onclick: () => { date = today; render(c); } }) : null,
             h('span', { class: 'spacer' }),
             teacherView ? h('button', { class: 'btn btn-primary', id: 'hw-add', text: '＋ 新增作業', onclick: () => openAssignmentEditor(c, null) }) : null,
-            teacherView ? h('button', { class: 'btn btn-secondary', id: 'hw-copy-prev', text: '📋 複製前一天', onclick: () => copyPrev(c) }) : null,
+            teacherView && !inSummary ? h('button', { class: 'btn btn-secondary', id: 'hw-copy-prev', text: '📋 複製前一天', onclick: () => copyPrev(c) }) : null,
             teacherView ? h('button', { class: 'btn btn-secondary', id: 'hw-settings', text: '⚙️ 作業設定', onclick: () => openSettings(c) }) : null,
             teacherView ? h('button', { class: 'btn btn-secondary', id: 'hw-stats', text: '📊 統計', onclick: () => openStats(c) }) : null,
             h('button', { class: 'btn ' + (teacherView ? 'btn-heart' : 'btn-secondary'), id: 'hw-view-toggle', 'aria-pressed': teacherView ? 'true' : 'false',
-                text: teacherView ? '🙈 回到投影模式' : '🔒 教師檢視（顯示姓名）', onclick: () => { teacherView = !teacherView; selected.clear(); render(c); } }));
+                text: teacherView ? '🙈 回到投影模式' : '🔒 教師檢視（顯示姓名）', onclick: () => { teacherView = !teacherView; if (!teacherView) overviewMode = 'daily'; selected.clear(); render(c); } }));
 
         const banner = teacherView
             ? h('p', { class: 'hw-banner teacher', role: 'status', text: '🔒 教師檢視：畫面會顯示學生姓名與未交紀錄，請勿投影給全班。' })
             : h('p', { class: 'hw-banner public', role: 'status', text: showSeats(c) ? '📽️ 投影模式：不會出現任何學生姓名；還沒交、還沒訂正的同學只顯示座號（⚙️ 作業設定可以關閉）。' : '📽️ 投影模式：只顯示匿名統計，不會出現任何學生姓名。' });
 
-        const ext = extensionsOf(c);
-        const cards = todays.length
-            ? h('div', { class: 'hw-cards' }, todays.map(a => assignmentCard(c, a, students, ext)))
-            : h('p', { class: 'hw-empty', text: teacherView ? `${app.mdLabel(date)} 還沒有作業。按「＋ 新增作業」或「📋 複製前一天」。` : `${app.mdLabel(date)} 沒有作業紀錄。` });
+        const modeBar = teacherView
+            ? h('div', { class: 'hw-mode-bar', role: 'group', 'aria-label': '作業總覽檢視切換' },
+                h('button', { class: 'btn ' + (overviewMode === 'daily' ? 'btn-primary' : 'btn-secondary'), id: 'hw-mode-daily',
+                    'aria-pressed': overviewMode === 'daily' ? 'true' : 'false', text: '📅 依日期（一天一頁）',
+                    onclick: () => { overviewMode = 'daily'; render(c); } }),
+                h('button', { class: 'btn ' + (overviewMode === 'summary' ? 'btn-primary' : 'btn-secondary'), id: 'hw-mode-summary',
+                    'aria-pressed': overviewMode === 'summary' ? 'true' : 'false', text: `📋 所有未完成總表（${summary.totals.items}）`,
+                    onclick: () => { overviewMode = 'summary'; selected.clear(); render(c); } }))
+            : null;
 
-        const parts = [toolbar, banner, cards];
-        if (teacherView) {
-            const visible = todays.filter(a => !a.archived);
-            if (visible.length) parts.push(matrix(c, visible, students, ext));
-            parts.push(followUp(c, sids));
-            const archivedCount = all.filter(a => a.assignedDate === date && a.archived).length;
-            if (archivedCount || showArchived) parts.push(h('label', { class: 'hw-archived-toggle' },
-                h('input', { type: 'checkbox', checked: showArchived ? true : null, onchange: (e) => { showArchived = e.target.checked; render(c); } }),
-                ` 顯示已封存（${archivedCount}）`));
+        const ext = extensionsOf(c);
+        const parts = [toolbar, banner, modeBar];
+        if (inSummary) {
+            parts.push(incompleteSummaryView(c, summary, ext));
+        } else {
+            const cards = todays.length
+                ? h('div', { class: 'hw-cards' }, todays.map(a => assignmentCard(c, a, students, ext)))
+                : h('p', { class: 'hw-empty', text: teacherView ? `${app.mdLabel(date)} 還沒有作業。按「＋ 新增作業」或「📋 複製前一天」。` : `${app.mdLabel(date)} 沒有作業紀錄。` });
+            parts.push(cards);
+            if (teacherView) {
+                const visible = todays.filter(a => !a.archived);
+                if (visible.length) parts.push(matrix(c, visible, students, ext));
+                parts.push(followUp(c, sids));
+                const archivedCount = all.filter(a => a.assignedDate === date && a.archived).length;
+                if (archivedCount || showArchived) parts.push(h('label', { class: 'hw-archived-toggle' },
+                    h('input', { type: 'checkbox', checked: showArchived ? true : null, onchange: (e) => { showArchived = e.target.checked; render(c); } }),
+                    ` 顯示已封存（${archivedCount}）`));
+            }
         }
         fill(tab, ...parts);
     };
@@ -137,6 +157,9 @@ export const initHomeworkUI = (app) => {
                 statBar('已登記', pct(st.coverage)),
                 statBar('訂正完成', pct(st.correctionRate)),
                 st.late ? statBar('補交', String(st.late)) : null),
+            h('div', { class: 'hw-card-flags' },
+                h('span', { class: 'hw-tag hw-unchecked' + (st.unchecked ? ' warn-tag' : ''), dataset: { unchecked: String(st.unchecked) }, text: `未登記 ${st.unchecked} 人` }),
+                st.exempt ? h('span', { class: 'hw-tag hw-exempt', dataset: { exempt: String(st.exempt) }, text: `免交 ${st.exempt} 人` }) : null),
             seats ? seatList(c, a, students, ext, r => r.submission === 'submitted' && r.correction === 'needs', 'needs', '✎ 還沒訂正') : null,
             seats ? seatList(c, a, students, ext, r => r.submission === 'missing', 'missing', '✗ 還沒交') : null,
             seats && [...ext.keys()].some(k => k.startsWith(`${a.id}|`)) ? h('p', { class: 'hw-seat-note', text: '虛線＋⏸ 的號碼：老師已經延長時間，暫時不會加愛心。' }) : null,
@@ -255,6 +278,90 @@ export const initHomeworkUI = (app) => {
     const label = (field, v) => field === EXTEND_FIELD ? (Number.isFinite(v) ? `延長到 ${untilLabel(v)}` : '沒有延長') : v == null ? '—' : (field === 'submission' ? SUBMISSION : CORRECTION)[v] || v;
     const fieldName = (field) => field === 'submission' ? '繳交' : field === EXTEND_FIELD ? '延長' : '訂正';
 
+    // ---------------------------------------------------------------- incomplete summary (teacher, cross-date)
+    const incompleteSummaryView = (c, summary, ext) => {
+        const stateTag = (state) => h('span', { class: `hw-tag hw-st-${state}`, dataset: { state }, text: state === 'missing' ? '✗ 未繳交' : '✎ 未訂正' });
+        const overdueTag = (dueDate, overdue) => !dueDate
+            ? h('span', { class: 'hw-tag hw-ontime', dataset: { overdue: 'none' }, text: '未設期限' })
+            : overdue
+                ? h('span', { class: 'hw-tag hw-overdue', dataset: { overdue: 'true' }, text: '已逾期' })
+                : h('span', { class: 'hw-tag hw-ontime', dataset: { overdue: 'false' }, text: '未逾期' });
+        const heartTag = (n) => h('span', { class: 'hw-tag ' + (n > 0 ? 'hw-hearts' : 'hw-hearts-zero'), dataset: { hearts: String(n) }, text: `❤️ ${n} 顆` });
+        const quickActions = (it) => h('div', { class: 'hw-sum-actions' },
+            it.state === 'missing'
+                ? h('button', { class: 'btn btn-success mini', text: '繳交了', onclick: async () => { await change(c, it.assignmentId, [it.studentId], 'simple', 'submitted'); render(c); } })
+                : h('button', { class: 'btn btn-success mini', text: '已訂正', onclick: async () => { await change(c, it.assignmentId, [it.studentId], 'simple', 'done'); render(c); } }),
+            h('button', { class: 'btn btn-secondary mini', text: '詳情', onclick: () => openCell(c, it.assignment, it.student) }));
+
+        const head = h('div', { class: 'hw-summary-head' },
+            h('div', { class: 'hw-summary-tabs', role: 'group', 'aria-label': '未完成總表檢視方式' },
+                h('button', { class: 'btn ' + (summaryGroup === 'student' ? 'btn-primary' : 'btn-secondary'), id: 'hw-summary-by-student',
+                    'aria-pressed': summaryGroup === 'student' ? 'true' : 'false', text: `👤 依學生（${summary.totals.students} 人）`,
+                    onclick: () => { summaryGroup = 'student'; render(c); } }),
+                h('button', { class: 'btn ' + (summaryGroup === 'assignment' ? 'btn-primary' : 'btn-secondary'), id: 'hw-summary-by-assignment',
+                    'aria-pressed': summaryGroup === 'assignment' ? 'true' : 'false', text: `📚 依作業（${summary.totals.assignments} 份）`,
+                    onclick: () => { summaryGroup = 'assignment'; render(c); } })),
+            h('p', { class: 'hw-summary-meta muted', text: `不分日期，共 ${summary.totals.items} 項未完成（未繳交 ${summary.totals.missing}・未訂正 ${summary.totals.needs}・已逾期 ${summary.totals.overdue}・作業愛心 ${summary.totals.hearts} 顆）` }));
+
+        if (!summary.totals.items) {
+            return h('section', { class: 'hw-summary', id: 'hw-summary', 'aria-label': '所有未完成作業總表' },
+                head, h('p', { class: 'hw-empty', text: '🎉 目前所有未封存作業都沒有未繳交或未訂正！' }));
+        }
+
+        const body = summaryGroup === 'student'
+            ? h('div', { class: 'hw-sum-list', dataset: { view: 'student' } }, summary.byStudent.map(g =>
+                h('article', { class: 'hw-sum-group', dataset: { group: 'student', sid: g.studentId } },
+                    h('div', { class: 'hw-sum-group-head' },
+                        h('h3', {}, h('button', { class: 'linkish', text: app.seatName(g.student), title: '查看作業歷程', onclick: () => openStudent(c, g.student) })),
+                        h('div', { class: 'hw-sum-badges' },
+                            h('span', { class: 'hw-tag', text: `未完成 ${g.items.length} 項` }),
+                            g.missingCount ? h('span', { class: 'hw-tag hw-st-missing', text: `未繳交 ${g.missingCount}` }) : null,
+                            g.needsCount ? h('span', { class: 'hw-tag hw-st-needs', text: `未訂正 ${g.needsCount}` }) : null,
+                            g.overdueCount ? h('span', { class: 'hw-tag hw-overdue', text: `已逾期 ${g.overdueCount}` }) : null,
+                            heartTag(g.hearts))),
+                    h('ul', { class: 'hw-sum-items' }, g.items.map(it => {
+                        const x = ext.get(`${it.assignmentId}|${it.studentId}`);
+                        return h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
+                            h('div', { class: 'hw-sum-main' },
+                                h('span', { class: 'hw-sum-title', text: aLabel(c, it.assignment) }),
+                                h('span', { class: 'hw-sum-dates muted', text: `${app.mdLabel(it.assignedDate)} 指派${it.dueDate ? `・期限 ${app.mdLabel(it.dueDate)}` : '・未設期限'}` })),
+                            h('div', { class: 'hw-sum-badges' },
+                                stateTag(it.state),
+                                overdueTag(it.dueDate, it.overdue),
+                                heartTag(it.hearts),
+                                x ? h('span', { class: 'hw-tag hw-paused', title: `延長到 ${untilLabel(x.until)}`, text: `⏸ 到 ${shortMD(x.until)}` }) : null),
+                            quickActions(it));
+                    })))))
+            : h('div', { class: 'hw-sum-list', dataset: { view: 'assignment' } }, summary.byAssignment.map(g =>
+                h('article', { class: 'hw-sum-group', dataset: { group: 'assignment', aid: g.assignmentId } },
+                    h('div', { class: 'hw-sum-group-head' },
+                        h('div', { class: 'hw-sum-main' },
+                            h('h3', { class: 'hw-sum-assign-head' },
+                                h('span', { class: 'hw-type', text: typeName(c, g.assignment.typeId) }),
+                                g.assignment.title ? h('span', { class: 'hw-title', text: g.assignment.title }) : null),
+                            h('span', { class: 'hw-sum-dates muted', text: `${app.mdLabel(g.assignment.assignedDate)} 指派${g.assignment.dueDate ? `・期限 ${app.mdLabel(g.assignment.dueDate)}` : '・未設期限'}` })),
+                        h('div', { class: 'hw-sum-badges' },
+                            overdueTag(g.assignment.dueDate, g.overdue),
+                            h('span', { class: 'hw-tag', text: `未完成 ${g.items.length} 人` }),
+                            g.missingCount ? h('span', { class: 'hw-tag hw-st-missing', text: `未繳交 ${g.missingCount}` }) : null,
+                            g.needsCount ? h('span', { class: 'hw-tag hw-st-needs', text: `未訂正 ${g.needsCount}` }) : null,
+                            heartTag(g.hearts))),
+                    h('ul', { class: 'hw-sum-items' }, g.items.map(it => {
+                        const x = ext.get(`${it.assignmentId}|${it.studentId}`);
+                        return h('li', { class: 'hw-sum-item', dataset: { aid: it.assignmentId, sid: it.studentId } },
+                            h('div', { class: 'hw-sum-main' },
+                                h('button', { class: 'linkish', text: app.seatName(it.student), title: '查看作業歷程', onclick: () => openStudent(c, it.student) })),
+                            h('div', { class: 'hw-sum-badges' },
+                                stateTag(it.state),
+                                overdueTag(it.dueDate, it.overdue),
+                                heartTag(it.hearts),
+                                x ? h('span', { class: 'hw-tag hw-paused', title: `延長到 ${untilLabel(x.until)}`, text: `⏸ 到 ${shortMD(x.until)}` }) : null),
+                            quickActions(it));
+                    })))));
+
+        return h('section', { class: 'hw-summary', id: 'hw-summary', 'aria-label': '所有未完成作業總表' }, head, body);
+    };
+
     // ---------------------------------------------------------------- follow-up lists (teacher)
     const followUp = (c, sids) => {
         const active = assignmentsOf(c).filter(a => !a.archived);
@@ -302,7 +409,7 @@ export const initHomeworkUI = (app) => {
                         const base = makeAssignment({ classId: c.id, typeId: f.type.value, title: f.title.value, note: f.note.value, assignedDate: f.assigned.value, dueDate: f.due.value || null }, { uid: app.uid, now });
                         const out = a ? { ...a, typeId: base.typeId, title: base.title, note: base.note, assignedDate: base.assignedDate, dueDate: base.dueDate } : base;
                         await saveAssignments([out]);
-                        date = out.assignedDate; editModal.close(); render(c);
+                        date = out.assignedDate; if (!a) overviewMode = 'daily'; editModal.close(); render(c);
                         app.notify(a ? '作業已更新' : `已新增：${aLabel(c, out)}`);
                     } catch (err) { alert(err.message); }
                 } })));
@@ -411,8 +518,8 @@ export const initHomeworkUI = (app) => {
         const byType = new Map();
         for (const a of list) {
             const st = assignmentStats(records, a.id, sids);
-            const t = byType.get(a.typeId) || { n: 0, submitted: 0, missing: 0, needs: 0, done: 0, late: 0 };
-            t.n++; t.submitted += st.submitted; t.missing += st.missing; t.needs += st.needs; t.done += st.done; t.late += st.late;
+            const t = byType.get(a.typeId) || { n: 0, submitted: 0, expected: 0, missing: 0, needs: 0, done: 0, late: 0 };
+            t.n++; t.submitted += st.submitted; t.expected += st.expected; t.missing += st.missing; t.needs += st.needs; t.done += st.done; t.late += st.late;
             byType.set(a.typeId, t);
         }
         // 主人 2026-12-11：統計加「作業愛心」欄（這段期間加上、仍然有效的自動愛心）
@@ -433,7 +540,7 @@ export const initHomeworkUI = (app) => {
             h('div', { class: 'table-wrap' }, h('table', { class: 'data-table' },
                 h('thead', {}, h('tr', {}, ['類別', '份數', '繳交率', '補交', '訂正完成率'].map(t => h('th', { text: t })))),
                 h('tbody', {}, [...byType].map(([tid, t]) => h('tr', {}, h('td', { class: 'left', text: typeName(c, tid) }), h('td', { text: t.n }),
-                    h('td', { text: ratio(t.submitted, t.submitted + t.missing) }), h('td', { text: t.late }), h('td', { text: ratio(t.done, t.done + t.needs) })))))),
+                    h('td', { text: ratio(t.submitted, t.expected) }), h('td', { text: t.late }), h('td', { text: ratio(t.done, t.done + t.needs) })))))),
             h('h3', { class: 'section-title', text: '個人（僅限教師）' }),
             h('div', { class: 'table-wrap' }, h('table', { class: 'data-table' },
                 h('thead', {}, h('tr', {}, ['座號', '姓名', '目前未交', '補交次數', '待訂正', '已訂正', '作業愛心'].map(t => h('th', { text: t })))),
@@ -539,7 +646,7 @@ export const initHomeworkUI = (app) => {
     return {
         render,
         /** 離開分頁或切換班級：回到投影安全模式 */
-        reset: () => { teacherView = false; selected.clear(); showArchived = false; },
+        reset: () => { teacherView = false; overviewMode = 'daily'; summaryGroup = 'student'; selected.clear(); showArchived = false; },
         setDate: (d) => { date = d; },
     };
 };

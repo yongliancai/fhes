@@ -44,8 +44,8 @@ cd /srv/fhes-student/app && sudo -u fhes npm ci --omit=dev
 | `FHES_BACKUP_*` | 見第 6 節 | |
 
 3. 檢查設定是否完整（不會啟動伺服器，只檢查）：
-   `cd /srv/fhes-student/app && node --env-file=/srv/fhes-student/fhes-student.env -e "import('./server/main.mjs').then(m => console.log(m.configFromEnv()))"`
-   缺任何一項會列出「缺少設定：…」。
+   `cd /srv/fhes-student/app && /srv/fhes-student/node/bin/node --env-file=/srv/fhes-student/fhes-student.env -e "import('./server/main.mjs').then(m => console.log(m.configFromEnv()))"`
+   缺任何一項會列出「缺少設定：…」。注意：`fhes` 使用者預設 `node` 可能是 Node 20，請明確使用 `/srv/fhes-student/node/bin/node`（Node 22），否則可能因原生模組版本不符或參數差異失敗。
 
 ## 4. PM2
 
@@ -79,16 +79,18 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 
 | 步驟 | 指令 |
 |---|---|
-| 產生金鑰（只做一次） | `sudo -u fhes node server/backup.mjs keygen /srv/fhes-student/secrets/backup.key` |
+| 產生金鑰（只做一次） | `sudo -u fhes /srv/fhes-student/node/bin/node server/backup.mjs keygen /srv/fhes-student/secrets/backup.key` |
 | 金鑰另存一份 | 存到學校的密碼保管系統或離線隨身碟。**金鑰遺失 = 備份無法還原**；金鑰不可和備份放在同一台機器的同一個備份目的地 |
-| 每天凌晨 3:15 自動備份 | `sudo -u fhes crontab -e` 加一行：`15 3 * * * cd /srv/fhes-student/app && node --env-file=/srv/fhes-student/fhes-student.env server/backup.mjs backup >> /srv/fhes-student/logs/backup.log 2>&1` |
-| 驗證最新備份 | `node --env-file=… server/backup.mjs verify /srv/fhes-student/backups/<檔名>` |
+| 每天凌晨 3:15 自動備份 | `sudo -u fhes crontab -e` 加一行：`15 3 * * * cd /srv/fhes-student/app && /srv/fhes-student/node/bin/node --env-file=/srv/fhes-student/fhes-student.env server/backup.mjs backup >> /srv/fhes-student/logs/backup.log 2>&1` |
+| 驗證最新備份 | `/srv/fhes-student/node/bin/node --env-file=… server/backup.mjs verify /srv/fhes-student/backups/<檔名>` |
 | 異地備份（建議） | 把 `/srv/fhes-student/backups/*.db.enc` 同步到學校雲端硬碟（檔案已加密）；金鑰**不要**一起同步 |
+
+注意：`fhes` 使用者預設 `node` 可能是 Node 20（與 Node 22 安裝的原生模組不相容，會導致備份失敗），請一律使用 `/srv/fhes-student/node/bin/node`。
 
 備份內容：SQLite 線上一致性快照（服務不用停）→ AES-256-GCM 加密 → 明文暫存檔與 `-wal`／`-shm` 旁檔立即刪除 → 超過 30 天的備份刪除（至少保留最新 3 份）。
 
 **每學期做一次還原演練**（不碰正式資料庫）：
-`node --env-file=… server/backup.mjs restore <備份檔> /tmp/fhes-drill.db`，看到「還原完成」後刪除 `/tmp/fhes-drill.db`。
+`/srv/fhes-student/node/bin/node --env-file=… server/backup.mjs restore <備份檔> /tmp/fhes-drill.db`，看到「還原完成」後刪除 `/tmp/fhes-drill.db`。
 
 ## 7. 回滾（出問題時）
 
@@ -99,7 +101,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 | A. 學生系統有問題，先關掉 | 教師端：`src/config.js` 的 `STUDENT_API_BASE` 改回 `''`，發布 GitHub Pages（需批准） | 「學生系統」按鈕消失，教師端回到 v6.1 行為；學生頁面仍在但老師無法發布 |
 | B. 停止學生系統 | `sudo -u fhes pm2 stop fhes-student` | 學生無法登入；資料保留 |
 | C. 程式版本回退 | `cd /srv/fhes-student/app && sudo -u fhes git checkout <上一個版本標籤> && sudo -u fhes npm ci --omit=dev && sudo -u fhes pm2 restart fhes-student` | 資料庫 schema 只會往前升級。v6.2 多班級版 = 3：升級時把帳號拆成「登入身分」與「班級成員」，不動照顧紀錄、登記與投影，所有學生會被登出一次。**升級前一定先做加密備份**。舊版程式遇到較新的資料庫會拒絕啟動，所以回退程式時要同時還原升級前的備份 |
-| D. 資料庫損壞或誤操作 | `pm2 stop` → 把現有資料庫改名保留 → `node --env-file=… server/backup.mjs restore <最近的備份> $FHES_DB_PATH` → `pm2 start` | 回到備份時間點；之後老師重新按「發布」即可補上最新分數與作業。照顧紀錄與改過的密碼會回到備份時間點 |
+| D. 資料庫損壞或誤操作 | `pm2 stop` → 把現有資料庫改名保留 → `/srv/fhes-student/node/bin/node --env-file=… server/backup.mjs restore <最近的備份> $FHES_DB_PATH` → `pm2 start` | 回到備份時間點；之後老師重新按「發布」即可補上最新分數與作業。照顧紀錄與改過的密碼會回到備份時間點 |
 | E. 完全移除 | `pm2 delete fhes-student && pm2 save`；移除 nginx 子網域設定（還原備份的設定檔）並 reload；依學校規定保留或刪除 `/srv/fhes-student` | 學生系統消失；教師端先做 A |
 
 教師端備份格式沒有改（仍是 v6，`dataVersion` 6）；v6.2 只在班級物件多了 `studentSystem.nameMode`，v6.1 匯入時會忽略，所以教師端可以直接回到 v6.1。
@@ -109,9 +111,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 只在網頁管理頁（`admin.html`）不能用時使用。資料庫版本 4（v6.2 多班級 P2）之後才有。
 
 ```
-sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db node server/admin.mjs list-teachers
-sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db node server/admin.mjs suspend t_xxxxxxxx
-sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db node server/admin.mjs unsuspend t_xxxxxxxx
+sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db /srv/fhes-student/node/bin/node server/admin.mjs list-teachers
+sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db /srv/fhes-student/node/bin/node server/admin.mjs suspend t_xxxxxxxx
+sudo -u fhes FHES_DB_PATH=/srv/fhes-student/data/fhes-student.db /srv/fhes-student/node/bin/node server/admin.mjs unsuspend t_xxxxxxxx
 ```
 
 - 停權會立即登出該老師，他的邀請碼和綁定碼也同時失效；學生資料不會被刪除。

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dueHomeworkHearts } from '../src/core/hw-hearts.js';
 import { localDate } from '../src/core/dates.js';
-import { openApp, teardown, importFile, fixturePath, fixture, shot, OUT, cardVal, axe } from './helpers.mjs';
+import { openApp, teardown, importFile, fixturePath, fixture, shot, OUT, cardVal, axe, overflow, settleScreenTransitions } from './helpers.mjs';
 import { reloadAndSignIn } from './helpers.mjs';
 import { strayNullTexts } from './helpers.mjs';
 
@@ -303,6 +303,153 @@ test('v6.4 projection lists seat numbers to correct / hand in; the teacher can e
         await teacher(page);
         assert.match(await cell(page, '代號丙').textContent(), /⏸/, 'extension persisted');
         assert.deepEqual(await strayNullTexts(page), [], 'no stray "null" text (BUG-007)');
+        assert.deepEqual(app.errors, []);
+    } finally { await app.close(); }
+});
+
+// ---------------------------------------------------------------- 批次 B：跨日期未完成總表（依學生／依作業）與繳交率（分母＝應交人數，標示未登記／免交）
+test('batch B: cross-date incomplete summary (by student / by assignment), submitRate uses expected denominator and marks unchecked/exempt', async () => {
+    const now = Date.now(); const day = 86400_000;
+    const today = localDate(now);
+    const pastAssigned = localDate(now - 9 * day);
+    const pastDue = localDate(now - 7 * day);
+    const futureDue = localDate(now + 3 * day);
+    const b = fixture('backup-v5.1.json');
+    b.version = 6;
+    const cid = b.classes[0].id;
+    // 擴充到 6 位合成學生以便同時覆蓋：已交、未繳交、未訂正、未登記、免交、全部完成
+    b.students.push(
+        { id: 's4', classId: cid, seat: 4, name: '代號丁', group: 1 },
+        { id: 's5', classId: cid, seat: 5, name: '代號戊', group: 2 },
+        { id: 's6', classId: cid, seat: 6, name: '代號己', group: 2 },
+    );
+    b.classes[0].hwAutoHeart = { enabled: true, hours: 24, holidays: [], since: now - 30 * day, skipBefore: now - 30 * day };
+    b.hwAssignments = [
+        // 過去已逾期作業（跨日期，不在今天頁面上）
+        { id: 'hw-past', classId: cid, typeId: 'hwt-02', title: 'L5 逾期', note: '', assignedDate: pastAssigned, dueDate: pastDue, archived: false, createdAt: now - 9 * day, updatedAt: now - 9 * day },
+        // 今天作業 A（期限在未來 → 未逾期）：6 人中 2 已交、1 免交、1 未繳交、2 未登記 → 應交 5 人，繳交率 2/5 = 40%，未登記 2 人，免交 1 人
+        { id: 'hw-today-a', classId: cid, typeId: 'hwt-09', title: 'P20 檢核', note: '', assignedDate: today, dueDate: futureDue, archived: false, createdAt: now - 2000, updatedAt: now - 2000 },
+        // 今天作業 B（只登記 2 人已交、4 人未登記）：應交 6 人，繳交率 2/6 = 33%（絕不誤顯示 100%），未登記 4 人
+        { id: 'hw-today-b', classId: cid, typeId: 'hwt-01', title: 'L7 隨堂', note: '', assignedDate: today, dueDate: futureDue, archived: false, createdAt: now - 1000, updatedAt: now - 1000 },
+        // 已封存作業（不應出現在未完成總表）
+        { id: 'hw-arch', classId: cid, typeId: 'hwt-11', title: '已封存考卷', note: '', assignedDate: pastAssigned, dueDate: pastDue, archived: true, createdAt: now - 10 * day, updatedAt: now - 10 * day },
+    ];
+    const mkEv = (id, assignmentId, studentId, field, value, ts) => ({
+        id, classId: cid, assignmentId, studentId, field, value, prev: field === 'submission' ? 'unchecked' : 'ungraded',
+        prevIds: [], ts, date: localDate(ts), batchId: null, deviceId: 'dev-e2e', reason: '',
+    });
+    b.hwEvents = [
+        // hw-past (已逾期): s3 未繳交（累積愛心）、s1 已交+未訂正（累積愛心）、s6 已交+已訂正
+        mkEv('e-p1', 'hw-past', 's3', 'submission', 'missing', now - 8 * day),
+        mkEv('e-p2', 'hw-past', 's1', 'submission', 'submitted', now - 8 * day),
+        mkEv('e-p3', 'hw-past', 's1', 'correction', 'needs', now - 8 * day + 1000),
+        mkEv('e-p4', 'hw-past', 's6', 'submission', 'submitted', now - 8 * day),
+        mkEv('e-p5', 'hw-past', 's6', 'correction', 'done', now - 8 * day + 1000),
+        // hw-today-a (未逾期): s1, s2 已交（s2 未訂正）, s3 未繳交, s4 免交, s5/s6 未登記
+        mkEv('e-a1', 'hw-today-a', 's1', 'submission', 'submitted', now - 1000),
+        mkEv('e-a2', 'hw-today-a', 's2', 'submission', 'submitted', now - 1000),
+        mkEv('e-a3', 'hw-today-a', 's2', 'correction', 'needs', now - 900),
+        mkEv('e-a4', 'hw-today-a', 's3', 'submission', 'missing', now - 1000),
+        mkEv('e-a5', 'hw-today-a', 's4', 'submission', 'exempt', now - 1000),
+        // hw-today-b (未逾期): 只有 s1, s2 已交，其餘 4 人未登記
+        mkEv('e-b1', 'hw-today-b', 's1', 'submission', 'submitted', now - 500),
+        mkEv('e-b2', 'hw-today-b', 's2', 'submission', 'submitted', now - 500),
+        // hw-arch (已封存): s5 未繳交 → 絕不列入未完成總表
+        mkEv('e-x1', 'hw-arch', 's5', 'submission', 'missing', now - 8 * day),
+    ];
+    const file = join(OUT, 'batchB-overview-backup.json');
+    writeFileSync(file, JSON.stringify(b));
+    const app = await openApp();
+    const { page } = app;
+    try {
+        await importFile(page, file);
+        await page.click('#backup-reminder-later').catch(() => {});
+        await page.click('.class-card:has(h3:text-is("測試五一班"))');
+        await page.click('.nav-tab[data-tab="homework"]');
+        await page.waitForSelector('#homework-tab .hw-card');
+        await settleScreenTransitions(page);
+        await page.locator('#notice.show').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+
+        // 1. 投影模式：作業卡片繳交率以應交人數為分母，並標出「未登記 N 人」與「免交 N 人」；總表不可出現，姓名不可洩漏
+        assert.equal(await page.locator('#hw-mode-summary').count(), 0, 'summary switcher hidden in projection mode');
+        const cardA = page.locator('.hw-card:has(.hw-title:text-is("P20 檢核"))');
+        assert.match(await cardA.textContent(), /2 \/ 5/);
+        assert.match(await cardA.textContent(), /40%繳交率|40%\s*繳交率/);
+        assert.match(await cardA.locator('.hw-unchecked').textContent(), /未登記 2 人/);
+        assert.match(await cardA.locator('.hw-exempt').textContent(), /免交 1 人/);
+        const cardB = page.locator('.hw-card:has(.hw-title:text-is("L7 隨堂"))');
+        assert.match(await cardB.textContent(), /2 \/ 6/);
+        assert.match(await cardB.textContent(), /33%繳交率|33%\s*繳交率/);
+        assert.doesNotMatch(await cardB.textContent(), /100%/, 'partial check must not show misleading 100%');
+        assert.match(await cardB.locator('.hw-unchecked').textContent(), /未登記 4 人/);
+        const pubText = await page.textContent('#homework-tab');
+        for (const nm of [...NAMES, '代號丁', '代號戊', '代號己']) assert.ok(!pubText.includes(nm), `projection view must not leak ${nm}`);
+        await page.screenshot({ path: join(OUT, 'batchB-card-submit-rate.png'), fullPage: true });
+
+        // 2. 教師檢視：保留一天一頁與追蹤清單；統計視窗「依類別」繳交率同步用應交人數為分母
+        await teacher(page);
+        await page.waitForSelector('#hw-mode-summary');
+        assert.equal(await page.locator('.hw-matrix').count(), 1, 'daily matrix preserved');
+        assert.equal(await page.locator('.hw-follow').count(), 1, 'follow-up lists preserved');
+        assert.match(await page.textContent('#hw-mode-summary'), /所有未完成總表（4）/);
+        await page.click('#hw-stats');
+        await page.waitForSelector('#hw-stats-modal .data-table');
+        // 「國隨」只有 hw-today-b（2/6 = 33%），不是 100%；「數習」只有 hw-today-a（2/5 = 40%）
+        const typeRows = await page.$$eval('#hw-stats-modal table:first-of-type tbody tr', trs => trs.map(tr => [...tr.cells].map(td => td.textContent.trim())));
+        const rowG = typeRows.find(r => r[0] === '國隨');
+        const rowS = typeRows.find(r => r[0] === '數習');
+        assert.equal(rowG?.[2], '33%', 'stats by-type submitRate uses expected denominator');
+        assert.equal(rowS?.[2], '40%', 'stats by-type submitRate excludes exempt and includes unchecked');
+        await page.click('#hw-stats-modal .modal-actions .btn');
+
+        // 3. 切換到「所有未完成總表」→ 預設「依學生」檢視
+        await page.click('#hw-mode-summary');
+        await page.waitForSelector('#hw-summary [data-view="student"]');
+        const studentGroups = await page.locator('#hw-summary .hw-sum-group').all();
+        assert.equal(studentGroups.length, 3, 'only s1, s2, s3 have incomplete items (s4/s5/s6 excluded, archived excluded)');
+        const sumStudentText = await page.textContent('#hw-summary');
+        assert.doesNotMatch(sumStudentText, /已封存考卷/, 'archived assignment never appears');
+        assert.doesNotMatch(sumStudentText, /代號己/, 'completed student never appears');
+        // s3 同時有跨日期的逾期未繳交（L5 逾期，有作業愛心）與今日未逾期未繳交（P20 檢核，0 顆愛心）
+        const s3Group = page.locator('#hw-summary .hw-sum-group[data-sid="s3"]');
+        assert.match(await s3Group.textContent(), /L5 逾期/);
+        assert.match(await s3Group.textContent(), /P20 檢核/);
+        assert.equal(await s3Group.locator('[data-overdue="true"]').count(), 1);
+        assert.equal(await s3Group.locator('[data-overdue="false"]').count(), 1);
+        const s3PastHearts = Number(await s3Group.locator('[data-aid="hw-past"] [data-hearts]').getAttribute('data-hearts'));
+        assert.ok(s3PastHearts >= 3, `overdue missing item shows accrued hearts (${s3PastHearts})`);
+        assert.equal(await s3Group.locator('[data-aid="hw-today-a"] [data-hearts]').getAttribute('data-hearts'), '0');
+        // s1 有逾期未訂正（有作業愛心）
+        const s1Group = page.locator('#hw-summary .hw-sum-group[data-sid="s1"]');
+        assert.match(await s1Group.textContent(), /未訂正/);
+        assert.ok(Number(await s1Group.locator('[data-aid="hw-past"] [data-hearts]').getAttribute('data-hearts')) >= 3);
+        assert.deepEqual(await overflow(page), [], 'no horizontal overflow on summary by-student');
+        assert.deepEqual(await axe(page, '#homework-tab'), [], 'axe clean on summary by-student');
+        await page.screenshot({ path: join(OUT, 'batchB-summary-by-student.png'), fullPage: true });
+
+        // 4. 切換到「依作業」檢視
+        await page.click('#hw-summary-by-assignment');
+        await page.waitForSelector('#hw-summary [data-view="assignment"]');
+        const assignIds = await page.locator('#hw-summary .hw-sum-group').evaluateAll(els => els.map(e => e.dataset.aid));
+        assert.deepEqual(assignIds, ['hw-past', 'hw-today-a'], 'overdue assignment first, then active incomplete assignment; archived excluded');
+        const pastGroup = page.locator('#hw-summary .hw-sum-group[data-aid="hw-past"]');
+        assert.match(await pastGroup.textContent(), /已逾期/);
+        assert.match(await pastGroup.textContent(), /代號甲/);
+        assert.match(await pastGroup.textContent(), /代號丙/);
+        assert.deepEqual(await overflow(page), [], 'no horizontal overflow on summary by-assignment');
+        assert.deepEqual(await axe(page, '#homework-tab'), [], 'axe clean on summary by-assignment');
+        await page.screenshot({ path: join(OUT, 'batchB-summary-by-assignment.png'), fullPage: true });
+
+        // 5. 在總表直接按「已訂正」快捷鍵 → 該項即時消失、總數從 4 降成 3
+        await page.locator('#hw-summary .hw-sum-item[data-aid="hw-today-a"][data-sid="s2"] .btn-success').click();
+        await page.waitForFunction(() => /所有未完成總表（3）/.test(document.querySelector('#hw-mode-summary')?.textContent || ''));
+
+        // 6. 切回投影模式 → 總表立即收起、無任何姓名殘留
+        await page.click('#hw-view-toggle');
+        assert.equal(await page.locator('#hw-summary').count(), 0);
+        const pubAfter = await page.textContent('#homework-tab');
+        for (const nm of [...NAMES, '代號丁', '代號戊', '代號己']) assert.ok(!pubAfter.includes(nm), `projection view must stay anonymous after returning from summary (${nm})`);
+        assert.deepEqual(await strayNullTexts(page), [], 'no stray "null" text');
         assert.deepEqual(app.errors, []);
     } finally { await app.close(); }
 });

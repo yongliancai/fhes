@@ -129,6 +129,31 @@ body:has(.phase-projection) #fx-layer, body:has(.phase-projection) #confetti-con
 .hw-type-row .inline-check { flex: none; margin: 0; }
 .hw-type-row .muted { flex: none; align-self: center; font-size: 0.85em; min-width: 3em; }
 .hw-follow-col li .btn { flex: none; white-space: nowrap; }
+.hw-mode-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.hw-card-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.hw-tag.warn-tag { color: var(--gold); border-color: rgba(255,210,63,0.65); font-weight: 700; }
+.hw-tag.hw-st-missing { color: var(--pink); border-color: rgba(255,111,174,0.6); font-weight: 700; }
+.hw-tag.hw-st-needs { color: var(--gold); border-color: rgba(255,210,63,0.7); font-weight: 700; }
+.hw-tag.hw-overdue { color: var(--pink); border-color: rgba(255,111,174,0.75); background: rgba(255,111,174,0.12); font-weight: 800; }
+.hw-tag.hw-ontime { color: var(--text-primary); border-color: var(--panel-border); }
+.hw-tag.hw-hearts { color: var(--pink); border-color: rgba(255,111,174,0.65); font-weight: 800; }
+.hw-tag.hw-hearts-zero { color: var(--text-secondary); border-color: rgba(255,255,255,0.16); }
+.hw-tag.hw-paused { color: var(--gold); border-color: rgba(255,210,63,0.65); border-style: dashed; }
+.hw-summary-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.hw-summary-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.hw-summary-meta { margin: 0; font-size: 0.92em; }
+.hw-sum-list { display: grid; gap: 14px; }
+.hw-sum-group { border: 1px solid var(--panel-border); border-radius: 14px; padding: 14px 16px; background: rgba(0,229,255,0.04); }
+.hw-sum-group-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.hw-sum-assign-head { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.hw-sum-items { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.hw-sum-item { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+.hw-sum-item:last-child { border-bottom: none; padding-bottom: 0; }
+.hw-sum-main { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; min-width: 0; flex: 1 1 200px; }
+.hw-sum-title { font-weight: 700; color: var(--text-primary); }
+.hw-sum-dates { font-size: 0.85em; }
+.hw-sum-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hw-sum-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
 /* ---------- 小隊 XP ---------- */
 .group-xp { font-weight: 800; font-size: 0.95em; color: var(--gold); padding: 2px 8px; border: 1px solid rgba(255,210,63,0.5); border-radius: 10px; }
