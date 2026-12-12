@@ -1,4 +1,4 @@
-// v6.2 學生學習中心（student.html）。手機優先；與學生系統 API 同源。
+// 芽芽園 SproutPark 學生學習中心（student.html，原 v6.2 學生學習中心）。手機優先；與學生系統 API 同源。
 // 安全：不在瀏覽器存任何資料（只有 HttpOnly Cookie）；CSRF token、班級清單、目前選的班都只放記憶體；DOM 一律 textContent（不用 HTML 字串）。
 // 學生只能看到自己的分數與作業、所屬小組的園區；照顧結果由後端裁決，前端不計算任何 XP／分數／成長。
 // P3（多班級）：一個人可以在好幾個班。每個請求都走 /api/student/classes/<我在這班的代號>/…，由後端核對成員資格。
@@ -27,7 +27,7 @@ const myClass = () => me?.classes?.find(c => c.id === current) || null;
 const isHelper = () => !!myClass()?.helper;   // 只決定要不要顯示「登記作業」分頁；真正的權限由後端每次檢查
 const classPath = (sub) => `/api/student/classes/${encodeURIComponent(current)}/${sub}`;
 /** 換畫面：之前還沒回來的請求全部作廢 */
-const screen = (...nodes) => { gen++; fill(root, ...nodes); }
+const screen = (...nodes) => { gen++; fill(root, ...nodes); };
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ------------------------------------------------------------ API
@@ -79,7 +79,8 @@ const showLogin = (notice = '') => {
             if (r.mustChangePassword) showChangePassword(true); else { await refreshMe(); route(); }
         } catch (err) { fill(out, msg(err.message, 'error')); btn.disabled = false; pass.value = ''; pass.focus(); }
     } },
-    h('h1', { text: '🌟 學生學習中心' }),
+    h('h1', { text: '🌱 芽芽園' }),
+    h('p', { class: 'stu-brand-sub', text: 'SproutPark · 學生學習中心' }),
     joinCode ? msg('登入後就會幫你填好班級邀請碼。', 'info') : null,
     h('label', { for: 'stu-user', text: '帳號' }), user,
     h('label', { for: 'stu-pass', text: '密碼' }), pass,
@@ -168,7 +169,7 @@ const TABS = [['growth', '🌱', '我的成長'], ['homework', '📚', '我的�
 const HELPER_TAB = ['helper', '📝', '登記作業'];
 
 const header = () => h('header', { class: 'stu-header' },
-    h('strong', { text: '🌟 學生學習中心' }),
+    h('strong', { class: 'stu-brand' }, '🌱 芽芽園 ', h('span', { class: 'stu-brand-en', text: 'SproutPark' })),
     h('span', { class: 'stu-header-actions' },
         h('button', { id: 'stu-classes-btn', class: 'stu-link', type: 'button', text: '我的班級', onclick: async () => { await refreshMe(); if (me) showClasses(); } }),
         h('button', { id: 'stu-account-btn', class: 'stu-link', type: 'button', text: '帳號', onclick: () => showAccount() }),
@@ -226,15 +227,16 @@ const renderGrowth = async (body, get) => {
         h('div', { class: 'stu-card' },
             h('h3', { text: '📚 作業' }),
             h('p', { text: `最近的作業 ${hs.total} 項` }),
-            hs.missing ? h('p', { class: 'stu-todo', text: `未繳交：${hs.missing} 項` }) : h('p', { text: '沒有未繳交的作業 👍' }),
-            hs.needsCorrection ? h('p', { class: 'stu-todo', text: `未訂正：${hs.needsCorrection} 項` }) : null,
-            hs.hearts ? h('p', { class: 'stu-todo', dataset: { hwHearts: String(hs.hearts) }, text: `❤️ 近 60 天作業愛心紀錄：${hs.hearts} 筆（到「我的作業」看原因）` }) : null,
+            hs.missing ? h('p', { class: 'stu-todo stu-todo-missing', text: `未繳交：${hs.missing} 項` }) : h('p', { text: '沒有未繳交的作業 👍' }),
+            hs.needsCorrection ? h('p', { class: 'stu-todo stu-todo-needs', text: `未訂正：${hs.needsCorrection} 項` }) : null,
+            hs.hearts ? h('p', { class: 'stu-todo stu-todo-heart', dataset: { hwHearts: String(hs.hearts) }, text: `❤️ 近 60 天作業愛心紀錄：${hs.hearts} 筆（到「我的作業」看原因）` }) : null,
             h('button', { class: 'stu-btn', type: 'button', text: '看作業', onclick: () => { tab = 'homework'; showMain(); } })),
         staleNote(d.publishedAt));
 };
 
 
-const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'todo', needs: 'todo', unchecked: 'muted', exempt: 'muted' };
+// 顏色和教師端一致：未繳交＝紅、未訂正＝琥珀、愛心＝莓紅（src/art/theme.css）
+const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'missing', needs: 'todo', unchecked: 'muted', exempt: 'muted' };
 // v6.4 老師延長時間：還沒到期才顯示
 const extended = (x) => Number.isInteger(x.extendUntil) && x.extendUntil > Date.now();
 const untilText = (ms) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
@@ -250,7 +252,7 @@ const heartSection = (hearts) => {
         h('ul', { class: 'stu-heart-list' }, hearts.map(x => h('li', { class: 'stu-heart', dataset: { reason: x.reason } },
             h('span', { class: 'stu-heart-date', text: x.date ? x.date.slice(5).replace('-', '/') : '' }),
             h('strong', { text: x.title }),
-            h('span', { class: `stu-badge stu-badge-todo`, text: `${HEART_REASON[x.reason] || ''}${x.n > 1 ? `・第 ${x.n} 顆` : ''}` })))));
+            h('span', { class: 'stu-badge stu-badge-heart', text: `${HEART_REASON[x.reason] || ''}${x.n > 1 ? `・第 ${x.n} 顆` : ''}` })))));
 };
 const renderHomework = async (body, get) => {
     const d = await get('homework');
@@ -271,8 +273,8 @@ const renderHomework = async (body, get) => {
     const missing = d.homework.filter(x => x.submission === 'missing').length;
     fill(body, h('h2', { text: '我的作業' }),
         needs || missing ? h('div', { class: 'stu-hw-alert', role: 'status' },
-            needs ? h('p', { text: `✎ 你有 ${needs} 項要訂正` }) : null,
-            missing ? h('p', { text: `✗ 你有 ${missing} 項還沒交` }) : null,
+            needs ? h('p', { class: 'stu-todo-needs', text: `✎ 你有 ${needs} 項要訂正` }) : null,
+            missing ? h('p', { class: 'stu-todo-missing', text: `✗ 你有 ${missing} 項還沒交` }) : null,
             h('p', { class: 'stu-sub', text: '交給老師登記後就會消失。' })) : null,
         heartSection(d.homeworkHearts),
         h('p', { class: 'stu-sub', text: '「未登記」是老師還沒登記，不代表沒交。' }),

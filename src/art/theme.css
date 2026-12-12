@@ -1,0 +1,128 @@
+/* 芽芽園 SproutPark — 全站共用設計變數（由教師端總覽頁的淺綠白柔和風格萃取）
+ * 用途：index.html、student.html 共用；階段 1 先套用到登入頁、頁首、總覽、教師個人模式、作業分頁、學生「我的成長」與投影模式。
+ * 規範：所有前景色與對應背景色皆符合 WCAG AA（一般文字 ≥ 4.5:1）；投影模式維持淺綠白、字體放大且對比加深（≥ 7:1）。 */
+
+:root {
+    /* ---------- 1. 表面與背景（Surfaces） ---------- */
+    --sp-bg: #edf3ed;                 /* 頁面底色（總覽頁 body.dashboard-mode） */
+    --sp-surface-soft: #f3f7f2;       /* 區塊容器底色（總覽主區塊、快速列） */
+    --sp-surface: #ffffff;            /* 卡片、表單、按鈕底色 */
+    --sp-surface-tint: #e0ede2;       /* 柔和提示橫幅與選取底色 */
+    --sp-surface-hover: #e1eee4;      /* 按鈕與列項目懸停底色 */
+    --sp-track: #dde8df;              /* 進度條／XP 條軌道底色 */
+
+    /* ---------- 2. 品牌與文字（Brand & Ink） ---------- */
+    --sp-brand: #205d50;              /* 主強調色（白底對比 7.94:1） */
+    --sp-brand-strong: #17463c;       /* 主按鈕懸停／強調深綠（白底對比 10.6:1） */
+    --sp-brand-soft: #e3f0e8;         /* 主色柔和襯底 */
+    --sp-brand-text: #ffffff;         /* 主按鈕與啟用分頁文字 */
+
+    --sp-text: #203b36;               /* 主要內文（白底對比 12.5:1） */
+    --sp-text-muted: #526961;         /* 次要說明文字（白底 5.85:1、淺綠底 5.18:1） */
+    --sp-text-subtle: #3c5a4f;        /* 版本與頁尾輔助字（淺綠底 6.65:1） */
+
+    /* ---------- 3. 邊框（Borders） ---------- */
+    --sp-border-subtle: #cbdacf;      /* 卡片與區塊外框 */
+    --sp-border: #a9c1b4;             /* 表單輸入框、分隔線 */
+    --sp-border-control: #99b6aa;     /* 次要按鈕邊框 */
+    --sp-border-strong: #5c8273;      /* 高對比標示、投影座號外框 */
+
+    /* ---------- 4. 語意狀態色（教師端／學生端統一，皆 ≥ 4.5:1） ---------- */
+    --sp-ok: #166534;                 /* 已繳交／已訂正／正向加分（白底 7.13:1） */
+    --sp-ok-fill: #1b7a46;            /* 加分圓鈕實心底（配白字 5.3:1） */
+    --sp-ok-bg: #e7f6ec;
+    --sp-ok-border: #7bc496;
+
+    --sp-warn: #8a4b08;               /* 未訂正／待處理／兌換／延長（白底 6.65:1） */
+    --sp-warn-bg: #fef6e4;
+    --sp-warn-border: #d9a441;
+
+    --sp-danger: #b4233c;             /* 未繳交／逾期／警示（白底 6.27:1） */
+    --sp-danger-bg: #fdecef;
+    --sp-danger-border: #e28b9b;
+
+    --sp-heart: #a61b4d;              /* 愛心提醒文字與圖示（白底 7.42:1） */
+    --sp-heart-fill: #b4234c;         /* 愛心加記圓鈕實心底（配白字 6.1:1） */
+    --sp-heart-bg: #fcebf1;
+    --sp-heart-border: #de8ca9;
+
+    --sp-info: #1d5669;               /* 一般資訊與中性標籤（白底 7.86:1） */
+    --sp-info-bg: #e7f3f6;
+    --sp-info-border: #95becb;
+
+    /* ---------- 5. 焦點外框（Accessibility Focus） ---------- */
+    --sp-focus: #985310;              /* 焦點外框（白底 5.73:1） */
+
+    /* ---------- 5b. 圖鑑剪影（Collection Silhouette） ---------- */
+    --sp-silhouette: #7a9587;         /* 未解鎖剪影：淡灰綠，AI 公仔圖與 SVG 備用圖共用（白底 3.24:1、卡片淺綠底 3.0:1，非文字圖形 ≥ 3:1；白色「？」在上面 3.24:1） */
+
+    /* ---------- 6. 字體（Typography） ---------- */
+    --sp-font-sans: system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+    --sp-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+
+    /* ---------- 7. 圓角（Radii） ---------- */
+    --sp-radius-sm: 8px;              /* 輸入框、表格格、快速列、小標籤 */
+    --sp-radius-md: 12px;             /* 按鈕、分頁按鈕、橫幅 */
+    --sp-radius-lg: 14px;             /* 卡片、數據方塊 */
+    --sp-radius-xl: 20px;             /* 頁面主區塊、登入卡片 */
+    --sp-radius-pill: 999px;          /* 膠囊按鈕、頭像、徽章 */
+
+    /* ---------- 8. 陰影（Shadows — 柔和無霓虹光暈） ---------- */
+    --sp-shadow-none: none;
+    --sp-shadow-xs: 0 1px 2px rgba(20, 48, 41, 0.06);
+    --sp-shadow-sm: 0 2px 8px rgba(20, 48, 41, 0.08);
+    --sp-shadow-md: 0 8px 24px rgba(20, 48, 41, 0.12);
+
+    /* ---------- 9. 元件預設（Buttons & Cards） ---------- */
+    --sp-btn-h: 44px;
+    --sp-btn-radius: var(--sp-radius-md);
+    --sp-btn-bg: var(--sp-surface);
+    --sp-btn-border: var(--sp-border-control);
+    --sp-btn-text: var(--sp-brand);
+    --sp-btn-hover: var(--sp-surface-hover);
+    --sp-btn-primary-bg: var(--sp-brand);
+    --sp-btn-primary-hover: var(--sp-brand-strong);
+    --sp-btn-primary-text: var(--sp-brand-text);
+
+    --sp-card-bg: var(--sp-surface);
+    --sp-card-border: var(--sp-border-subtle);
+    --sp-card-radius: var(--sp-radius-lg);
+    --sp-card-shadow: var(--sp-shadow-xs);
+    --sp-card-pad: 16px;
+
+    /* ---------- 10. 投影模式增強變數（淺綠白底、字體放大、對比加深 ≥ 7:1） ---------- */
+    --sp-proj-bg: #eef4ee;
+    --sp-proj-surface: #ffffff;
+    --sp-proj-text: #102420;          /* 白底對比 16.2:1 */
+    --sp-proj-text-muted: #2d4740;    /* 白底對比 9.8:1 */
+    --sp-proj-brand: #134a3e;         /* 白底對比 10.1:1 */
+    --sp-proj-border: #4d7365;        /* 實線加深邊框 */
+    --sp-proj-ok: #0e5229;
+    --sp-proj-ok-bg: #ddf3e4;
+    --sp-proj-warn: #6e3900;          /* 白底對比 9.1:1 */
+    --sp-proj-warn-bg: #fff1cc;
+    --sp-proj-warn-border: #a86408;
+    --sp-proj-danger: #8f142a;        /* 白底對比 8.7:1 */
+    --sp-proj-danger-bg: #ffe5ea;
+    --sp-proj-danger-border: #b4233c;
+}
+
+/* 投影模式共同標記：維持淺綠白，不切深色主題，改以加深對比與放大字級提升教室遠距可讀性 */
+.sp-projection {
+    --sp-bg: var(--sp-proj-bg);
+    --sp-surface: var(--sp-proj-surface);
+    --sp-text: var(--sp-proj-text);
+    --sp-text-muted: var(--sp-proj-text-muted);
+    --sp-brand: var(--sp-proj-brand);
+    --sp-border-subtle: var(--sp-proj-border);
+    --sp-border: var(--sp-proj-border);
+    --sp-border-strong: var(--sp-proj-brand);
+    --sp-ok: var(--sp-proj-ok);
+    --sp-ok-bg: var(--sp-proj-ok-bg);
+    --sp-warn: var(--sp-proj-warn);
+    --sp-warn-bg: var(--sp-proj-warn-bg);
+    --sp-warn-border: var(--sp-proj-warn-border);
+    --sp-danger: var(--sp-proj-danger);
+    --sp-danger-bg: var(--sp-proj-danger-bg);
+    --sp-danger-border: var(--sp-proj-danger-border);
+}

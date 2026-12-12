@@ -294,7 +294,7 @@ export const initSyncUI = (app) => {
         if (!auth?.isConnected()) { alert('請先連接 Google 帳號。'); return; }
         try {
             setStatus('syncing', '建立試算表…');
-            const id = await createSpreadsheet({ title: `班級經營動力站 雲端紀錄（${app.localDateTime(Date.now()).slice(0, 10)}）`, getToken: () => auth.getToken() });
+            const id = await createSpreadsheet({ title: `芽芽園 SproutPark 雲端紀錄（${app.localDateTime(Date.now()).slice(0, 10)}）`, getToken: () => auth.getToken() });
             await saveCfg({ spreadsheetId: id, autoOff: false, lastSyncAt: null, lastError: null, dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
             candidates = null;
             syncState.clear(); await app.dbWrite({}, {}, ['syncState']);

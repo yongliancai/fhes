@@ -5,7 +5,8 @@
 //   'UE' = 使用者已確認角色；稀有度為專家定案建議
 //   'E'  = 專家定案建議（非使用者親自批准，可再調整）
 // 稀有度是遊戲內的收藏定位，不代表現實物種的保育等級，也不代表學生的能力。
-// art：目前全部是程式產生的「原創佔位插畫」（src/art/creatures.js），正式美術待製作；授權紀錄見 docs/ASSET-LICENSES.md。
+// art：原創 SVG 插畫的參數（src/art/creatures.js）。有核准的 AI 公仔圖（assets/creatures/、src/data/art-manifest.js）時改用圖片，
+//      沒有時顯示這裡的 SVG。美術規範見 docs/ART-DIRECTION.md（2026-12-12 定稿），授權紀錄見 docs/ASSET-LICENSES.md。
 
 export const WORLDS = Object.freeze([
     { id: 'land', name: '陸地', group: '自然', icon: '🌳', tagline: '森林與草原的生態探索' },

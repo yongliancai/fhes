@@ -13,8 +13,8 @@ const say = (s) => console.log(`[diag ${ENGINE}] ${s}`);
 
 /** 逐一關掉單一個持續繪製的元件（只用 CSSOM 改 style，頁面的 CSP 不受影響），找出是哪一個造成負擔 */
 const VARIANTS = {
-    'canvas-off': () => { document.getElementById('particle-canvas').style.display = 'none'; },
-    'sweep-off': () => { document.getElementById('scan-sweep').style.display = 'none'; },
+    'canvas-off': () => { document.getElementById('particle-canvas')?.style.setProperty('display', 'none'); },   // 2026-12-12 起已移除星空畫布（批次 C），保留選項只為比對舊數據
+    'sweep-off': () => { document.getElementById('scan-sweep')?.style.setProperty('display', 'none'); },
     'mascot-off': () => { document.querySelectorAll('.mascot-avatar').forEach(e => { e.style.animation = 'none'; e.style.filter = 'none'; }); },
     'blur-off': () => { for (const e of document.querySelectorAll('body *')) if (getComputedStyle(e).backdropFilter !== 'none' || getComputedStyle(e).webkitBackdropFilter !== 'none') { e.style.backdropFilter = 'none'; e.style.webkitBackdropFilter = 'none'; } },
 };

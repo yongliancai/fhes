@@ -12,12 +12,15 @@ export const initTeacherDashboard = app => {
         const classes = app.aliveClasses();
         const cls = classes.find(c => c.id === selected) || classes.find(c => c.id === app.S.meta.recentClassId) || classes[0];
         selected = cls?.id || null;
-        root.closest('.app-screen').classList.toggle('phase-projection', projection);
+        const appScreen = root.closest('.app-screen');
+        appScreen.classList.toggle('phase-projection', projection);
+        appScreen.classList.toggle('sp-projection', projection);
         const chooser = h('select', { id: 'overview-class', 'aria-label': '今日總覽班級', onchange: async e => { selected = e.target.value; await app.setMeta('recentClassId', selected); render(); } }, classes.map(c => h('option', { value: c.id, text: c.name })));
         if (selected) chooser.value = selected;
         const issues = scoreRevisionView(app.S.events).issues.filter(i => i.classId === cls?.id);
         if (issues.length) projection = false;
-        root.closest('.app-screen').classList.toggle('phase-projection', projection);
+        appScreen.classList.toggle('phase-projection', projection);
+        appScreen.classList.toggle('sp-projection', projection);
         const top = h('div', { class: 'phase-top' }, h('div', {}, h('h2', { text: '今日總覽' }), h('p', { text: `${app.localDate()} · 台北時間` })),
             cls ? h('label', { class: 'phase-private' }, '班級 ', chooser) : null,
             btn(projection ? '退出投影閱讀' : '投影閱讀', () => { projection = !projection; render(); }, { id: 'overview-project', disabled: issues.length > 0 }));

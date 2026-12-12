@@ -880,6 +880,13 @@ test('student page accessibility (axe) on desktop and login screen', async () =>
     await changePassword(S.page, acc.initialPassword, 'Blue-Whale-Song-9');
     await S.page.waitForSelector('.stu-stats');
     assert.deepEqual(await axe(S.page), [], 'growth');
+    // 批次 C 第二段：我的作業（未繳交紅、未訂正琥珀、愛心莓紅）與說明頁也要過 axe
+    await S.page.click('.stu-tab[data-tab="homework"]');
+    await S.page.waitForSelector('#stu-body h2:text("我的作業")');
+    assert.deepEqual(await axe(S.page), [], 'homework');
+    await S.page.click('.stu-tab[data-tab="help"]');
+    await S.page.waitForSelector('#stu-body h2');
+    assert.deepEqual(await axe(S.page), [], 'help');
     await S.page.click('.stu-tab[data-tab="zoo"]');
     await S.page.waitForSelector('.stu-scene');
     assert.deepEqual(await axe(S.page), [], 'zoo');
