@@ -1,4 +1,4 @@
-// v6.2 學生學習中心（student.html）。手機優先；與學生系統 API 同源。
+// 芽芽園 SproutPark 學生學習中心（student.html，原 v6.2 學生學習中心）。手機優先；與學生系統 API 同源。
 // 安全：不在瀏覽器存任何資料（只有 HttpOnly Cookie）；CSRF token、班級清單、目前選的班都只放記憶體；DOM 一律 textContent（不用 HTML 字串）。
 // 學生只能看到自己的分數與作業、所屬小組的園區；照顧結果由後端裁決，前端不計算任何 XP／分數／成長。
 // P3（多班級）：一個人可以在好幾個班。每個請求都走 /api/student/classes/<我在這班的代號>/…，由後端核對成員資格。
@@ -26,9 +26,8 @@ const STALE = Symbol('stale');
 const myClass = () => me?.classes?.find(c => c.id === current) || null;
 const isHelper = () => !!myClass()?.helper;   // 只決定要不要顯示「登記作業」分頁；真正的權限由後端每次檢查
 const classPath = (sub) => `/api/student/classes/${encodeURIComponent(current)}/${sub}`;
-const setStudentTheme = (on) => { document.body.classList.toggle('sp-student-pilot', !!on); };
 /** 換畫面：之前還沒回來的請求全部作廢 */
-const screen = (...nodes) => { gen++; setStudentTheme(false); fill(root, ...nodes); };
+const screen = (...nodes) => { gen++; fill(root, ...nodes); };
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ------------------------------------------------------------ API
@@ -92,7 +91,6 @@ const showLogin = (notice = '') => {
         : '帳號和第一次的密碼由老師發給你。忘記密碼請找老師重設。用學校或家裡共用的電腦時，用完記得按「登出」。' }),
     h('p', { class: 'stu-hint' }, h('a', { id: 'stu-privacy', href: PRIVACY_URL, target: '_blank', rel: 'noopener noreferrer', text: '隱私權政策' })));
     screen(form);
-    setStudentTheme(true);
     user.focus();
 };
 
@@ -196,7 +194,6 @@ const showMain = async (notice = '') => {
         onclick: () => { tab = id; showMain(); },
     }, h('span', { class: 'stu-tab-icon', 'aria-hidden': 'true', text: icon }), h('span', { text: label }))));
     screen(header(), classBar(), notice ? msg(notice, 'ok') : null, body, nav);
-    setStudentTheme(tab === 'growth');
     fill(body, h('p', { class: 'stu-loading', text: '載入中…' }));
     const my = gen;
     const live = () => my === gen;
@@ -238,7 +235,8 @@ const renderGrowth = async (body, get) => {
 };
 
 
-const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'todo', needs: 'todo', unchecked: 'muted', exempt: 'muted' };
+// 顏色和教師端一致：未繳交＝紅、未訂正＝琥珀、愛心＝莓紅（src/art/theme.css）
+const STATE_CLASS = { submitted: 'ok', done: 'ok', missing: 'missing', needs: 'todo', unchecked: 'muted', exempt: 'muted' };
 // v6.4 老師延長時間：還沒到期才顯示
 const extended = (x) => Number.isInteger(x.extendUntil) && x.extendUntil > Date.now();
 const untilText = (ms) => new Intl.DateTimeFormat('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms);
@@ -254,7 +252,7 @@ const heartSection = (hearts) => {
         h('ul', { class: 'stu-heart-list' }, hearts.map(x => h('li', { class: 'stu-heart', dataset: { reason: x.reason } },
             h('span', { class: 'stu-heart-date', text: x.date ? x.date.slice(5).replace('-', '/') : '' }),
             h('strong', { text: x.title }),
-            h('span', { class: `stu-badge stu-badge-todo`, text: `${HEART_REASON[x.reason] || ''}${x.n > 1 ? `・第 ${x.n} 顆` : ''}` })))));
+            h('span', { class: 'stu-badge stu-badge-heart', text: `${HEART_REASON[x.reason] || ''}${x.n > 1 ? `・第 ${x.n} 顆` : ''}` })))));
 };
 const renderHomework = async (body, get) => {
     const d = await get('homework');
@@ -275,8 +273,8 @@ const renderHomework = async (body, get) => {
     const missing = d.homework.filter(x => x.submission === 'missing').length;
     fill(body, h('h2', { text: '我的作業' }),
         needs || missing ? h('div', { class: 'stu-hw-alert', role: 'status' },
-            needs ? h('p', { text: `✎ 你有 ${needs} 項要訂正` }) : null,
-            missing ? h('p', { text: `✗ 你有 ${missing} 項還沒交` }) : null,
+            needs ? h('p', { class: 'stu-todo-needs', text: `✎ 你有 ${needs} 項要訂正` }) : null,
+            missing ? h('p', { class: 'stu-todo-missing', text: `✗ 你有 ${missing} 項還沒交` }) : null,
             h('p', { class: 'stu-sub', text: '交給老師登記後就會消失。' })) : null,
         heartSection(d.homeworkHearts),
         h('p', { class: 'stu-sub', text: '「未登記」是老師還沒登記，不代表沒交。' }),

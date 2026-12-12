@@ -37,7 +37,7 @@ export const parseBackup = (data, { dataVersion, convertV4: conv }) => {
         const arr = (k) => Array.isArray(data[k]) ? data[k] : [];
         return { kind: `v${data.version}`, ...Object.fromEntries(BACKUP_TABLES.map(k => [k, arr(k)])), meta: data.meta || {}, exportedAtLocal: data.exportedAtLocal };
     }
-    throw new Error('檔案格式錯誤，不是班級動力站的備份。');
+    throw new Error('檔案格式錯誤，不是芽芽園（班級動力站）的備份。');
 };
 
 /** 由記憶體狀態組出備份 JSON（state 的鍵與 BACKUP_TABLES 相同，snapshots 例外） */

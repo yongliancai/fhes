@@ -153,7 +153,7 @@ export const initCollectionUI = (app) => {
             has ? h('div', { class: 'col-track', 'aria-label': '成長階段' }, track.map((name, i) => h('span', { class: 'col-step' + (i <= gs.stage ? ' on' : ''), text: name }))) : null,
             has ? h('p', { class: 'muted', text: gs.stage < 3 ? `再累積 ${gs.toNext} XP 進入「${track[gs.stage + 1]}」。照顧夥伴不會消耗分數。` : '🌟 已完成紀錄！' }) : null,
             has ? h('p', { class: 'muted small', text: `${ownerLabel(c, owner)}於 ${app.localDate(g.acquiredAt)} 收藏（${{ xp: `用 ${g.cost} 探索能量解鎖`, teacher: '老師頒發', special: '特殊收藏頒發' }[g.source] || g.source}）${g.note ? `：${g.note}` : ''}` }) : null,
-            !special ? h('p', { class: 'muted small', text: `角色設定：${CONFIRM_LABEL[it.confirm]}・${hasArt(it.id) ? '🎨 AI 生成公仔圖（試作）' : '🎨 原創佔位插畫（待美術定稿）'}` }) : null,
+            !special ? h('p', { class: 'muted small', text: `角色設定：${CONFIRM_LABEL[it.confirm]}・${hasArt(it.id) ? '🎨 AI 公仔圖（已核准）' : '🎨 原創 SVG 插畫（公仔圖尚未上架）'}` }) : null,
             h('div', { class: 'modal-actions wrap' },
                 has ? h('button', { class: 'btn btn-success', text: '👋 互動', onclick: () => react(artBox) }) : null,
                 !has && !special ? h('button', { class: 'btn btn-primary', id: 'col-unlock', disabled: chk?.ok ? null : true, title: chk?.ok ? null : chk?.reason,

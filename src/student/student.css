@@ -1,8 +1,9 @@
-/* v6.2 學生學習中心：手機優先、深色太空主題（與教師端一致），文字對比 ≥ 4.5:1 */
-:root { --bg: #0a1230; --panel: #13204a; --line: #2b3d77; --text: #f2f6ff; --muted: #b9c6e8; --accent: #00e5ff; --ok: #6dffb0; --todo: #ffd23f; --err: #ff8a8a; }
+/* 芽芽園 SproutPark 學生學習中心：手機優先、淺綠白（與教師端一致，共用 src/art/theme.css），文字對比 ≥ 4.5:1。
+ * 未繳交＝紅（--sp-danger）、未訂正＝琥珀（--sp-warn）、愛心＝莓紅（--sp-heart），教師端與學生端同一套。 */
+:root { --bg: var(--sp-bg); --panel: var(--sp-card-bg); --line: var(--sp-border-subtle); --text: var(--sp-text); --muted: var(--sp-text-muted); --accent: var(--sp-brand); --ok: var(--sp-ok); --todo: var(--sp-warn); --err: var(--sp-danger); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: radial-gradient(ellipse at top, #1a2a66, var(--bg) 60%) fixed; color: var(--text); font: 17px/1.55 system-ui, -apple-system, 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.55 var(--sp-font-sans); }
 /* BUG-031：姓名、作業名稱、班級名稱可能是很長、沒有空白的字串；不換行會讓手機頁面變寬（Linux 字型在 390px 就超出） */
 .stu-app { max-width: 720px; margin: 0 auto; padding: 12px 16px 96px; min-height: 100vh; overflow-wrap: anywhere; }
 h1 { font-size: 1.5em; margin: 0.2em 0 0.6em; }
@@ -10,47 +11,54 @@ h2 { font-size: 1.3em; margin: 0.4em 0 0.2em; }
 h3 { font-size: 1.1em; margin: 0 0 0.4em; }
 .stu-sub, .stu-hint, .stu-updated { color: var(--muted); font-size: 0.92em; }
 .stu-loading { color: var(--muted); text-align: center; margin-top: 30vh; }
-.stu-card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 12px 0; }
-.stu-login { display: grid; gap: 8px; margin-top: 8vh; }
+.stu-card { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 16px; margin: 12px 0; }
+.stu-login { display: grid; gap: 8px; margin-top: 8vh; border-radius: var(--sp-radius-xl); padding: 24px 20px; box-shadow: var(--sp-shadow-sm); }
+.stu-login h1 { color: var(--sp-brand); }
 .stu-login label { font-weight: 700; margin-top: 6px; }
-input, select { font: inherit; padding: 12px; border-radius: 10px; border: 2px solid var(--line); background: #0c1738; color: var(--text); width: 100%; }
-select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.stu-btn { font: inherit; font-weight: 700; min-height: 48px; padding: 10px 18px; border-radius: 12px; border: 2px solid var(--line); background: #1b2b5e; color: var(--text); cursor: pointer; }
-.stu-btn-primary { background: linear-gradient(135deg, #00b8d4, #2962ff); border-color: transparent; }
+input, select { font: inherit; padding: 12px; border-radius: var(--sp-radius-sm); border: 1.5px solid var(--sp-border); background: var(--sp-surface); color: var(--text); width: 100%; }
+select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 2px; }
+.stu-btn { font: inherit; font-weight: 700; min-height: 48px; padding: 10px 18px; border-radius: var(--sp-btn-radius); border: 1px solid var(--sp-btn-border); background: var(--sp-btn-bg); color: var(--sp-btn-text); cursor: pointer; }
+.stu-btn:hover:not(:disabled) { background: var(--sp-btn-hover); }
+.stu-btn-primary { background: var(--sp-btn-primary-bg); border-color: var(--sp-btn-primary-bg); color: var(--sp-btn-primary-text); }
+.stu-btn-primary:hover:not(:disabled) { background: var(--sp-btn-primary-hover); }
 .stu-btn:disabled { opacity: 0.55; cursor: progress; }
-.stu-link { font: inherit; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 8px; min-height: 44px; }
+.stu-link { font: inherit; font-weight: 700; background: none; border: 0; color: var(--accent); text-decoration: underline; cursor: pointer; padding: 8px; min-height: 44px; }
 .stu-note { border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
-.stu-note-error { background: rgba(255, 90, 90, 0.16); color: var(--err); }
-.stu-note-warn { background: rgba(255, 210, 63, 0.14); color: var(--todo); }
-.stu-note-ok { background: rgba(109, 255, 176, 0.14); color: var(--ok); }
-.stu-note-info { background: rgba(0, 229, 255, 0.1); color: var(--text); }
+.stu-note-error { background: var(--sp-danger-bg); border: 1px solid var(--sp-danger-border); color: var(--sp-danger); }
+.stu-note-warn { background: var(--sp-warn-bg); border: 1px solid var(--sp-warn-border); color: var(--sp-warn); }
+.stu-note-ok { background: var(--sp-ok-bg); border: 1px solid var(--sp-ok-border); color: var(--sp-ok); }
+.stu-note-info { background: var(--sp-info-bg); border: 1px solid var(--sp-info-border); color: var(--sp-info); }
 .stu-rules { color: var(--muted); margin: 4px 0; padding-left: 1.2em; }
 .stu-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .stu-header-actions { display: flex; gap: 4px; }
-.stu-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: #0b1534; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+.stu-tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--sp-surface); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgba(20, 48, 41, 0.08); padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 .stu-tab { font: inherit; font-size: 0.85em; display: grid; justify-items: center; gap: 2px; padding: 8px 2px; min-height: 60px; background: none; border: 0; color: var(--muted); cursor: pointer; }
-.stu-tab[aria-current="page"] { color: var(--accent); font-weight: 800; }
+.stu-tab[aria-current="page"] { color: var(--sp-brand); background: var(--sp-brand-soft); border-radius: var(--sp-radius-md); font-weight: 800; }
 .stu-tab-icon { font-size: 1.4em; line-height: 1; }
-@media (min-width: 760px) { .stu-tabs { position: static; border: 1px solid var(--line); border-radius: 14px; margin-top: 16px; } .stu-app { padding-bottom: 24px; } }
+@media (min-width: 760px) { .stu-tabs { position: static; border: 1px solid var(--line); border-radius: var(--sp-radius-lg); margin-top: 16px; padding: 4px; box-shadow: var(--sp-shadow-xs); } .stu-app { padding-bottom: 24px; } }
 .stu-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
-.stu-stat { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; justify-items: center; }
-.stu-stat-num { font-size: 2.2em; font-weight: 900; color: var(--accent); line-height: 1.1; }
+.stu-stat { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 14px; display: grid; justify-items: center; }
+.stu-stat-num { font-size: 2.2em; font-weight: 900; color: var(--sp-brand); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stu-todo { color: var(--todo); font-weight: 700; }
+.stu-todo-missing { color: var(--sp-danger); }
+.stu-todo-needs { color: var(--sp-warn); }
+.stu-todo-heart { color: var(--sp-heart); }
 .stu-chips { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; }
-.stu-chip { font: inherit; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 2px solid var(--line); background: none; color: var(--text); cursor: pointer; }
-.stu-chip[aria-pressed="true"] { background: var(--accent); color: #04122e; border-color: var(--accent); font-weight: 800; }
+.stu-chip { font: inherit; min-height: 44px; padding: 6px 16px; border-radius: var(--sp-radius-pill); border: 1.5px solid var(--sp-border-control); background: var(--sp-surface); color: var(--text); cursor: pointer; }
+.stu-chip[aria-pressed="true"] { background: var(--sp-brand); color: var(--sp-brand-text); border-color: var(--sp-brand); font-weight: 800; }
 .stu-hw-list { list-style: none; padding: 0; margin: 0; }
-.stu-hw { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+.stu-hw { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 12px 14px; margin: 10px 0; }
 .stu-hw-title { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .stu-hw-type, .stu-hw-dates { color: var(--muted); font-size: 0.9em; }
 .stu-hw-badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.stu-badge { border-radius: 8px; padding: 2px 10px; font-size: 0.92em; font-weight: 700; border: 1px solid currentColor; }
-.stu-badge-ok { color: var(--ok); }
-.stu-badge-todo { color: var(--todo); }
+.stu-badge { border-radius: var(--sp-radius-sm); padding: 2px 10px; font-size: 0.92em; font-weight: 700; border: 1px solid currentColor; background: var(--sp-surface); }
+.stu-badge-ok { color: var(--sp-ok); background: var(--sp-ok-bg); border-color: var(--sp-ok-border); }
+.stu-badge-todo { color: var(--sp-warn); background: var(--sp-warn-bg); border-color: var(--sp-warn-border); }
+.stu-badge-missing { color: var(--sp-danger); background: var(--sp-danger-bg); border-color: var(--sp-danger-border); }
+.stu-badge-heart { color: var(--sp-heart); background: var(--sp-heart-bg); border-color: var(--sp-heart-border); }
 .stu-badge-muted { color: var(--muted); }
 .stu-hw-empty { color: var(--muted); padding: 16px 0; }
-.stu-scene { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 800 / 360; margin: 10px 0; }
+.stu-scene { position: relative; border-radius: var(--sp-radius-xl); overflow: hidden; border: 3px solid var(--sp-surface); outline: 1px solid var(--sp-border); box-shadow: var(--sp-shadow-sm); aspect-ratio: 800 / 360; margin: 10px 0; }
 .stu-scene svg.scene { display: block; width: 100%; height: 100%; }
 .stu-scene-deco { position: absolute; left: 8px; bottom: 6px; font-size: 1.6em; letter-spacing: 4px; pointer-events: none; }
 .scene-actor { cursor: pointer; outline: none; }
@@ -59,7 +67,7 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 @keyframes actorBob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-4px) scale(1.02, 0.98); } }
 .scene-actor.react .actor-bob { animation: actorJump 0.8s cubic-bezier(.2, .8, .3, 1); }
 @keyframes actorJump { 0% { transform: translateY(0); } 30% { transform: translateY(-22px) rotate(-6deg); } 60% { transform: translateY(0) rotate(4deg); } 100% { transform: translateY(0); } }
-.stu-care-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.stu-care-panel { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 14px; }
 .stu-care-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
 .stu-care-actions .stu-btn { flex: 1 1 140px; }
 .stu-badges { display: flex; gap: 10px; font-size: 1.6em; }
@@ -69,7 +77,7 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 
 /* v6.2 小老師：登記作業 */
 .stu-reg-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
-.stu-reg { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.stu-reg { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 10px 12px; }
 .stu-reg-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .stu-reg-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .stu-reg-btn { min-height: 44px; padding: 6px 4px; font-size: 0.95rem; }
@@ -80,55 +88,28 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--accent); ou
 .stu-classbar label { font-weight: 700; white-space: nowrap; }
 .stu-classbar select { flex: 1 1 auto; min-width: 0; padding: 8px 10px; }
 .stu-class-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
-.stu-class { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.stu-class { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 12px 14px; display: grid; gap: 8px; }
 .stu-class > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stu-class-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stu-class-actions .stu-btn { flex: 1 1 120px; }
 .stu-google { display: grid; gap: 8px; justify-items: center; margin-top: 8px; }
 .stu-or { color: var(--muted); margin: 0; }
 .stu-gsi { display: flex; justify-content: center; min-height: 48px; }
-/* 一般連結（例如隱私權政策）：預設藍色在深色背景上看不清楚 */
-.stu-hint a { color: var(--accent); }
-.stu-hint a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 一般連結（例如隱私權政策）：統一用品牌深綠 */
+.stu-hint a { color: var(--accent); font-weight: 700; }
+.stu-hint a:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 2px; }
 /* v6.4 要訂正／還沒交的提醒、老師延長時間 */
-.stu-hw-alert { background: var(--panel); border: 2px solid var(--todo); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
+.stu-hw-alert { background: var(--sp-warn-bg); border: 2px solid var(--sp-warn-border); border-radius: var(--sp-card-radius); padding: 10px 14px; margin: 10px 0; }
 .stu-hw-alert p { margin: 2px 0; font-weight: 800; color: var(--todo); }
 .stu-hw-alert p.stu-sub { font-weight: 400; color: var(--muted); }
-.stu-badge-paused { color: var(--accent); border-style: dashed; }
+.stu-hw-alert p.stu-todo-missing { color: var(--sp-danger); }
+.stu-hw-alert p.stu-todo-needs { color: var(--sp-warn); }
+.stu-badge-paused { color: var(--sp-info); background: var(--sp-info-bg); border-color: var(--sp-info-border); border-style: dashed; }
 /* 作業愛心（2026-12-11）：本人看得到每顆是哪份作業、哪種原因 */
 .stu-hw-hearts h3 { margin: 0 0 4px; }
 .stu-heart-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .stu-heart { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stu-heart-date { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3em; }
-.stu-brand { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.stu-brand { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; color: var(--sp-brand); }
 .stu-brand-en { font-size: 0.85em; font-weight: 600; color: var(--muted); }
 .stu-brand-sub { color: var(--muted); margin: -6px 0 8px; font-size: 0.95em; font-weight: 600; }
-
-/* 芽芽園 SproutPark 階段 1 樣張範圍：學生端登入頁與「我的成長」（共用 src/art/theme.css） */
-body.sp-student-pilot { background: var(--sp-bg); color: var(--sp-text); font-family: var(--sp-font-sans); }
-body.sp-student-pilot .stu-brand, body.sp-student-pilot .stu-login h1 { color: var(--sp-brand); }
-body.sp-student-pilot .stu-brand-en, body.sp-student-pilot .stu-brand-sub, body.sp-student-pilot .stu-sub,
-body.sp-student-pilot .stu-hint, body.sp-student-pilot .stu-updated, body.sp-student-pilot .stu-loading,
-body.sp-student-pilot .stu-rules, body.sp-student-pilot .stu-or { color: var(--sp-text-muted); }
-body.sp-student-pilot h2, body.sp-student-pilot h3 { color: var(--sp-text); }
-body.sp-student-pilot .stu-card, body.sp-student-pilot .stu-stat { background: var(--sp-card-bg); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); }
-body.sp-student-pilot .stu-login { border-radius: var(--sp-radius-xl); padding: 24px 20px; box-shadow: var(--sp-shadow-sm); }
-body.sp-student-pilot .stu-stat-num { color: var(--sp-brand); font-variant-numeric: tabular-nums; }
-body.sp-student-pilot input, body.sp-student-pilot select { background: var(--sp-surface); border: 1.5px solid var(--sp-border); border-radius: var(--sp-radius-sm); color: var(--sp-text); }
-body.sp-student-pilot input:focus-visible, body.sp-student-pilot select:focus-visible, body.sp-student-pilot button:focus-visible, body.sp-student-pilot .stu-hint a:focus-visible { outline: 3px solid var(--sp-focus); outline-offset: 2px; }
-body.sp-student-pilot .stu-btn { background: var(--sp-btn-bg); border: 1px solid var(--sp-btn-border); border-radius: var(--sp-btn-radius); color: var(--sp-btn-text); }
-body.sp-student-pilot .stu-btn:hover { background: var(--sp-btn-hover); }
-body.sp-student-pilot .stu-btn-primary { background: var(--sp-btn-primary-bg); border-color: var(--sp-btn-primary-bg); color: var(--sp-btn-primary-text); }
-body.sp-student-pilot .stu-btn-primary:hover { background: var(--sp-btn-primary-hover); }
-body.sp-student-pilot .stu-link, body.sp-student-pilot .stu-hint a { color: var(--sp-brand); font-weight: 700; }
-body.sp-student-pilot .stu-note-error { background: var(--sp-danger-bg); border: 1px solid var(--sp-danger-border); color: var(--sp-danger); }
-body.sp-student-pilot .stu-note-warn { background: var(--sp-warn-bg); border: 1px solid var(--sp-warn-border); color: var(--sp-warn); }
-body.sp-student-pilot .stu-note-ok { background: var(--sp-ok-bg); border: 1px solid var(--sp-ok-border); color: var(--sp-ok); }
-body.sp-student-pilot .stu-note-info { background: var(--sp-info-bg); border: 1px solid var(--sp-info-border); color: var(--sp-info); }
-body.sp-student-pilot .stu-todo { color: var(--sp-warn); }
-body.sp-student-pilot .stu-todo-missing { color: var(--sp-danger); }
-body.sp-student-pilot .stu-todo-needs { color: var(--sp-warn); }
-body.sp-student-pilot .stu-todo-heart { color: var(--sp-heart); }
-body.sp-student-pilot .stu-tabs { background: var(--sp-surface); border-color: var(--sp-border-subtle); box-shadow: var(--sp-shadow-xs); }
-body.sp-student-pilot .stu-tab { color: var(--sp-text-muted); }
-body.sp-student-pilot .stu-tab[aria-current="page"] { color: var(--sp-brand); background: var(--sp-brand-soft); border-radius: var(--sp-radius-md); font-weight: 800; }

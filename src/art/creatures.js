@@ -1,5 +1,5 @@
-// 原創參數化 SVG 角色（佔位插畫）。全部由本專案程式碼繪製，不使用任何外部圖檔或既有遊戲角色造型。
-// 正式插畫完成前，UI 一律標示「原創佔位插畫（待美術定稿）」。授權紀錄：docs/ASSET-LICENSES.md
+// 原創參數化 SVG 角色。全部由本專案程式碼繪製，不使用任何外部圖檔或既有遊戲角色造型。
+// 沒有核准的 AI 公仔圖時使用；UI 標示「原創 SVG 插畫（公仔圖尚未上架）」。授權紀錄：docs/ASSET-LICENSES.md
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElementNS(NS, tag);
@@ -301,8 +301,8 @@ export const creatureSVG = (item, { size = 96, silhouette = false, stage = 3, la
     const g = el('g', { transform: `translate(${60 - 60 * scale} ${112 - 112 * scale}) scale(${scale})` }, ...plan(o).filter(Boolean));
     const svg = el('svg', { viewBox: '0 0 120 120', width: size, height: size, role: 'img', 'aria-label': label || (silhouette ? '尚未解鎖的收藏' : item.name), class: 'creature' + (silhouette ? ' silhouette' : '') }, g);
     if (silhouette) {
-        g.querySelectorAll('*').forEach(n => { if (n.getAttribute('fill') && n.getAttribute('fill') !== 'none') n.setAttribute('fill', '#0b1530'); if (n.getAttribute('stroke')) n.setAttribute('stroke', '#0b1530'); });
-        svg.append(el('text', { x: 60, y: 74, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 800, fill: '#7fa8c9' }, '？'));
+        g.querySelectorAll('*').forEach(n => { if (n.getAttribute('fill') && n.getAttribute('fill') !== 'none') n.setAttribute('fill', '#4d6b60'); if (n.getAttribute('stroke')) n.setAttribute('stroke', '#4d6b60'); });
+        svg.append(el('text', { x: 60, y: 74, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 800, fill: '#ffffff' }, '？'));
     } else if (stage >= 3) svg.append(star(104, 16, 9, '#ffd23f'));
     return svg;
 };

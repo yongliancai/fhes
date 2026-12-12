@@ -33,6 +33,9 @@ test('screen measurement waits for a still-running compositor fade before checki
 const screens = [
     ['dashboard', async () => {}],
     ['students', async (p) => { await p.click('.class-card:has(h3:text-is("測試五一班"))'); await p.waitForSelector('#student-grid .student-card'); }],
+    // 批次 C 第二段：小隊、排行榜也在四種尺寸與 axe 範圍內
+    ['groups', async (p) => { await p.click('.nav-tab[data-tab="groups"]'); await p.waitForSelector('#groups-tab.active'); }],
+    ['leaderboard', async (p) => { await p.click('.nav-tab[data-tab="leaderboard"]'); await p.waitForSelector('#leaderboard-list'); }],
     ['homework', async (p) => { await p.click('.nav-tab[data-tab="homework"]'); await p.waitForSelector('#homework-tab .hw-banner'); await p.click('#hw-view-toggle'); }],
     ['collection', async (p) => { await p.click('.nav-tab[data-tab="collection"]'); await p.waitForSelector('#collection-tab .col-grid'); }],
     ['history', async (p) => { await p.click('.nav-tab[data-tab="history"]'); await p.waitForSelector('#history-summary'); }],

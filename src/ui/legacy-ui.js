@@ -94,8 +94,8 @@ export const initLegacyUI = (app) => {
     };
 
     const downloadLegacyBackup = () => {
-        if (source.kind === 'v4') app.downloadFile(`班級動力站_舊資料v4原始備份_${app.stampForFile()}.json`, source.raw);
-        else app.downloadFile(`班級動力站_舊資料備份_${app.stampForFile()}.json`, JSON.stringify(app.buildBackupOf(source.payload)));
+        if (source.kind === 'v4') app.downloadFile(`芽芽園_舊資料v4原始備份_${app.stampForFile()}.json`, source.raw);
+        else app.downloadFile(`芽芽園_舊資料備份_${app.stampForFile()}.json`, JSON.stringify(app.buildBackupOf(source.payload)));
     };
 
     const doImport = async () => {
@@ -105,7 +105,7 @@ export const initLegacyUI = (app) => {
         if (!plan.imported.length) { alert('勾選的班級帳號中都已經有了，沒有匯入任何資料。'); return; }
         if (!confirm(`確定把 ${plan.imported.length} 個班級（${plan.counts.students} 位學生、${plan.counts.events} 筆紀錄）匯入目前登入的帳號？\n會先下載舊資料備份。`)) return;
         downloadLegacyBackup();
-        if (S.classes.length) await app.exportAccountBackup('班級動力站_匯入舊資料前帳號備份');
+        if (S.classes.length) await app.exportAccountBackup('芽芽園_匯入舊資料前帳號備份');
         const puts = Object.fromEntries(Object.entries(plan.puts).filter(([, v]) => v.length));
         await app.dbWrite(puts);
         for (const [t, items] of Object.entries(puts)) S[S_KEY(t)] = S[S_KEY(t)].concat(items);
@@ -122,7 +122,7 @@ export const initLegacyUI = (app) => {
         const dels = planUndoImport({ ...S, dailySnapshots: S.snapshots }, imp.classIds);
         const total = Object.values(dels).reduce((n, a) => n + a.length, 0);
         if (!confirm(`復原匯入：從此帳號移除 ${imp.classIds.length} 個匯入的班級（共 ${total} 筆資料，包含匯入後新增的紀錄）。\n會先下載此帳號的備份；舊資料本身不受影響。確定？`)) return;
-        await app.exportAccountBackup('班級動力站_復原匯入前帳號備份');
+        await app.exportAccountBackup('芽芽園_復原匯入前帳號備份');
         await app.dbWrite({}, Object.fromEntries(Object.entries(dels).filter(([, v]) => v.length)));
         for (const [t, ids] of Object.entries(dels)) { const set = new Set(ids); S[S_KEY(t)] = S[S_KEY(t)].filter(x => !set.has(x.id)); }
         await app.setMeta('legacyImport', null);

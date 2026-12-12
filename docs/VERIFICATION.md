@@ -1,5 +1,13 @@
 # Verification
 
+## Batch C Stage 2 — 芽芽園 SproutPark light green/white site-wide + rename (2026-12-12, branch `feat/batch-c-sproutpark-theme`)
+
+- Unit **PASS**: `npm run verify` **390/390**, zero failed/skipped. No logic, backup format, API or IndexedDB change; `server/` untouched.
+- Browser **PASS**: `npm run test:e2e` **80/80** (Edge, 509.6s), zero failed/skipped. New `e2e/sproutpark-theme.e2e.mjs` (6 tests): no space-theme leftovers on login and on every class tab (external fonts, starfield/scan nodes, `sp-pilot` scope, 🤖, tech fonts, chamfer, old name), body background `#edf3ed`, version label inside 「⚙️ 設定」; axe 0 critical/serious on every teacher tab (students, groups, leaderboard, homework teacher + projection, collection, history) and dialog (class settings, sync, redeem, record start, collection detail, record overlay); homework + overview projection at 1920×1080 with font size m/l/xl: **AAA `color-contrast-enhanced` 0 violations (≥ 7:1)**, no overflow, seat numbers on one line; admin + privacy axe 0 and no overflow at 4 viewports. `responsive-a11y` now also covers groups and leaderboard at all 4 viewports; student desktop axe now also covers 我的作業 and 說明.
+- Found and fixed by the new checks: SP2-001 (class settings inputs without accessible names, pre-existing) and a fading `#notice` toast measured as light text on white (now hidden with `visibility` when dismissed).
+- Screenshots **PASS** (human review): 59 before/after pairs (teacher tabs at 1280/1920/375, dialogs, record overlay, settings/version, two projections, student pages phone + desktop, admin, privacy) outside the repo under `batchC/stage2/`.
+- Real Google/Sheets/student data/production server **NOT_CONFIGURED**; merge and deployment **NOT_APPLICABLE** (Draft PR, awaiting review).
+
 ## Batch C Stage 1 — SproutPark design tokens, pilot screens & projection sample (2026-12-11, branch `feat/batch-c-sproutpark-theme`)
 
 - Unit **PASS**: `npm run verify` **390/390** (syntax, guardrails across 182 files, ESLint across 131 files, unit tests), zero failed/skipped. Shared CSS custom properties extracted from the approved quiet green/white overview into `src/art/theme.css` (served without backend changes under the existing `/src/art/*.css` allow-list), applied in Stage 1 to login/header (renamed 「芽芽園 SproutPark」), overview, teacher personal mode (`#students-tab`), teacher homework tab (`#homework-tab`), homework & dashboard projection modes (`.sp-projection` enlarged text + ≥ 7:1 contrast on light green/white), and student 「我的成長」 + login.

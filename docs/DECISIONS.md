@@ -227,3 +227,11 @@ The app requests only `https://www.googleapis.com/auth/drive.file` (files the ap
 
 ## ADR-023 — Four homework buttons (2026-11-26)
 - 繳交／未繳交／未訂正／已訂正 are combinations of the existing two dimensions (submission × correction); the data format and v6.1/v5.1 compatibility are unchanged. One press writes at most two events (correction 1 ms after submission). 免交, 清除登記 and 不需訂正 remain for the teacher under 「更多」.
+
+## ADR-024 — 芽芽園 SproutPark: one light green/white theme for the whole site (2026-12-12, batch C stage 2)
+- The owner approved the stage 1 samples on 2026-12-12 (colours, radii, semantic colours, projection type size and contrast) and asked for the version label to move into settings. The dark space theme is retired everywhere: teacher app, student learning centre, admin and privacy pages.
+- `src/art/theme.css` (`--sp-*`) is the single source of colour. `index.html` keeps the old variable names (`--cyan`, `--gold`, …) so v6 styles and JS keep working, but maps them to `--sp-*` on `:root, .sp-projection`. Re-declaring them on `.sp-projection` makes projection areas pick up the stronger projection inks automatically.
+- System fonts only; no Google Fonts, starfield canvas, scan lines, chamfered buttons or robot mascot (the praise helper is now 🌱). Student pages keep loading only `/src/(art|student)/*.css` (no `server/` change, works under the `/fhes/` subpath). `privacy.html` copies the same values inline because its CSP forbids external styles.
+- The 2.5D park keeps its dark stage (the world backdrops are designed for it) with a white frame; controls, panel and empty-state hints on the stage are white with dark text. Locked silhouettes are mid grey-green, not near-black.
+- Backup format, API and IndexedDB schema are unchanged. New backup file names start with 「芽芽園_」; older 「班級動力站_」 files still import.
+- Rollback: revert the batch C stage 2 commit; there is no data migration.

@@ -1,4 +1,4 @@
-// 角色圖像來源：有核准的 AI 公仔圖（assets/creatures/*.webp）就用圖片，否則退回原創佔位 SVG。
+// 角色圖像來源：有核准的 AI 公仔圖（assets/creatures/*.webp）就用圖片，否則使用原創 SVG 插畫。
 import { ART_ASSETS } from '../data/art-manifest.js';
 import { creatureSVG } from './creatures.js';
 
@@ -20,7 +20,7 @@ export const stageScale = (id, stage = 3) => {
 
 /**
  * 卡片、詳情、慶祝畫面用的角色圖。特殊收藏用 baseItemId 對應的圖。
- * 回傳 <img>（正式圖）或 <svg>（佔位）。
+ * 回傳 <img>（AI 公仔圖）或 <svg>（原創 SVG 插畫）。
  */
 export const creatureArt = (item, { size = 96, silhouette = false, stage = 3, label = null, artId = null } = {}) => {
     const id = artId || item.baseItemId || item.id;

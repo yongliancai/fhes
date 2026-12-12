@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## SP2-001 — 「⚙️ 班級設定」對話框的輸入框沒有可讀名稱（2026-12-12，批次 C 第二段）
+
+- **DETECT**: 第二段新增的全對話框 axe 檢查（`e2e/sproutpark-theme.e2e.mjs › axe: every teacher tab and dialog…`）在 `#labels-modal` 回報 13 個 critical `label` 違規：扣分原因／消除原因的文字框、兌換品名、四個時段時間框都沒有標籤（之前的 axe 檢查沒有涵蓋這個對話框）。
+- **ROOT_CAUSE**: `labelRow`／`redeemRow` 動態產生的輸入框、`#sess-*` 時間框只靠旁邊的文字或 placeholder，沒有 `<label>` 或 `aria-label`。和改版顏色無關，是既有問題。
+- **FIX**: 加上 `aria-label`（原因名稱、品名、早自修／午休開始與結束時間），刪除鈕加「刪除這個原因／兌換物品」。
+- **PROVE**: 同一支測試修前 13 個違規 → 修後 0；資料格式與儲存邏輯沒有改。
+
 ## PH1-008 — independent minimum and actionable contradictory-device recovery (2026-12-09)
 
 - **DETECT / REPRODUCE**: main `00f38d4` compares peer declarations directly with `TEACHER_APP_VERSION`; substituting a future app version blocks still-compatible v6.2.2/v6.2.3. Contradictory same-rev old receipts set sticky ambiguity, but the only retirement planner refuses them, stranding a lost device; no requested Chinese prompt exists. Synthetic baseline reproduction is retained in `qa-evidence/min-compatible-version/baseline-regressions.log`.
