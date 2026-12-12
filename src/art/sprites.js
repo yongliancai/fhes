@@ -35,5 +35,12 @@ export const creatureArt = (item, { size = 96, silhouette = false, stage = 3, la
     img.draggable = false;
     img.className = 'creature creature-img' + (silhouette ? ' silhouette' : '');
     if (!silhouette) img.style.transform = `scale(${stageScale(id, stage)})`;
+    else {
+        // 剪影：用原圖當遮罩，填上主題的淡灰綠（--sp-silhouette，features.css），與 SVG 備用圖的剪影同色。
+        // 用 CSSOM 設定（不是 style 屬性字串），符合 CSP。
+        const mask = `url("${url}")`;
+        img.style.setProperty('-webkit-mask-image', mask);
+        img.style.setProperty('mask-image', mask);
+    }
     return img;
 };

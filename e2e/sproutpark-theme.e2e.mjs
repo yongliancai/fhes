@@ -3,12 +3,13 @@
 // - 教師端每個分頁與對話框 axe 0 個 critical/serious（一般對比 ≥ 4.5:1）
 // - 兩種投影（作業投影、今日總覽投影）在 1920×1080 與大字級：AAA 對比 ≥ 7:1、不溢出、座號不換行
 // - 管理頁、隱私權頁同一套顏色且 axe 0 違規
+// - 「教師檢視 ↔ 投影」來回切換的回歸測試；未解鎖剪影（AI 公仔圖／SVG 備用圖）同一個淡灰綠
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { VIEWPORTS } from './viewports.mjs';
-import { openApp, teardown, importFile, fixture, shot, overflow, axe, settleScreenTransitions, OUT } from './helpers.mjs';
+import { openApp, teardown, importFile, fixture, shot, overflow, axe, settleScreenTransitions, signIn, OUT, ROOT } from './helpers.mjs';
 import { localDate } from '../src/core/dates.js';
 
 after(teardown);
@@ -165,4 +166,104 @@ test('admin and privacy pages use the same light theme and pass axe', async () =
         assert.deepEqual(await axe(p), [], 'privacy');
         for (const vp of Object.values(VIEWPORTS)) { await p.setViewportSize(vp); assert.deepEqual(await overflow(p), [], `privacy ${vp.width}`); }
     } finally { await priv.close(); }
+});
+
+// 審查建議：「教師檢視 ↔ 投影」來回切換多次，投影色只在投影時套用、切回教師檢視就完全還原（不殘留、不累積）
+test('teacher view ↔ projection toggles back and forth cleanly: projection inks only while projecting, no names, axe/AAA clean after returning', async () => {
+    const app = await openApp({ viewport: VIEWPORTS.laptop });
+    const { page } = app;
+    try {
+        await openClass(page);
+        const names = await page.$$eval('#student-grid .student-card .name-text', els => els.map(e => e.textContent.trim()).filter(Boolean));
+        assert.ok(names.length >= 2, 'synthetic class has named students');
+        const state = () => page.evaluate(() => {
+            const tab = document.getElementById('homework-tab');
+            const cs = getComputedStyle(tab);
+            return { projection: tab.classList.contains('sp-projection'), text: cs.getPropertyValue('--sp-text').trim(), cyan: getComputedStyle(tab).getPropertyValue('--cyan').trim(),
+                pressed: document.getElementById('hw-view-toggle').getAttribute('aria-pressed'), content: tab.innerText };
+        });
+        const PROJ = { projection: true, text: '#102420', pressed: 'false' };
+        const TEACH = { projection: false, text: '#203b36', pressed: 'true' };
+        await page.click('.nav-tab[data-tab="homework"]'); await page.waitForSelector('#homework-tab.sp-projection .hw-seat');
+        const pick = ({ projection, text, pressed }) => ({ projection, text, pressed });
+        const first = await state();
+        assert.deepEqual(pick(first), PROJ, 'homework opens in projection');
+        const projCyan = first.cyan;
+        for (let round = 1; round <= 3; round++) {
+            await page.click('#hw-view-toggle'); await page.waitForSelector('#homework-tab:not(.sp-projection)');
+            const t = await state();
+            assert.deepEqual(pick(t), TEACH, `round ${round}: teacher view`);
+            assert.notEqual(t.cyan, projCyan, `round ${round}: legacy --cyan follows the normal brand in teacher view`);
+            assert.ok(names.some(n => t.content.includes(n)), `round ${round}: teacher view lists names`);
+            await page.click('#hw-view-toggle'); await page.waitForSelector('#homework-tab.sp-projection .hw-seat');
+            const p = await state();
+            assert.deepEqual(pick(p), PROJ, `round ${round}: back to projection`);
+            assert.equal(p.cyan, projCyan, `round ${round}: legacy --cyan follows the projection brand`);
+            assert.deepEqual(names.filter(n => p.content.includes(n)), [], `round ${round}: projection shows no names`);
+        }
+        assert.equal(await page.locator('.sp-projection').count(), 1, 'only the homework tab carries the projection scope');
+        await settle(page);
+        assert.deepEqual(await axe(page, '#homework-tab'), [], 'AA projection after toggling');
+        assert.deepEqual(await enhancedContrast(page, '#homework-tab'), [], 'AAA projection after toggling');
+        await page.click('#hw-view-toggle'); await page.waitForSelector('#homework-tab:not(.sp-projection)'); await settle(page);
+        assert.deepEqual(await axe(page, '#homework-tab'), [], 'AA teacher view after toggling');
+        // 今日總覽投影也來回切換：投影範圍只在投影時存在
+        await page.click('#back-to-dashboard-btn');
+        for (let round = 1; round <= 2; round++) {
+            await page.click('#overview-project'); await page.waitForSelector('.phase-projection.sp-projection');
+            await page.click('#overview-project'); await page.waitForSelector('.phase-projection', { state: 'detached' }).catch(() => {});
+            assert.equal(await page.locator('.sp-projection, .phase-projection').count(), 0, `overview round ${round}: projection scope removed`);
+        }
+        await settle(page);
+        assert.deepEqual(await axe(page, '#teacher-overview'), [], 'AA overview after toggling');
+        assert.deepEqual(app.errors, []);
+    } finally { await app.close(); }
+});
+
+// 主人決定：未解鎖剪影統一淡灰綠（--sp-silhouette）。AI 公仔圖（遮罩填色）與 SVG 備用圖（currentColor）同色、不透明
+test('locked silhouettes: AI art and SVG fallback both render in the --sp-silhouette pale grey-green, opaque, visible on white', async () => {
+    const run = async (svgOnly) => {
+        const app = await openApp({ viewport: VIEWPORTS.laptop });
+        const { page, context } = app;
+        try {
+            if (svgOnly) {
+                // 讓這個分頁拿不到任何 AI 圖，所有角色都退回原創 SVG
+                const src = readFileSync(join(ROOT, 'src', 'data', 'art-manifest.js'), 'utf8');
+                const body = src.replace(/export const ART_ASSETS = Object\.freeze\(\{[\s\S]*?\n\}\);/, 'export const ART_ASSETS = Object.freeze({});');
+                assert.notEqual(body, src);
+                await context.route(/\/src\/data\/art-manifest\.js$/, r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body }));
+                await page.reload(); await signIn(page);
+            }
+            await openClass(page);
+            await page.click('.nav-tab[data-tab="collection"]'); await page.waitForSelector('#collection-tab .col-grid .col-card');
+            const info = await page.evaluate(() => {
+                const token = getComputedStyle(document.documentElement).getPropertyValue('--sp-silhouette').trim();
+                const probe = document.createElement('div'); probe.style.color = token; document.body.append(probe);
+                const rgb = getComputedStyle(probe).color; probe.remove();
+                const els = [...document.querySelectorAll('#collection-tab .col-card:not(.owned) .creature.silhouette')];
+                return { token, rgb, n: els.length, items: els.map(el => {
+                    const cs = getComputedStyle(el);
+                    if (el.tagName.toLowerCase() === 'img') return { kind: 'img', color: cs.backgroundColor, opacity: cs.opacity, filter: cs.filter, mask: (cs.maskImage || cs.webkitMaskImage || '').includes('assets/creatures/') };
+                    const shape = el.querySelector('g [fill]:not([fill="none"])');
+                    return { kind: 'svg', color: getComputedStyle(shape).fill, opacity: cs.opacity, filter: cs.filter, mask: true, q: getComputedStyle(el.querySelector('text')).fill };
+                }) };
+            });
+            assert.equal(info.token, '#7a9587');
+            assert.ok(info.n >= 5, `locked cards: ${info.n}`);
+            for (const it of info.items) {
+                assert.equal(it.kind, svgOnly ? 'svg' : 'img');
+                assert.deepEqual({ color: it.color, opacity: it.opacity, filter: it.filter, mask: it.mask }, { color: info.rgb, opacity: '1', filter: 'none', mask: true }, JSON.stringify(it));
+                if (it.q) assert.equal(it.q, 'rgb(255, 255, 255)');
+            }
+            await dialogOpen(page);
+            const detail = await page.locator('#col-detail-modal .creature.silhouette').evaluate(el => el.tagName.toLowerCase() === 'img' ? getComputedStyle(el).backgroundColor : getComputedStyle(el.querySelector('g [fill]:not([fill="none"])')).fill);
+            assert.equal(detail, info.rgb, 'detail modal silhouette uses the same colour');
+            assert.deepEqual(await axe(page, '#col-detail-modal'), []);
+            await shot(page, `sp2-silhouette-${svgOnly ? 'svg' : 'ai'}`);
+            assert.deepEqual(app.errors, []);
+        } finally { await app.close(); }
+    };
+    const dialogOpen = async (page) => { await page.locator('#collection-tab .col-card:not(.owned)').first().click(); await page.waitForSelector('#col-detail-modal.visible'); await settle(page); };
+    await run(false);
+    await run(true);
 });

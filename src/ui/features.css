@@ -222,7 +222,15 @@ body:has(.phase-projection) #fx-layer, body:has(.phase-projection) #confetti-con
 .col-tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
 /* 稀有度標籤：淺色底＋深字（--sp-text，對比 ≥ 10:1），顏色只當邊框與底色提示 */
 .rarity { display: inline-block; padding: 1px 8px; border-radius: var(--sp-radius-pill); font-size: 0.8em; font-weight: 800; color: var(--sp-text); background: color-mix(in srgb, var(--rc) 20%, #ffffff); border: 1.5px solid var(--rc); }
-.creature.silhouette { opacity: 0.85; }
+/* 未解鎖剪影：AI 公仔圖與 SVG 備用圖都是同一個淡灰綠實色（--sp-silhouette），不透明，白底上看得出輪廓 */
+svg.creature.silhouette { color: var(--sp-silhouette); }
+img.creature-img.silhouette {
+    background-color: var(--sp-silhouette);
+    object-position: -99999px 0;          /* 原圖的像素移到框外；只留下用原圖當遮罩的實色 */
+    -webkit-mask-size: contain; mask-size: contain;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-position: center; mask-position: center;
+}
 .col-detail-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 10px; }
 .col-detail-art { display: flex; justify-content: center; padding: 10px; border-radius: 16px; background: radial-gradient(circle, var(--sp-surface-tint), transparent 70%); }
 .col-fact { font-size: 1.05em; line-height: 1.6; }

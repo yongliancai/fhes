@@ -301,7 +301,7 @@ export const creatureSVG = (item, { size = 96, silhouette = false, stage = 3, la
     const g = el('g', { transform: `translate(${60 - 60 * scale} ${112 - 112 * scale}) scale(${scale})` }, ...plan(o).filter(Boolean));
     const svg = el('svg', { viewBox: '0 0 120 120', width: size, height: size, role: 'img', 'aria-label': label || (silhouette ? '尚未解鎖的收藏' : item.name), class: 'creature' + (silhouette ? ' silhouette' : '') }, g);
     if (silhouette) {
-        g.querySelectorAll('*').forEach(n => { if (n.getAttribute('fill') && n.getAttribute('fill') !== 'none') n.setAttribute('fill', '#4d6b60'); if (n.getAttribute('stroke')) n.setAttribute('stroke', '#4d6b60'); });
+        g.querySelectorAll('*').forEach(n => { if (n.getAttribute('fill') && n.getAttribute('fill') !== 'none') n.setAttribute('fill', 'currentColor'); if (n.getAttribute('stroke')) n.setAttribute('stroke', 'currentColor'); });
         svg.append(el('text', { x: 60, y: 74, 'text-anchor': 'middle', 'font-size': 34, 'font-weight': 800, fill: '#ffffff' }, '？'));
     } else if (stage >= 3) svg.append(star(104, 16, 9, '#ffd23f'));
     return svg;

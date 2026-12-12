@@ -53,6 +53,9 @@
     /* ---------- 5. 焦點外框（Accessibility Focus） ---------- */
     --sp-focus: #985310;              /* 焦點外框（白底 5.73:1） */
 
+    /* ---------- 5b. 圖鑑剪影（Collection Silhouette） ---------- */
+    --sp-silhouette: #7a9587;         /* 未解鎖剪影：淡灰綠，AI 公仔圖與 SVG 備用圖共用（白底 3.24:1、卡片淺綠底 3.0:1，非文字圖形 ≥ 3:1；白色「？」在上面 3.24:1） */
+
     /* ---------- 6. 字體（Typography） ---------- */
     --sp-font-sans: system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
     --sp-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;

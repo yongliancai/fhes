@@ -81,8 +81,6 @@
 
 /* 圖鑑卡片上的正式角色圖 */
 img.creature-img { object-fit: contain; display: block; transform-origin: 50% 100%; }
-/* 未收藏剪影：淺色卡片上改用中灰綠剪影（與白底對比約 4:1，非文字圖形 ≥ 3:1），不再是近黑色 */
-img.creature-img.silhouette { filter: brightness(0) invert(0.3) sepia(0.25) hue-rotate(80deg); opacity: 0.75; }
 
 /* 減少動態：角色停在原地，保留選取與縮放 */
 html.reduce-motion .zoo-actor .actor-bob, html.reduce-motion .zoo-fx, html.reduce-motion .zoo-ring { animation: none !important; }
