@@ -26,3 +26,35 @@ export const hashString = (s) => {
 };
 
 export const entityHash = (entity) => hashString(stableStringify(entity));
+
+/**
+ * 內容雜湊快取：結果必定與 entityHash 相同，只是省掉「內容沒變」時的重算。
+ * 程式裡有些地方會直接改寫既有物件（例如標記 undone），所以不能只看物件參考；每次都逐欄核對上次的內容：
+ *   - 基本型別欄位用 === 比對；物件／陣列欄位重新序列化後比對（巢狀改寫也抓得到）
+ *   - 鍵的數量、順序或任何值不同 → 重新計算
+ * key 用「資料表|id」，重新讀取 IndexedDB 或雲端產生的新物件也能沿用。
+ */
+export const createHashCache = () => {
+    const cache = new Map();
+    const isObj = (v) => v !== null && typeof v === 'object';
+    const hash = (key, entity) => {
+        if (!isObj(entity) || Array.isArray(entity)) return entityHash(entity);
+        const hit = cache.get(key);
+        if (hit) {
+            let i = 0, same = true;
+            for (const k in entity) {   // 資料都是純物件（IndexedDB／JSON）；不建立鍵陣列，命中時最省
+                const v = entity[k];
+                if (hit.keys[i] !== k || (isObj(v) ? !hit.nested[i] || hit.values[i] !== stableStringify(v) : hit.nested[i] || hit.values[i] !== v)) { same = false; break; }
+                i++;
+            }
+            if (same && i === hit.keys.length) return hit.hash;
+        }
+        const keys = Object.keys(entity);
+        const nested = keys.map(k => isObj(entity[k]));
+        const values = keys.map((k, i) => nested[i] ? stableStringify(entity[k]) : entity[k]);
+        const result = entityHash(entity);
+        cache.set(key, { keys, values, nested, hash: result });
+        return result;
+    };
+    return { hash, clear: () => cache.clear() };
+};

@@ -846,7 +846,7 @@
         let STUDENT = null;   // v6.2 學生系統（STUDENT_API_BASE 沒設定時不出現）
         let DASHBOARD = null;
         /** 任何資料變動後呼叫：排程雲端同步（沒設定雲端就什麼都不做） */
-        const afterDataChange = () => { SYNC?.schedule(); STUDENT?.markDirty(); queueMicrotask(() => DASHBOARD?.render()); };
+        const afterDataChange = () => { SYNC?.schedule(); STUDENT?.markDirty(); queueMicrotask(() => DASHBOARD?.refresh()); };
         const eventById = new Map();
         const totals = new Map();       // studentId -> { score:可用加分, earned:累計獲得, heart }
         const groupTotals = new Map();  // `${classId}|${group}` -> score
@@ -978,7 +978,7 @@
         let currentClassId = null;
         let currentTab = 'students';
         const getCurrentClass = () => classById(currentClassId);
-        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); document.body.classList.toggle('dashboard-mode', name === 'dashboard'); };
+        const switchScreen = (name) => { Object.values(screens).forEach(s => s.classList.remove('active')); screens[name].classList.add('active'); document.body.classList.toggle('dashboard-mode', name === 'dashboard'); if (name === 'dashboard') DASHBOARD?.shown(); };
         const switchTab = (tab) => {
             if (tab !== currentTab && currentTab === 'homework') HW.reset();   // 離開作業分頁 → 回到投影安全模式
             currentTab = tab;

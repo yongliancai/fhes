@@ -46,8 +46,20 @@ export const sumXp = (ledger, since = 0) => {
     return { group, cls };
 };
 
+/** 同一份帳本會被查詢數十次（每張收藏卡都要算），依擁有者分組一次；帳本每次由 xpLedger 新建、不會就地修改 */
+const ownerIndexes = new WeakMap();
+const ownerIndex = (ledger) => {
+    let index = ownerIndexes.get(ledger);
+    if (!index) {
+        index = new Map();
+        for (const x of ledger) { const k = `${x.scope}|${x.key}`; const list = index.get(k); if (list) list.push(x); else index.set(k, [x]); }
+        ownerIndexes.set(ledger, index);
+    }
+    return index;
+};
+
 /** 某個擁有者（小組或全班）在 since 之後獲得的 XP */
-export const xpOf = (ledger, scope, key, since = 0) => ledger.reduce((n, x) => n + (x.scope === scope && x.key === key && x.ts >= since ? x.delta : 0), 0);
+export const xpOf = (ledger, scope, key, since = 0) => (ownerIndex(ledger).get(`${scope}|${key}`) || []).reduce((n, x) => n + (x.ts >= since ? x.delta : 0), 0);
 
 /** 全班里程碑（公共棲地裝飾 / 班級紀念物），由全班 XP 解鎖；預設值可由老師調整 */
 export const DEFAULT_CLASS_MILESTONES = Object.freeze([

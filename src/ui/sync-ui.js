@@ -1,7 +1,7 @@
 // 雲端同步 UI：Google 帳號連線、試算表建立／指定、狀態、排程與重試、衝突處理。
 // 取代 v5 的 Firebase 設定畫面。舊的 Firebase 遠端資料不會被讀取、修改或刪除。
 import { h, makeModal, fill } from './dom.js';
-import { entityHash } from '../core/ids.js';
+import { entityHash, createHashCache } from '../core/ids.js';
 import { scoreRevisionView, planRevisionResolution } from '../core/score-revisions.js';
 import { observeDeviceVersions, deviceVersionStatus, assertDeviceVersions, planDeviceRetirement, planContradictionRetirement, contradictionEvidence } from '../core/device-versions.js';
 import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engine.js';
@@ -25,6 +25,7 @@ export const initSyncUI = (app) => {
     let identity = null; let clientId = '';
     let stopped = false;      // 登出／切換帳號後：不再同步任何東西（A 帳號的佇列絕不送到 B）
     let syncState = new Map();
+    const hashCache = createHashCache();   // 只放記憶體；登出時清除
     let timer = null; let running = false; let again = false; let attempt = 0;
     let cadence = null; let lockPending = false;
     /** 老師對衝突的選擇先排隊：若剛好有背景同步在跑，下一輪一定會套用（BUG-005） */
@@ -138,7 +139,7 @@ export const initSyncUI = (app) => {
         const scopedLocal = { ...local, observeDeviceVersions: async rows => {
             if (cfg().spreadsheetId === c.spreadsheetId) await saveCfg({ versionGate: observeDeviceVersions(cfg().versionGate, rows, c.spreadsheetId) });
         } };
-        engine = createSyncEngine({ local: scopedLocal, remote, deviceId: app.deviceId(), tables: SYNC_TABLES });
+        engine = createSyncEngine({ local: scopedLocal, remote, deviceId: app.deviceId(), tables: SYNC_TABLES, hashCache });
     };
     const runUnlocked = async ({ resolutions = [], manual = false, daily = false } = {}) => {
         if (stopped) return null;
@@ -477,12 +478,12 @@ export const initSyncUI = (app) => {
         /** 登出／切換帳號：停止排程、撤銷記憶體中的 token、不再送出任何資料 */
         async stop() {
             stopped = true; clearTimeout(timer); clearInterval(cadence); queuedResolutions.clear();
-            const a = auth; auth = null; engine = null;
+            const a = auth; auth = null; engine = null; hashCache.clear();
             renderBanner();
             await a?.disconnect().catch(() => {});
         },
         /** 待同步筆數；尚未指定試算表（只存本機）時回傳 null：不是「待同步」，而是根本沒有雲端（BUG-012） */
-        pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES })).pending(),
+        pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES, hashCache })).pending(),
         versionStatus,
         async assertCompatibleForPublish() {
             const latest = await app.readVersionMeta?.();

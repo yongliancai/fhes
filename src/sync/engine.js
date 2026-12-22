@@ -11,7 +11,7 @@
 //   - 刪除寫成墓碑（deleted=1，資料保留）
 //   - 冪等：append 回應遺失但實際成功 → 下次讀到同 id 同內容 → 視為一致，不會重複新增
 //   - 雲端確認寫入成功前，不把資料標成「已同步」
-import { entityHash } from '../core/ids.js';
+import { entityHash, createHashCache } from '../core/ids.js';
 import { RETIRED_DEVICE_PREFIX } from '../core/device-versions.js';
 import { scoreRevisionView } from '../core/score-revisions.js';
 import { SYNC_TABLES, toRow } from './schema.js';
@@ -66,16 +66,24 @@ export const dedupeRows = (rows) => {
 /**
  * local：{ list(table), apply(table, puts, deleteIds, expectedHashes), getState(), setState(entries), getConflicts(), setConflicts(list) }
  * remote：{ ensureSchema(tables), readAll(tables), readRows(table, rowNumbers), append(table, rows), update(table, [{row, values}]) }
+ * hashCache：可跨引擎重建沿用（每次同步都會重建引擎）；結果與 entityHash 相同
  */
-export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now(), tables = SYNC_TABLES }) => {
+export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now(), tables = SYNC_TABLES, hashCache = createHashCache() }) => {
+    const cachedHash = (k, entity) => entity == null ? null : hashCache.hash(k, entity);
+    /** syncState 依資料表分組一次，不必每張表都掃過全部狀態 */
+    const stateByTable = (state) => {
+        const out = new Map(tables.map(cfg => [cfg.table, []]));
+        for (const [k, st] of state) { const i = k.indexOf('|'); out.get(k.slice(0, i))?.push([k.slice(i + 1), st]); }
+        return out;
+    };
     /** 本機待上傳筆數（不連網也能算） */
     const pending = async () => {
-        const state = await local.getState(); let n = 0;
+        const state = await local.getState(); const grouped = stateByTable(state); let n = 0;
         for (const cfg of tables) {
             const items = await local.list(cfg.table);
             const ids = new Set();
-            for (const e of items) { ids.add(String(e.id)); const st = state.get(key(cfg.table, e.id)); if (!st || st.hash !== entityHash(e)) n++; }
-            for (const [k, st] of state) if (k.startsWith(cfg.table + '|') && st.hash !== null && !ids.has(k.slice(cfg.table.length + 1))) n++;
+            for (const e of items) { ids.add(String(e.id)); const k = key(cfg.table, e.id); const st = state.get(k); if (!st || st.hash !== cachedHash(k, e)) n++; }
+            for (const [id, st] of grouped.get(cfg.table)) if (st.hash !== null && !ids.has(id)) n++;
         }
         return n;
     };
@@ -97,7 +105,7 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
         const versionRows = declarations.filter(r => r.rev === latest.get(r.id).rev).map(r => ({ id: r.id, name: r.entity?.name || '', appVersion: r.entity?.id === r.id ? r.entity?.appVersion : null, rev: r.rev, sourceDevice: r.device, at: r.updatedAt, lastSyncAt: r.entity?.lastSyncAt || null, deleted: r.deleted }));
         // Persist old-version evidence even if a later table/write fails.
         await local.observeDeviceVersions?.(versionRows);
-        const state = await local.getState();
+        const state = await local.getState(); const grouped = stateByTable(state);
         const conflicts = [];
         const skippedKeys = new Set();
         const prevConflicts = new Map((await local.getConflicts()).map(c => [c.key, c]));
@@ -115,15 +123,15 @@ export const createSyncEngine = ({ local, remote, deviceId, now = () => Date.now
             const items = await local.list(cfg.table);
             const localById = new Map(items.map(e => [String(e.id), e]));
             const ids = new Set([...localById.keys(), ...remoteById.keys()]);
-            for (const [k] of state) if (k.startsWith(cfg.table + '|')) ids.add(k.slice(cfg.table.length + 1));
+            for (const [id] of grouped.get(cfg.table)) ids.add(id);
 
             const puts = [], dels = [], expected = new Map(), stateAfterPull = [];
             const appends = [], updates = [];
             for (const id of ids) {
                 if (bad.has(id)) continue;                         // 雲端該列損壞：不碰，回報給老師
                 const k = key(cfg.table, id);
-                const L = localById.get(id) ?? null; const lh = hashOrNull(L);
-                const R = remoteById.get(id) ?? null; const rh = R ? (R.deleted ? null : entityHash(R.entity)) : undefined;
+                const L = localById.get(id) ?? null; const lh = cachedHash(k, L);
+                const R = remoteById.get(id) ?? null; const rh = R ? (R.deleted ? null : R.entity == null ? entityHash(R.entity) : cachedHash(k, R.entity)) : undefined;
                 const st = state.get(k);
                 const pull = () => {
                     if (rh === null || rh === undefined) { if (L) { dels.push(id); expected.set(id, lh); } }

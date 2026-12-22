@@ -8,7 +8,10 @@ export const initTeacherDashboard = app => {
     let selected = null;
     let projection = false;
     const btn = (text, onclick, extra = {}) => h('button', { class: 'btn btn-secondary', text, onclick, ...extra });
+    const isActive = () => root.closest('.app-screen').classList.contains('active');
+    let stale = false;
     const render = () => {
+        stale = false;
         const classes = app.aliveClasses();
         const cls = classes.find(c => c.id === selected) || classes.find(c => c.id === app.S.meta.recentClassId) || classes[0];
         selected = cls?.id || null;
@@ -27,7 +30,8 @@ export const initTeacherDashboard = app => {
         if (!cls) { fill(root, top, h('div', { class: 'phase-card' }, h('h3', { text: '尚未建立班級' }), h('p', { text: '先建立班級，或從備份與 Google 雲端載入。' }), btn('建立班級', app.addClass), btn('管理與備份', app.manage))); return; }
         const students = app.studentsOf(cls.id);
         const events = app.S.events.filter(e => e.classId === cls.id);
-        const today = events.filter(e => e.date === app.localDate() && isCounted(e) && (!e.undoOf || (e.correction && e.correction.to !== 0)) && !e.undone && !e.revoked && e.kind === 'score');
+        const todayDate = app.localDate();   // 只算一次：每筆都呼叫會重跑 Intl 日期格式化
+        const today = events.filter(e => e.date === todayDate && isCounted(e) && (!e.undoOf || (e.correction && e.correction.to !== 0)) && !e.undone && !e.revoked && e.kind === 'score');
         const pending = events.filter(e => e.status === 'pending' && !e.undone).length;
         const assignments = app.S.hwAssignments.filter(a => a.classId === cls.id && !a.archived);
         const follow = followUpLists(projectRecords(app.S.hwEvents.filter(e => e.classId === cls.id), assignments), assignments, students.map(s => s.id));
@@ -46,5 +50,9 @@ export const initTeacherDashboard = app => {
             h('nav', { class: 'phase-links phase-private', 'aria-label': '老師常用入口' }, btn(`作業與待處理（${homework}）`, () => go('homework')), btn(`秩序待確認（${pending}）`, () => app.pending(cls.id)), btn('排名與紀錄', () => go('history')), btn('圖鑑與園區', () => go('collection')), btn('管理與備份', app.manage)),
             students.length ? null : h('div', { class: 'phase-private' }, btn('新增學生／貼上名單', () => go('students'))));
     };
-    return { render, select: id => { selected = id; } };
+    return { render,
+        /** 資料變動：總覽沒有顯示時只記下來，切回總覽時再畫 */
+        refresh: () => { if (isActive()) render(); else stale = true; },
+        shown: () => { if (stale) render(); },
+        select: id => { selected = id; } };
 };
