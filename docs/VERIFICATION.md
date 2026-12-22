@@ -12,7 +12,7 @@
 | Alone, pair 1 | 1,856 → 185 | 552 → 33 | 3,044 → 2,014 |
 | Alone, pair 2 | 1,367 → 357 | 219 → 92 | 3,101 → 1,795 |
 
-- Page open: **no measurable change**. Separate runs looked slower after the change (about 1,000 → 1,700), but alternating old/new reloads gave 1,739 → 1,688 median and 985 → 967 best. Re-reading IndexedDB before each sync is deliberately unchanged (cross-tab safety), so that part is not faster.
+- Page open **NOT_VERIFIED**: the cause of the difference is unconfirmed; it needs to be measured again on an old laptop (差異原因未確認，需要在舊筆電再量一次). Both separate pairs were slower after the change (median about 1,000 → 1,700 ms after sign-in); alternating old/new reloads showed no slowdown (1,739 → 1,688 median, 985 → 967 best). Re-reading IndexedDB before each sync is deliberately unchanged (cross-tab safety), so that part is not faster.
 - Real old laptop, classroom network, real Google **NOT_VERIFIED**; merge and deployment **NOT_APPLICABLE** (owner approval needed).
 
 ## Batch C Stage 2 — 芽芽園 SproutPark light green/white site-wide + rename (2026-12-12, branch `feat/batch-c-sproutpark-theme`)
