@@ -36,7 +36,7 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .stu-tab[aria-current="page"] { color: var(--sp-brand); background: var(--sp-brand-soft); border-radius: var(--sp-radius-md); font-weight: 800; }
 .stu-tab-icon { font-size: 1.4em; line-height: 1; }
 @media (min-width: 760px) { .stu-tabs { position: static; border: 1px solid var(--line); border-radius: var(--sp-radius-lg); margin-top: 16px; padding: 4px; box-shadow: var(--sp-shadow-xs); } .stu-app { padding-bottom: 24px; } }
-.stu-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
+.stu-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; margin: 12px 0; }
 .stu-stat { background: var(--panel); border: 1px solid var(--sp-card-border); border-radius: var(--sp-card-radius); box-shadow: var(--sp-card-shadow); padding: 14px; display: grid; justify-items: center; }
 .stu-stat-num { font-size: 2.2em; font-weight: 900; color: var(--sp-brand); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .stu-todo { color: var(--todo); font-weight: 700; }
@@ -113,3 +113,7 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .stu-brand { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; color: var(--sp-brand); }
 .stu-brand-en { font-size: 0.85em; font-weight: 600; color: var(--muted); }
 .stu-brand-sub { color: var(--muted); margin: -6px 0 8px; font-size: 0.95em; font-weight: 600; }
+/* 個人收藏（批次 D）：只有本人看得到 */
+.stu-mine-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.stu-mine-item { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
+.stu-mine-item svg { width: 84px; height: 84px; }

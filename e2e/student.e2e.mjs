@@ -217,7 +217,7 @@ test('teacher: connect, issue accounts (shown once), publish; student: first log
     const setCookie = (await (await pwResponse).allHeaders())['set-cookie'] || '';
     await S.page.waitForSelector('.stu-stats');
     assert.equal(await S.page.textContent('h2'), '1號，你好！');
-    assert.deepEqual(await S.page.$$eval('.stu-stat-num', n => n.map(x => x.textContent)), ['0', '0']);
+    assert.deepEqual(await S.page.$$eval('.stu-stat-num', n => n.map(x => x.textContent)), ['0', '0', '0']);
     // 瀏覽器裡沒有任何資料：只有 HttpOnly Cookie（JS 讀不到）
     const storage = await S.page.evaluate(async () => ({ ls: localStorage.length, ss: sessionStorage.length, ck: document.cookie, idb: (await indexedDB.databases?.())?.length || 0 }));
     assert.deepEqual(storage, { ls: 0, ss: 0, ck: '', idb: 0 });
@@ -275,6 +275,38 @@ test('批次 A: a student sees their own homework hearts — how many, which hom
     await S.context.close();
 });
 
+test('批次 D: a student sees the two accounts and only their own collection', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const seeded = await seedViaApi(A, (fx) => {
+        const g = (sid, itemId, cost) => ({ id: `g|cls-a|student|${sid}|${itemId}`, classId: 'cls-a', ownerType: 'student', ownerId: sid, itemId, special: false, source: 'points', cost, note: '', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
+        fx.events.push({ ...fx.events[0], id: 'e-pc', delta: 30, ts: fx.events[0].ts + 1 });
+        fx.grants.push(g('cls-a-s1', 'land-01', 10), g('cls-a-s1', 'ocean-06', 20), g('cls-a-s2', 'sky-01', 5));
+        return fx;
+    }, { name: '合成收藏班', account: { sub: '100000000000000000019', email: 'teacher.pc@example.test', name: '合成收藏老師' } });
+    const acc = seeded.accounts.get('cls-a-s1');
+    const S = await openStudent(A);
+    try {
+    await studentLogin(S.page, acc.username, acc.initialPassword);
+    await changePassword(S.page, acc.initialPassword, 'Pet-River-2026');
+    await S.page.waitForSelector('.stu-mine');
+    assert.deepEqual([await S.page.textContent('[data-account="gift"]'), await S.page.textContent('[data-account="collection"]')], ['33', '5'], 'gift −2, collection −30');
+    assert.deepEqual(await S.page.$$eval('.stu-mine-item', n => n.map(x => x.dataset.item)), ['land-01', 'ocean-06']);
+    assert.ok(await S.page.$$eval('.stu-mine-item strong', n => n.every(x => x.textContent.trim())));
+    assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+    // 圖真的載入（嚴格 CSP 之下）
+    assert.deepEqual(await S.page.$$eval('.stu-mine-item image', async n => Promise.all(n.map(async el => { const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return im.naturalWidth > 0; }))), [true, true]);
+    await S.snap('batchD-student-collection');
+    assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), []);
+    } finally { await S.context.close(); }
+    const X = await openStudent(A, { bypassCSP: true });          // axe 要注入腳本，只有這個 context 略過 CSP
+    try {
+        await studentLogin(X.page, acc.username, 'Pet-River-2026');
+        await X.page.waitForSelector('.stu-mine');
+        assert.deepEqual(await axe(X.page), []);
+    } finally { await X.context.close(); }
+});
+
 test('student zoo: care is decided by the server (3 per day), names with HTML stay text, CSP holds, mobile layout fits', async () => {
     const { url } = await setup();
     const A = await startApi(url.replace(/\/$/, ''));
@@ -286,7 +318,7 @@ test('student zoo: care is decided by the server (3 per day), names with HTML st
     await changePassword(S.page, acc.initialPassword, 'Star-River-2026');
     await S.page.waitForSelector('.stu-stats');
     assert.equal(await S.page.textContent('h2'), `${evil}，你好！`, 'name rendered as text');
-    assert.deepEqual(await S.page.$$eval('.stu-stat-num', n => n.map(x => x.textContent)), ['3', '5']);
+    assert.deepEqual(await S.page.$$eval('.stu-stat-num', n => n.map(x => x.textContent)), ['3', '5', '5']);
     // BUG-031：很長、沒有空白的姓名不能把手機頁面撐寬（CI 的 Linux 字型在 390px 就超出；這裡用 320px 在每個平台都抓得到）
     assert.deepEqual(await overflow(S.page), [], 'growth page fits at 390px');
     await S.page.setViewportSize({ width: 320, height: 700 });

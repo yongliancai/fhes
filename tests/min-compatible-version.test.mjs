@@ -16,7 +16,7 @@ test('minimum is v6.2.3 (batch A homework-heart rule): future app accepts minimu
     assert.equal(versions.MIN_COMPATIBLE_VERSION, 'v6.2.3');
     const code = readFileSync(new URL('../src/core/device-versions.js', import.meta.url), 'utf8')
         .replace("from './ids.js'", `from '${new URL('../src/core/ids.js', import.meta.url).href}'`)
-        .replace("TEACHER_APP_VERSION = 'v6.2.3'", "TEACHER_APP_VERSION = 'v6.9.0'");
+        .replace("TEACHER_APP_VERSION = 'v6.2.4'", "TEACHER_APP_VERSION = 'v6.9.0'");
     const future = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
     assert.equal(future.TEACHER_APP_VERSION, 'v6.9.0');
     const old = future.observeDeviceVersions(null, [row()], sheet);

@@ -1044,7 +1044,7 @@
             const t = getTotal(s.id); const lvl = getLevelInfo(t.earned);
             const setNum = (sel, v) => { const el = card.querySelector(sel); el.querySelector('.val').textContent = v; el.dataset.len = Math.min(4, Math.max(2, String(v).length)); };
             setNum('.score-num', t.score); setNum('.heart-num', t.heart);
-            card.querySelector('.score-num').title = `⭐ 可用 ${t.score} 分（累計獲得 ${t.earned} 分）`;
+            card.querySelector('.score-num').title = `⭐ 禮物帳戶可用 ${t.score} 分（累計獲得 ${t.earned} 分）；收藏帳戶請看「圖鑑 → 個人」`;
             card.querySelector('.xp-fill').style.width = `${lvl.progress}%`;
             card.querySelector('.lv-chip').textContent = `LV${lvl.level}`;
             card.querySelectorAll('.badge-icon').forEach(b => b.classList.toggle('earned', t.earned >= Number(b.dataset.min)));
@@ -1368,7 +1368,7 @@
                 label: it.name, small: `${it.cost} 分`, value: { name: it.name, cost: it.cost },
                 disabled: it.cost > avail, title: it.cost > avail ? `可用加分不足（還差 ${it.cost - avail} 分）` : '',
             }));
-            const res = await pickReason({ title: `🎁 ${s.name} 兌換`, sub: `可用 ⭐ ${avail} 分`, reasons: items, okClass: 'btn-redeem', other: { max: avail } });
+            const res = await pickReason({ title: `🎁 ${s.name} 兌換`, sub: `禮物帳戶可用 ⭐ ${avail} 分（不影響收藏帳戶）`, reasons: items, okClass: 'btn-redeem', other: { max: avail } });
             if (!res) return;
             if (res.cost > getTotal(sid).score) { alert('可用加分不足，無法兌換。'); return; }
             await changeStudent(sid, 'score', -res.cost, `兌換：${res.name}`, { redeem: true });
@@ -2274,6 +2274,29 @@
             openSyncDetails: () => SYNC.openModal(),
             playSound: (n) => Sound.play(n), confetti: (emojis, n) => spawnConfetti(emojis, n), reducedMotion,
             setMeta,
+            /**
+             * 個人收藏的扣分／頒發／撤銷：在同一筆 IndexedDB 交易內重讀分數、收藏與班級設定再寫入，
+             * 兩個分頁同時兌換也不會用同一筆分數換兩次。build 丟出錯誤＝整筆取消，什麼都不寫。
+             */
+            grantTransaction: async (classId, build) => {
+                const tx = idb.transaction(['classes', 'students', 'events', 'grants'], 'readwrite');
+                const done = txDone(tx);
+                let grant;
+                try {
+                    const [c, students, events, grants] = await Promise.all([reqP(tx.objectStore('classes').get(classId)), ...['students', 'events', 'grants'].map(t => reqP(tx.objectStore(t).getAll()))]);
+                    grant = build({ c, students, events, grants });
+                    tx.objectStore('grants').put(grant);
+                    await done;
+                } catch (err) {
+                    try { tx.abort(); } catch { /* 已經結束 */ }
+                    await done.catch(() => {});
+                    throw err;
+                }
+                const i = S.grants.findIndex(g => g.id === grant.id);
+                if (i >= 0) S.grants[i] = grant; else S.grants.push(grant);
+                afterDataChange();
+                return grant;
+            },
             /** 小老師登記收取後寫入（事件 id 固定；已經有的略過） */
             addHomeworkEvents: async (events) => {
                 const have = new Set(S.hwEvents.map(e => e.id));

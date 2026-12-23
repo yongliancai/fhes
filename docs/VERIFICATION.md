@@ -1,5 +1,11 @@
 # Verification
 
+## Batch D — personal collections and two accounts (2026-12-23, branch `feat/batch-d-personal-collection`)
+
+- Unit **PASS**: `npm run verify` **409/409**. New `tests/accounts.test.mjs` (14 tests): both accounts gain every point and are spent separately; deductions, corrections and withdrawals; **start date `null` and set, including later corrections of earlier points**; prices; reveal order; revoke; growth; unknown accessory ids; class totals; no rewrite of old class rows; v6 backup round trip; projection and server privacy (own data only, old projections valid).
+- Browser **PASS**: all e2e files **86/86** (Edge, four files at a time, not `npm run test:e2e`). New: `e2e/personal-collection.e2e.mjs` (old-format backup, purchase, gift, price change, two tabs with the same 15 points → one purchase, revoke, reload, phone/tablet width, axe) and a student-page test in `e2e/student.e2e.mjs`. Screenshots `test-results/batchD-*.png` (synthetic data).
+- Pending: the default start date (owner's decision). Real Google/Sheets/student data/production server **NOT_CONFIGURED**; merge/deployment **NOT_APPLICABLE**.
+
 ## Teacher-side performance — repeated full-table work removed (2026-12-22, branch `perf/teacher-dashboard`)
 
 - Unit **PASS**: `npm run verify` **395/395**. New `tests/perf-invariants.test.mjs` (5 tests): cached hashes equal `entityHash` after in-place and nested mutations; `pending()` equals the original algorithm over 150 random steps; `sync()` with and without the cache gives identical sheets, local data, state and statistics including conflicts; `xpOf` equals a full scan; `scoreRevisionView` equals the frozen original (`tests/helpers/score-revision-reference.mjs`) on 200 random valid/broken/resolved chains. A one-off run of the real `33a733e` engine against the new one was also identical (15 seeds).
