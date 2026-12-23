@@ -1043,7 +1043,8 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const group = g ? JSON.parse(g.data) : null;
         return json(reply, 200, {
             published: true, className: c.name, publishedAt: c.published_at,
-            me: { name: me.name, seat: me.seat, score: me.score },
+            // 個人收藏只給本人；舊投影沒有這個欄位 → null
+            me: { name: me.name, seat: me.seat, score: me.score, personalCollection: me.personalCollection ?? null },
             group: group ? { groupId: group.groupId, name: group.name, xp: group.xp, animals: group.animals.length } : null,
             homeworkSummary: {
                 total: me.homework.length,

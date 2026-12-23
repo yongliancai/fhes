@@ -44,6 +44,14 @@ components:
         name: { type: string, description: "nameMode=seat 時為「N號」" }
         groupId: { type: [integer, "null"] }
         score: { type: object, additionalProperties: false, properties: { score: { type: integer }, earned: { type: integer } }, description: 不含愛心 }
+        personalCollection:
+          type: object
+          additionalProperties: false
+          description: "選填（v6.2.4 起）；只回給學生本人。圖鑑收藏只有 itemId 與 stage；特殊收藏另有 name、rarity、baseItemId"
+          required: [balance, items]
+          properties:
+            balance: { type: integer, description: 收藏帳戶餘額，可能是負數 }
+            items: { type: array, maxItems: 200, items: { type: object, additionalProperties: false, required: [itemId, stage], properties: { itemId: { type: string }, stage: { type: integer, minimum: 0, maximum: 3 }, name: { type: string }, rarity: { enum: [common, rare, epic, legendary] }, baseItemId: { type: [string, "null"] } } } }
         homework: { type: array, maxItems: 120, items: { $ref: "#/components/schemas/Homework" } }
     Animal:
       type: object
@@ -257,7 +265,7 @@ paths:
   /api/student/classes/{memberId}/dashboard:
     get: { security: [{ studentCookie: [] }], summary: "多班級（v3）：與 /api/student/dashboard 相同，但指定班級", description: "memberId 必須是登入者自己、仍然有效的成員資格，否則一律 404（不透露是否存在）。同樣的 /classes/{memberId}/ 前綴也適用於 homework、zoo、care、helper、helper/register，內容與對應的舊路徑相同。", parameters: [{ name: memberId, in: path, required: true, schema: { type: string, pattern: "^s_[A-Za-z0-9_-]{8,64}$" } }], responses: { "200": { description: 同舊路徑 }, "404": { description: 不是你的班級 } } }
   /api/student/dashboard:
-    get: { security: [{ studentCookie: [] }], summary: "我的成長（舊路徑：只有一個有效班級時可用）", responses: { "200": { description: "{ published, className, publishedAt, me: {name, seat, score}, group: {groupId, name, xp, animals}, homeworkSummary }" }, "403": { description: 需要先改密碼 }, "404": { description: "no_class：沒有任何有效班級" }, "409": { description: "choose_class：在好幾個班級，請改用 /api/student/classes/{memberId}/…（舊路徑 homework、zoo、care、helper 也一樣）" } } }
+    get: { security: [{ studentCookie: [] }], summary: "我的成長（舊路徑：只有一個有效班級時可用）", responses: { "200": { description: "{ published, className, publishedAt, me: {name, seat, score, personalCollection}, group: {groupId, name, xp, animals}, homeworkSummary }" }, "403": { description: 需要先改密碼 }, "404": { description: "no_class：沒有任何有效班級" }, "409": { description: "choose_class：在好幾個班級，請改用 /api/student/classes/{memberId}/…（舊路徑 homework、zoo、care、helper 也一樣）" } } }
   /api/student/homework:
     get: { security: [{ studentCookie: [] }], summary: 我的作業（最近 60 天）, responses: { "200": { description: "{ published, publishedAt, homework: Homework[] }" } } }
   /api/student/zoo:

@@ -4,6 +4,7 @@
 //   - 分數只計已確認的紀錄（computeTotals）；不發布老師手動加的愛心。
 //   - 例外（主人 2026-12-11 定案）：作業自動愛心發布給「本人」看（homeworkHearts：哪份作業、未繳交／未訂正、日期）；
 //     後端只回給學生本人，小老師與小組都看不到。舊投影沒有這個欄位也合法（向下相容）。
+//   - 個人收藏（批次 D，2026-12-23）：personalCollection（收藏帳戶餘額、收藏）只給本人；可選欄位，舊投影沒有也合法。
 //   - 作業「繳交」與「訂正」分開；unchecked ≠ missing、submitted ≠ done（projectRecords）。
 //   - 小組 XP、成長階段沿用 xpLedger／growthStage；照顧值不在這裡，也不會影響這裡的任何數字。
 import { computeTotals } from './score.js';
@@ -11,6 +12,7 @@ import { projectRecords, getRecord, typeName, SUBMISSION, CORRECTION } from './h
 import { extensionWindows, EXTEND_FIELD } from './hw-extend.js';
 import { xpLedger, xpOf, groupKey } from './xp.js';
 import { activeGrants, growthStage } from './collection.js';
+import { accountBook } from './accounts.js';
 import { addDays } from './dates.js';
 import { homeworkHeartItems } from './hw-hearts.js';
 import { stableStringify } from './ids.js';
@@ -18,7 +20,7 @@ import { catalogById, WORLDS, RARITIES } from '../data/catalog.js';
 
 export const PROJECTION_SCHEMA = 1;
 export const HOMEWORK_WINDOW_DAYS = 60;
-export const LIMITS = Object.freeze({ students: 80, groups: 20, homework: 120, hearts: 200, animals: 120, text: 60, title: 80 });
+export const LIMITS = Object.freeze({ students: 80, groups: 20, homework: 120, hearts: 200, animals: 120, personalItems: 200, text: 60, title: 80 });
 export const NAME_MODES = Object.freeze(['name', 'seat']);
 
 const groupName = (g) => `第 ${g} 小隊`;
@@ -56,7 +58,16 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
         heartsBy.get(it.studentId).push({ assignmentId: it.assignmentId, title: clip(a ? (a.title ? `${typeName(cls, a.typeId)} ${a.title}` : typeName(cls, a.typeId)) : '作業', LIMITS.title), reason: it.reason, date: it.date, n: it.n });
     }
     const specials = new Map(mine(data.specialItems).map(s => [s.id, s]));
+    const book = accountBook({ c: cls, events, grants: mine(data.grants) });
     const groupCount = Math.min(Number(cls.groupCount) || 0, LIMITS.groups);
+
+    // 圖鑑收藏只送 ID 與成長階段（名稱、稀有度學生頁自己查圖鑑）；認不得的收藏物（之後版本的配件）不發布
+    const personalItems = (sid) => activeGrants(mine(data.grants), cls.id, 'student', sid).flatMap(gr => {
+        const stage = growthStage({ book, grant: gr }).stage;
+        if (!gr.special) return catalogById.has(gr.itemId) ? [{ itemId: gr.itemId, stage }] : [];
+        const sp = specials.get(gr.itemId);
+        return sp ? [{ itemId: String(sp.id), stage, name: clip(sp.name, LIMITS.text), rarity: sp.rarity, baseItemId: catalogById.has(sp.baseItemId) ? sp.baseItemId : null }] : [];
+    }).slice(0, LIMITS.personalItems);
 
     const studentDtos = students.slice(0, LIMITS.students).map(s => {
         const t = totals.get(s.id) || { score: 0, earned: 0 };
@@ -76,6 +87,7 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
                 };
             }),
             homeworkHearts: (heartsBy.get(String(s.id)) || []).slice(0, LIMITS.hearts),
+            personalCollection: { balance: book.collection(s.id).available, items: personalItems(s.id) },
         };
     });
 
@@ -108,6 +120,21 @@ const isInt = (v) => Number.isInteger(v);
 const onlyKeys = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).every(k => keys.includes(k));
 const RARITY_IDS = RARITIES.map(r => r.id);
 const WORLD_IDS = WORLDS.map(w => w.id);
+
+/** personalCollection 是 2026-12-23 新增的可選欄位 */
+const validatePersonal = (pc, at, err) => {
+    if (!onlyKeys(pc, ['balance', 'items']) || !isInt(pc.balance) || !Array.isArray(pc.items) || pc.items.length > LIMITS.personalItems) { err.push(at); return; }
+    const seen = new Set();
+    pc.items.forEach((x, j) => {
+        const xat = `${at}.items[${j}]`;
+        if (!onlyKeys(x, ['itemId', 'stage', 'name', 'rarity', 'baseItemId'])) { err.push(xat); return; }
+        if (!isStr(x.itemId, 64) || !x.itemId || seen.has(x.itemId)) err.push(`${xat}.itemId`);
+        seen.add(x.itemId);
+        if (!isInt(x.stage) || x.stage < 0 || x.stage > 3) err.push(`${xat}.stage`);
+        if (catalogById.has(x.itemId)) { if (Object.keys(x).length !== 2) err.push(`${xat} 圖鑑收藏只能有 ID 與成長階段`); return; }
+        if (!isStr(x.name, LIMITS.text) || !RARITY_IDS.includes(x.rarity) || !(x.baseItemId === null || catalogById.has(x.baseItemId))) err.push(xat);
+    });
+};
 
 /** 回傳錯誤字串陣列；空陣列 = 合法 */
 export const validateProjection = (p) => {
@@ -144,7 +171,7 @@ export const validateProjection = (p) => {
     const ids = new Set();
     p.students.forEach((s, i) => {
         const at = `students[${i}]`;
-        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework', 'homeworkHearts'])) { err.push(at); return; }
+        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework', 'homeworkHearts', 'personalCollection'])) { err.push(at); return; }
         if (!isStr(s.studentId, 64) || !s.studentId || ids.has(s.studentId)) err.push(`${at}.studentId`);
         ids.add(s.studentId);
         if (s.seat !== null && !isInt(s.seat)) err.push(`${at}.seat`);
@@ -164,6 +191,7 @@ export const validateProjection = (p) => {
                 if (!isInt(x.n) || x.n < 1) err.push(`${xat}.n`);
             });
         }
+        if (s.personalCollection !== undefined) validatePersonal(s.personalCollection, `${at}.personalCollection`, err);
         if (!Array.isArray(s.homework) || s.homework.length > LIMITS.homework) { err.push(`${at}.homework`); return; }
         s.homework.forEach((h, j) => {
             const hat = `${at}.homework[${j}]`;

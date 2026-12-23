@@ -18,6 +18,7 @@
 | `src/core/homework.js` | core | homework types, assignments, event projection (DAG heads → conflicts), batch/undo, statistics, follow-up lists |
 | `src/core/xp.js` | core | XP ledger derived from score events (`xpv`, `xpGroup`) + `xpEvents`; class milestones |
 | `src/core/collection.js` | core | unlock rules (sequential/free, energy), deterministic grants, revoke, growth stages, special items, tags |
+| `src/core/accounts.js` | core | batch D: per-student gift and collection accounts derived from score events and personal grants; start-date parameter; class totals per account |
 | `src/data/catalog.js` | data | 6 worlds × 12 base items (stable ids `land-01`…), rarities, confirmation status, fact cards, art specs |
 | `src/art/creatures.js` | art | original parametric SVG characters (placeholder art), silhouettes, growth-size |
 | `src/art/scenes.js` | art | six habitat scenes, class-milestone decorations, actor slots |
@@ -68,9 +69,10 @@ In-memory `S` mirrors the stores; totals are recomputed from events.
 ## Collection / XP data
 - Score events created from v6 carry `xpv: 1` and `xpGroup` (the student's group at event time). XP is derived, never stored: student +N → `xpGroup` +N and class +N; group +N → that group +N once and class +N; penalties, negative scores, redemptions, pending/rejected and undone/revoked events give 0.
 - `xpEvents`: `{ id, classId, scope: class|group, scopeId, delta, reason, source: manual|hw-bonus, sourceId, ts, voided }`.
-- `grants`: `{ id: g|classId|ownerType|ownerId|itemId, ownerType: group|class, itemId, special, source: xp|teacher|special, cost, note, acquiredAt, revoked, revokeNote }`.
+- `grants`: `{ id: g|classId|ownerType|ownerId|itemId, ownerType: student|group|class, itemId, special, source: xp|points|teacher|special, cost, note, acquiredAt, revoked, revokeNote }`.
 - `specialItems`: `{ id: sp-…, classId, name, rarity, tagIds[≤2], baseItemId, note }`.
-- Class settings: `collection { mode, costs, periodStart }`, `groupWorlds { [group]: worldId }`, `collectionTags [{ id, name, builtin, active }]`.
+- Personal collections (batch D, ADR-032): `ownerType: student`, paid with `source: points` from the collection account. Balances are never stored (`accountBook()`); purchases go through `app.grantTransaction`, which re-reads events, grants and prices inside one IndexedDB transaction. Unknown item ids (later accessories) are charged but neither shown nor published.
+- Class settings: `collection { mode, costs, periodStart, personal?: { costs, since? } }`, `groupWorlds { [group]: worldId }`, `collectionTags [{ id, name, builtin, active }]`.
 
 ## Cloud sync (replaces Firebase)
 - HomeworkTypes and Groups are embedded in the Classes row (`data` JSON + readable `hwTypes` column); HomeworkRecords are represented by the immutable HomeworkEvents log (current state is recomputed). This keeps one source of truth per fact.

@@ -22,6 +22,7 @@ Bugs: DETECT → REPRODUCE → ROOT_CAUSE → FIX → PREVENT → PROVE → RECO
 
 ## System invariants (do not change without explicit user approval)
 - Score: only `confirmed` events count; pending/rejected never count; hearts never drop below 0 at any step (effective-time order); redemption lowers spendable score but never lifetime `earned`; group totals are independent of student totals.
+- Personal accounts (ADR-032): every point counts once in the gift account (= spendable score) and once in the collection account; gifts and collectibles are each paid from their own account; deductions lower both; balances are derived, never stored; a student's collection is visible only to that student in the student system.
 - History is append-only in spirit: undo/revoke write reverse events; originals are kept and marked.
 - Homework: submission (`unchecked/missing/submitted/exempt`) and correction (`ungraded/needs/done/none`) are separate dimensions. `unchecked ≠ missing`; `submitted ≠ corrected`. State is projected from immutable `hwEvents`. Homework never changes score/XP automatically.
 - Projection/class display must never show individual negative records (missing homework, hearts when hidden). A student's own homework hearts are visible only on that student's own pages (2026-12-11).
