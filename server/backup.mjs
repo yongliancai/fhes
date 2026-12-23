@@ -19,7 +19,13 @@ import { fileURLToPath } from 'node:url';
 
 const MAGIC = Buffer.from('FHESBK1\n');           // 8 bytes：格式與版本
 const IV_LEN = 12; const TAG_LEN = 16;
-export const BACKUP_RE = /^fhes-student-\d{8}-\d{6}\.db\.enc$/;
+/** 兩個程式各自的備份檔名；老師端用 FHES_BACKUP_PREFIX=fhes-teacher（資料夾與金鑰也要分開） */
+export const BACKUP_PREFIXES = Object.freeze(['fhes-student', 'fhes-teacher']);
+export const backupRe = (prefix) => {
+    if (!BACKUP_PREFIXES.includes(prefix)) throw new Error(`FHES_BACKUP_PREFIX 只能是 ${BACKUP_PREFIXES.join(' 或 ')}`);
+    return new RegExp(`^${prefix}-\\d{8}-\\d{6}\\.db\\.enc$`);
+};
+export const BACKUP_RE = backupRe('fhes-student');
 
 export const readKey = (file) => {
     const hex = readFileSync(file, 'utf8').trim();
@@ -61,9 +67,10 @@ export const checkDb = (file) => {
     } finally { db.close(); }
 };
 
-export const backup = async ({ dbPath, dir, key, keepDays = 30, now = new Date() }) => {
+export const backup = async ({ dbPath, dir, key, keepDays = 30, now = new Date(), prefix = 'fhes-student' }) => {
+    backupRe(prefix);
     mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const name = `fhes-student-${stamp(now)}.db.enc`;
+    const name = `${prefix}-${stamp(now)}.db.enc`;
     const tmp = join(dir, `.tmp-${randomBytes(6).toString('hex')}.db`);
     const src = new Database(dbPath, { readonly: true, fileMustExist: true });
     try { await src.backup(tmp); } finally { src.close(); }
@@ -76,7 +83,7 @@ export const backup = async ({ dbPath, dir, key, keepDays = 30, now = new Date()
         writeFileSync(`${out}.part`, encrypt(readFileSync(tmp), key), { mode: 0o600 });
         renameSync(`${out}.part`, out);
         try { chmodSync(out, 0o600); } catch { /* Windows 不支援 */ }
-        const removed = prune({ dir, keepDays, now });
+        const removed = prune({ dir, keepDays, now, prefix });
         return { file: out, removed, accounts: check.accounts };
     } finally { removeWithSidecars(tmp); }
 };
@@ -84,8 +91,9 @@ export const backup = async ({ dbPath, dir, key, keepDays = 30, now = new Date()
 const removeWithSidecars = (f) => { for (const x of [f, `${f}-wal`, `${f}-shm`, `${f}-journal`]) if (existsSync(x)) unlinkSync(x); };
 
 /** 刪除超過保留天數的備份（只刪符合命名規則的檔案；至少保留最新的 3 份） */
-export const prune = ({ dir, keepDays = 30, now = new Date() }) => {
-    const files = readdirSync(dir).filter(f => BACKUP_RE.test(f)).sort();
+export const prune = ({ dir, keepDays = 30, now = new Date(), prefix = 'fhes-student' }) => {
+    const re = backupRe(prefix);
+    const files = readdirSync(dir).filter(f => re.test(f)).sort();
     const cutoff = now.getTime() - keepDays * 86400_000;
     const removable = files.slice(0, Math.max(0, files.length - 3)).filter(f => statSync(join(dir, f)).mtimeMs < cutoff);
     removable.forEach(f => unlinkSync(join(dir, f)));
@@ -121,7 +129,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             writeFileSync(a, randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
             console.log(`已產生金鑰檔：${a}。請另外保存一份到安全的地方（例如學校的密碼保管系統）；遺失就無法還原備份。`);
         } else if (cmd === 'backup') {
-            const r = await backup({ dbPath: need('FHES_DB_PATH'), dir: need('FHES_BACKUP_DIR'), key: readKey(need('FHES_BACKUP_KEY_FILE')), keepDays: Number(env.FHES_BACKUP_KEEP_DAYS || 30) });
+            const r = await backup({ dbPath: need('FHES_DB_PATH'), dir: need('FHES_BACKUP_DIR'), key: readKey(need('FHES_BACKUP_KEY_FILE')), keepDays: Number(env.FHES_BACKUP_KEEP_DAYS || 30), prefix: env.FHES_BACKUP_PREFIX || 'fhes-student' });
             console.log(`備份完成：${basename(r.file)}（班級成員資格 ${r.accounts} 筆）；刪除過期備份 ${r.removed.length} 份`);
         } else if (cmd === 'verify') {
             const r = verify({ file: a, key: readKey(need('FHES_BACKUP_KEY_FILE')), tmpDir: dirname(resolve(a)) });

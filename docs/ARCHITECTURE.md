@@ -94,6 +94,12 @@ Third review (2026-12-09): correction editing requires a complete event ledger a
 
 See `docs/STUDENT-SYSTEM.md` (architecture, permission matrix, data flow), `docs/STUDENT-THREAT-MODEL.md`, ADR-015…020. The teacher app stays the source of truth; the server stores only projections, student accounts (Argon2id), sessions (hashed) and care events. Local demo: `npm run student:dev`.
 
+## Teacher store (stage 1, not wired into the app; ADR-031)
+- `server/teacher/`: `main.mjs` (entry, refuses a key in the environment), `app.mjs` (API under `/api/store/`), `db.mjs` (own SQLite file), `crypto.mjs` (row encryption, locked until the key is typed in), `unlock-channel.mjs`, `admin.mjs` (keygen, unlock, list counts, suspend; no way to read content).
+- `src/sync/host-adapter.js`: API client, engine adapter, name-removing wrapper. `src/core/teacher-store.js`: table list, limits and name rules shared by both sides.
+- Settings: `FHES_TEACHER_DB_PATH`, `FHES_TEACHER_UNLOCK_PATH`, `FHES_TEACHER_STORE_ALLOW` (full emails), `FHES_TEACHER_ORIGINS`, `FHES_IP_SALT`, `FHES_TRUST_PROXY`. Backups: `server/backup.mjs` with `FHES_BACKUP_PREFIX=fhes-teacher` and its own folder and key.
+- Tests: `tests/teacher-store-server.test.mjs`, `tests/teacher-store-sync.test.mjs` (`tests/helpers/teacher-store-harness.mjs`).
+
 ## Tests
 - `tests/*.test.mjs` — Node built-in runner, imports production modules directly; synthetic fixtures in `tests/fixtures/` (v4/v5/v5.1 backups with hand-checked expected totals).
 - `e2e/*.e2e.mjs` — playwright-core + system browser against `scripts/serve.mjs`. Every test signs in through `tests/helpers/fake-google.mjs` (fake GIS that really RS256-signs ID tokens with a per-run key, JWKS and userinfo routes); `e2e/auth.e2e.mjs` covers the gate, invalid tokens, isolation, sessions and token leaks.

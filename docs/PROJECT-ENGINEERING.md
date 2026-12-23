@@ -5,6 +5,7 @@ Single source of truth for AI-assisted development (Claude Code, Codex, ChatGPT 
 - Approved (2026-11-24, user): P2–P6 on the isolated branch `chore/code-factory-p0-p2` / Draft PR #1, using synthetic data and isolated test environments only.
 - Approved (2026-11-25, user): required Google sign-in (方案 A) with per-account data isolation, on the same branch / Draft PR #1. Simulated Google services and synthetic accounts only; no real Google Cloud resources, no hosting/backend deployment.
 - Approved (2026-11-25, user): v6.2 student system P0–P6 on the isolated worktree branch `feat/v6.2-student`, local/test environments and synthetic data only; commits, pushing that branch and a Draft PR are allowed. Not approved: VPS access or changes, production database/domain, PM2/nginx/CloudPanel, real students, production Sheets, paid services, Firebase, merge to `main`, deployment (`docs/STUDENT-DEPLOY-TODO.md`).
+- Approved (2026-12-23, owner via coordinator): teacher store stage 1 (ADR-031) on `feat/teacher-store-stage1` — local development with synthetic data, push and PR. Not approved: merge, deployment, host access, real student data, production Google.
 - Forbidden until separately approved: merge to `main`; publishing/deploying (GitHub Pages included); auto-merge/auto-deploy; touching real student data; reading, changing or deleting remote Firebase/Firestore data; creating real Google Cloud/OAuth/Sheets resources; sharing credentials; expanding access.
 
 ## Default process

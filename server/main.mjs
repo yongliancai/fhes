@@ -2,28 +2,12 @@
 // 設定全部來自環境變數；缺少必要設定就拒絕啟動。Google 公開金鑰一律從 Google 取得，沒有任何略過驗證的開關。
 import { buildApp } from './src/app.mjs';
 import { openDb } from './src/db.mjs';
+import { googleJwks, GOOGLE_JWKS_URL } from './src/google-jwks.mjs';
 import { GOOGLE_CLIENT_ID } from '../src/config.js';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
-export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
-
-/** Google JWKS 快取：依 Cache-Control max-age；找不到 kid 時強制重抓（至少間隔 60 秒） */
-export const googleJwks = (fetchFn = fetch) => {
-    let cache = null; let until = 0; let lastForced = 0;
-    return async (force = false) => {
-        const t = Date.now();
-        if (cache && !force && t < until) return cache;
-        if (cache && force && t - lastForced < 60_000) return cache;
-        if (force) lastForced = t;
-        const r = await fetchFn(GOOGLE_JWKS_URL);
-        if (!r.ok) throw new Error('無法取得 Google 公開金鑰');
-        cache = await r.json();
-        const m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
-        until = t + Math.min(Number(m?.[1] || 3600), 86400) * 1000;
-        return cache;
-    };
-};
+export { googleJwks, GOOGLE_JWKS_URL };
 
 const list = (v) => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
