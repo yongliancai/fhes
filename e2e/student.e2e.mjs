@@ -307,6 +307,37 @@ test('批次 D: a student sees the two accounts and only their own collection', 
     } finally { await X.context.close(); }
 });
 
+test('批次 D: with an old server the teacher still publishes, sees the notice, and it disappears after the server is updated', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const t = await openApp({ studentApi: A.url, account: { sub: '100000000000000000029', email: 'teacher.old@example.test', name: '合成舊主機老師' } });
+    const { page } = t; let old = true; const puts = [];
+    try {
+        // 舊後端的回應：學生多了不認得的欄位 → 400，明細只有 students[N]；其他請求交給真的 API
+        await t.context.route('**/projection', async (route) => {
+            const req = route.request(); if (req.method() !== 'PUT') return route.fallback();
+            const has = req.postDataJSON().projection.students.map(s => 'personalCollection' in s); puts.push(has.some(Boolean));
+            if (!old || !has.some(Boolean)) return route.fallback();
+            return route.fulfill({ status: 400, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(url).origin }, body: JSON.stringify({ error: 'invalid_projection', message: '發布的資料格式不正確', details: has.map((_, i) => `students[${i}]`) }) });
+        });
+        await createClass(page, '合成舊主機班', 2);
+        await page.click('#student-system-btn');
+        await page.waitForSelector('#student-status[data-status="ok"]', { timeout: 10000 });
+        await page.click('#stu-publish');
+        await page.waitForSelector('#stu-personal-hidden');
+        assert.match(await page.textContent('#stu-personal-hidden'), /學生端主機尚未更新，個人收藏暫不顯示/);
+        assert.match(await page.textContent('#stu-published-at'), /上次發布：\d/);
+        assert.equal(await page.textContent('#student-msg'), '', 'not shown as a failure');
+        assert.deepEqual(puts, [true, false]);
+        await page.locator('#stu-personal-hidden').scrollIntoViewIfNeeded(); await shot(page, 'batchD-teacher-old-server');
+        old = false;
+        await page.click('#stu-publish');
+        await page.waitForSelector('#stu-personal-hidden', { state: 'detached' });
+        assert.deepEqual(puts, [true, false, true]);
+        assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+});
+
 test('student zoo: care is decided by the server (3 per day), names with HTML stay text, CSP holds, mobile layout fits', async () => {
     const { url } = await setup();
     const A = await startApi(url.replace(/\/$/, ''));

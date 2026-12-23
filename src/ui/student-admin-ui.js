@@ -26,6 +26,8 @@ const META_INBOX = 'studentInbox';           // S.meta.studentInbox = { [classId
 const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 無痕視窗 */ } };
 
+const PERSONAL_HIDDEN = '學生端主機尚未更新，個人收藏暫不顯示';
+
 /**
  * @param {{ app, base: string, handoff?: {credential, nonce}, fetchFn?: typeof fetch }} opts
  * @returns {{ markDirty(): void, api, ready: Promise<void> }}
@@ -96,9 +98,11 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
             await link(cls);
             if (!skipPull) { try { await pull(cls); } catch { /* 收取失敗不擋發布；下次再收 */ } }   // 先收小老師的登記，發布的資料才會包含它們
             const r = await api.publish(classData(cls), { today: app.localDate(), nameMode: nameModeOf(cls), overrideVersion, inboxSeq: inboxOf()[cls.id] ?? 0 });
-            state.published.set(cls.id, { at: r.publishedAt, version: r.version, students: r.projection.students.length });
+            const newlyHidden = r.personalHidden && !state.published.get(cls.id)?.personalHidden;
+            state.published.set(cls.id, { at: r.publishedAt, version: r.version, students: r.projection.students.length, personalHidden: r.personalHidden });
             state.dirty.delete(cls.id); state.stale = null;
-            if (!quiet) app.notify(r.unchanged ? '學生系統的資料已經是最新的' : `已發布到學生系統（${r.projection.students.length} 位學生）`);
+            if (r.personalHidden) { if (!quiet || newlyHidden) app.notify(`已發布到學生系統。${PERSONAL_HIDDEN}`, 6000); }      // 自動發布只在第一次提醒，畫面上的提示會一直留著
+            else if (!quiet) app.notify(r.unchanged ? '學生系統的資料已經是最新的' : `已發布到學生系統（${r.projection.students.length} 位學生）`);
             return true;
         } catch (e) {
             state.publishError = e.message || '發布失敗';
@@ -308,6 +312,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
                             try { await link(cls); const n = await pull(cls); if (!n) app.notify('沒有新的小老師登記'); render(); } catch (e) { say(e.message, 'error'); }
                         } }),
                         state.dirty.has(cls.id) ? h('span', { class: 'warn-text', text: '資料有變更，尚未發布' }) : null),
+                    p?.personalHidden ? h('p', { id: 'stu-personal-hidden', class: 'warn-box', role: 'status', text: `${PERSONAL_HIDDEN}。分數、作業與小組資料已正常發布；主機更新後請再按一次「發布到學生系統」。` }) : null,
                     state.stale?.classId === cls.id ? h('div', { class: 'warn-box' },
                         h('p', { text: '學生系統上有另一台裝置發布的較新版本。如果這台的資料才是正確的，可以用這台的資料覆蓋。' }),
                         h('button', { class: 'btn btn-secondary', type: 'button', text: '以這台的資料覆蓋', onclick: () => publish(cls, { overrideVersion: state.stale.currentVersion + 1 }) })) : null,
@@ -326,7 +331,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
     const summary = classId => {
         const p = state.published.get(classId);
         if (state.status !== 'ok') return `學生系統：${state.message || '尚未連線'}；與試算表同步分開。`;
-        return `學生系統發布：${p ? fmt(p.at) : '本次尚未發布／需到學生系統確認'}${state.dirty.has(classId) ? '，資料有變更，待發布' : ''}。試算表同步不會改變發布狀態。`;
+        return `學生系統發布：${p ? fmt(p.at) : '本次尚未發布／需到學生系統確認'}${state.dirty.has(classId) ? '，資料有變更，待發布' : ''}${p?.personalHidden ? `。${PERSONAL_HIDDEN}` : ''}。試算表同步不會改變發布狀態。`;
     };
     return { markDirty, api, ready, firstPull, publish, pull, pullAll, summary };
 };
