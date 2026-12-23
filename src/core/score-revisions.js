@@ -2,7 +2,7 @@
 // copies; stale descendants remain retained evidence and never contribute to score/XP.
 import { entityHash } from './ids.js';
 const counted = e => (e.status || 'confirmed') === 'confirmed';
-const revision = e => e.kind === 'score' && e.undoOf && e.correction && counted(e);
+const revision = e => e.undoOf && e.correction && e.kind === 'score' && counted(e);   // 少數事件才有 undoOf，先擋掉多數
 const valueOf = e => e.correction && e.undoOf ? e.correction.to : e.delta;
 export const scoreRevisionStamp = e => entityHash({ ...Object.fromEntries(['id', 'classId', 'targetType', 'targetId', 'kind', 'delta', 'ts', 'date', 'confirmedAt', 'confirmedDate', 'xpv', 'correction'].map(k => [k, e[k]])), reason: e.reason || '', status: e.status || 'confirmed', redeem: !!e.redeem, xpGroup: e.xpGroup ?? null, undoOf: e.undoOf ?? null });
 
@@ -45,15 +45,16 @@ export const scoreRevisionView = events => {
         state.set(e.id, true); return true;
     };
     revisions.forEach(valid);
-    const safe = events.filter(e => state.get(e.id) !== false);
+    const excluded = revisions.some(e => state.get(e.id) === false);
+    const safe = excluded ? events.filter(e => state.get(e.id) !== false) : events.slice();
     for (const issue of issues) {
         const current = byId.get(issue.id);
         const prefix = safe.filter(e => components.get(issue.id)?.has(e.id) && e.kind === 'score' && counted(e) && e.classId === issue.classId && e.targetType === issue.targetType && String(e.targetId) === String(issue.targetId) && !!e.redeem === !!current.redeem);
         issue.verified = prefix.length ? prefix.reduce((sum, e) => sum + e.delta, 0) : null;
     }
-    const superseded = new Set(safe.filter(revision).map(e => e.undoOf));
+    const superseded = new Set(revisions.filter(e => state.get(e.id) !== false).map(e => e.undoOf));
     const staleSources = new Set(revisions.filter(e => state.get(e.id) === false).map(e => e.undoOf));
-    const legacyReversed = new Set(safe.filter(e => e.undoOf && !e.correction && counted(e)).map(e => e.undoOf));
+    const legacyReversed = new Set(!staleSources.size ? [] : safe.filter(e => e.undoOf && !e.correction && counted(e)).map(e => e.undoOf));
     const xpEvents = safe.map(e => superseded.has(e.id) ? { ...e, undone: true } : staleSources.has(e.id) && !legacyReversed.has(e.id) ? { ...e, undone: false } : e);
     return { events: safe, xpEvents, issues };
 };

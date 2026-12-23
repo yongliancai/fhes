@@ -1,5 +1,20 @@
 # Verification
 
+## Teacher-side performance — repeated full-table work removed (2026-12-22, branch `perf/teacher-dashboard`)
+
+- Unit **PASS**: `npm run verify` **395/395**. New `tests/perf-invariants.test.mjs` (5 tests): cached hashes equal `entityHash` after in-place and nested mutations; `pending()` equals the original algorithm over 150 random steps; `sync()` with and without the cache gives identical sheets, local data, state and statistics including conflicts; `xpOf` equals a full scan; `scoreRevisionView` equals the frozen original (`tests/helpers/score-revision-reference.mjs`) on 200 random valid/broken/resolved chains. A one-off run of the real `33a733e` engine against the new one was also identical (15 seeds).
+- Browser **PASS**: all e2e files **84/84** (run as four parallel groups, not `npm run test:e2e`). New `e2e/perf-overview.e2e.mjs`: the hidden overview is not repainted, and is current when shown again.
+- Benchmark (synthetic, 10,000 events, 4x CPU throttle, 10 iterations, median ms; the PC carried other load, so compare within a pair only):
+
+| Run | +1 before → after | 30 s check | Full sync |
+|---|---:|---:|---:|
+| Both at once | 2,099 → 702 | 755 → 234 | 4,072 → 2,881 |
+| Alone, pair 1 | 1,856 → 185 | 552 → 33 | 3,044 → 2,014 |
+| Alone, pair 2 | 1,367 → 357 | 219 → 92 | 3,101 → 1,795 |
+
+- Page open **NOT_VERIFIED**: the cause of the difference is unconfirmed; it needs to be measured again on an old laptop (差異原因未確認，需要在舊筆電再量一次). Both separate pairs were slower after the change (median about 1,000 → 1,700 ms after sign-in); alternating old/new reloads showed no slowdown (1,739 → 1,688 median, 985 → 967 best). Re-reading IndexedDB before each sync is deliberately unchanged (cross-tab safety), so that part is not faster.
+- Real old laptop, classroom network, real Google **NOT_VERIFIED**; merge and deployment **NOT_APPLICABLE** (owner approval needed).
+
 ## Batch C Stage 2 — 芽芽園 SproutPark light green/white site-wide + rename (2026-12-12, branch `feat/batch-c-sproutpark-theme`)
 
 - Unit **PASS**: `npm run verify` **390/390**, zero failed/skipped. No logic, backup format, API or IndexedDB change; `server/` untouched.

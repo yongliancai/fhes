@@ -77,6 +77,7 @@ In-memory `S` mirrors the stores; totals are recomputed from events.
 - `syncState` store: `{ key: "<table>|<id>", hash, rev, row }` = last state confirmed by the sheet. Pending count = entities whose hash differs.
 - Sync runs 4 s after any change, on `online`, on tab focus, or manually; retryable errors back off 5 s → 5 min; auth errors wait for the teacher to click 重新連線.
 - Teacher-facing setup: `docs/GOOGLE-SHEETS-SETUP.md`.
+- Hash cache (2026-12-22): `createHashCache()` in `src/core/ids.js` is keyed `<table>|<id>` and re-checks every field on each use, because some code edits entities in place. It is memory-only, shared across engine rebuilds and cleared on sign-out. The overview repaints only while visible (`refresh()` / `shown()`).
 
 Phase-1 additions (2026-12-08): local per-spreadsheet scheduled receipts for Taipei 07:00/16:00; missed slots catch up while open/authorized/online. Web Locks serialize tabs and each holder reloads IndexedDB. `syncState.base` is an optional confirmed entity snapshot. Optional shared Settings `primaryDevice` and SyncMeta `name` provide explicit primary attribution; ambiguous two-sided edits still require a version-bound manual choice. Existing tables/A–G/JSON/revisions and the independent student publishing API are unchanged. See `docs/TEACHER-PHASE1.md` for correction chains, compatibility and synthetic trial instructions.
 
