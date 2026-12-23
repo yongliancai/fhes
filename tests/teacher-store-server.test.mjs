@@ -13,7 +13,7 @@ import { createKeyring, newKey } from '../server/teacher/crypto.mjs';
 import { openTeacherDb } from '../server/teacher/db.mjs';
 import { teacherConfigFromEnv } from '../server/teacher/main.mjs';
 import { listTeachers, setTeacherStatus } from '../server/teacher/admin.mjs';
-import { listenForUnlock, sendUnlock } from '../server/teacher/unlock-channel.mjs';
+import { listenForUnlock, sendUnlock, checkUnlockSocket, checkUnlockFolder } from '../server/teacher/unlock-channel.mjs';
 import { backup, restore, prune, backupRe } from '../server/backup.mjs';
 import { entityHash } from '../src/core/ids.js';
 import { parseBackup } from '../src/core/backup.js';
@@ -181,9 +181,14 @@ test('writes: version check is all-or-nothing, resending is safe, tampered or na
         assert.equal((await put(one, 'events', row({ id: 'e1', delta: 4 }, 1))).statusCode, 409, 'stale write');
         assert.equal((await put(one, 'events', { ...row({ id: 'e1', delta: 4 }, 2), hash: '0'.repeat(16) })).statusCode, 400);
         assert.equal((await put(one, 'events', { ...row({ id: 'other' }), id: 'e5' })).statusCode, 400);
-        assert.equal((await put(one, 'students', row({ id: 's1', seat: 1, name: '合成姓名' }))).json().message, '主機不接受學生姓名');
+        assert.equal((await put(one, 'students', row({ id: 's1', seat: 1, name: '合成姓名' }))).json().message, '主機不接受學生姓名或不認得的欄位');
         assert.equal((await put(one, 'students', row({ id: 's1', seat: 1, name: '' }))).statusCode, 400);
         assert.equal((await put(one, 'dailySnapshots', row({ id: 'c|d', students: { s1: { seat: 1, name: '合成姓名' } } }))).statusCode, 400);
+        const named = [['students', { id: 'n', fullName: '合成' }], ['students', { id: 'n', Name: '合成' }], ['students', { id: 'n', nickname: '合成' }], ['students', { id: 'n', label: '合成' }], ['students', { id: 'n', seat: '合成姓名' }],
+            ['dailySnapshots', { id: 'n', students: { s1: { seat: 1, studentName: '合成' } } }], ['dailySnapshots', { id: 'n', students: { s1: '合成' } }], ['dailySnapshots', { id: 'n', names: ['合成'] }],
+            ['events', { id: 'n', studentName: '合成' }], ['events', { id: 'n', name: '合成' }], ['hwEvents', { id: 'n', 姓名: '合成' }], ['classes', { id: 'n', name: '班', teacherName: '合成' }]];
+        for (const [t, e] of named) assert.equal((await put(one, t, row(e))).statusCode, 400, JSON.stringify(e));
+        assert.equal((await put(one, 'classes', row({ id: 'c1', name: '合成班' }))).statusCode, 200);
         // 刪除：主機上不留內容；舊版本 30 天內找得回來，之後消失
         assert.equal((await put(one, 'events', tomb('e1', 2))).statusCode, 200);
         assert.deepEqual((await one('POST', 'rows/read', { table: 'events', ids: ['e1'], content: true })).json().rows[0], { id: 'e1', rev: 3, updatedAt: 2, deleted: true, device: 'dev-aaaa', hash: '' });
@@ -227,6 +232,43 @@ test('encryption: nothing readable on disk, ciphertext cannot be moved, wrong ke
     } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('locked and origin checks follow the matched route: encoded, upper-case and doubled-slash addresses do not get past them', async () => {
+    const H = await makeStore();
+    try {
+        const token = await tokenOf(H, TEACHER_A); await seedA(as(H, token));
+        const paths = ['/api/store/manifest', '/api/%73tore/manifest', '/%61pi/store/manifest', '/api/%73%74%6f%72%65/%6danifest', '/api/store/%6Danifest?', '/api%2Fstore%2Fmanifest', '/api/store%2fmanifest', '/api/%2573tore/manifest',
+            '/API/STORE/manifest', '/api/Store/Manifest', '/api/%53tore/manifest', '//api/store/manifest', '/api//store/manifest', '/api/store//manifest', '/api/store/manifest/', '/api/./store/manifest', '/api/health/../store/manifest', '/api/%68ealth/../%73tore/manifest', '/api/store/manifest;x', '/nothing'];
+        const go = (url, origin, method = 'GET') => H.app.inject({ method, url, headers: { authorization: `Bearer ${token}`, ...(origin ? { origin } : {}) } });
+        for (const method of ['GET', 'HEAD', 'OPTIONS']) for (const url of paths) {
+            const r = await go(url, 'https://evil.example.test', method);
+            assert.equal(r.statusCode, 403, `${method} ${url}`); assert.equal(r.headers['access-control-allow-origin'], undefined);
+        }
+        assert.equal((await go('/api/%73tore/manifest', TEACHER_ORIGIN)).statusCode, 200, 'the encoded address really is the same route');
+        H.keyring.lock();
+        for (const url of paths) assert.deepEqual([(await go(url, TEACHER_ORIGIN)).statusCode, (await go(url)).json().error], [503, 'locked'], url);
+        assert.equal((await H.app.inject({ method: 'POST', url: '/api/%73tore/session', payload: {} })).statusCode, 503);
+        assert.equal((await go('/api/health')).statusCode, 200);
+    } finally { await H.close(); }
+});
+
+test('unlock channel: the key is only sent to a socket and folder that nobody else could have put there', () => {
+    const at = (uid, mode, kind = 'dir') => ({ uid, mode, isDirectory: () => kind === 'dir', isSocket: () => kind === 'socket' });
+    const check = (change = {}, f = checkUnlockSocket) => {
+        const files = { '/': at(0, 0o755), '/run': at(0, 0o755), '/run/fhes-teacher': at(900, 0o700), '/run/fhes-teacher/u.sock': at(900, 0o600, 'socket'), ...change };
+        const norm = (p) => p.replaceAll('\\', '/');
+        return f('/run/fhes-teacher/u.sock', { uid: 900, realpath: norm, lstat: (p) => { const s = files[norm(p)]; if (!s) throw new Error('ENOENT'); return s; } });
+    };
+    assert.match(check(), /u\.sock$/);
+    assert.match(check({ '/run': at(0, 0o1777) }), /u\.sock$/, 'sticky folder such as /tmp above our own folder');
+    for (const [why, change] of Object.entries({
+        'someone else\'s socket': { '/run/fhes-teacher/u.sock': at(901, 0o600, 'socket') }, 'socket open to others': { '/run/fhes-teacher/u.sock': at(900, 0o666, 'socket') },
+        'ordinary file': { '/run/fhes-teacher/u.sock': at(900, 0o600, 'file') }, 'missing': { '/run/fhes-teacher/u.sock': undefined },
+        'folder of another account': { '/run/fhes-teacher': at(901, 0o700) }, 'folder others can write': { '/run/fhes-teacher': at(900, 0o770) }, 'folder like /tmp': { '/run/fhes-teacher': at(0, 0o1777) },
+        'parent others can write': { '/run': at(0, 0o777) }, 'parent of another account': { '/run': at(901, 0o755) },
+    })) assert.throws(() => check(change), /解鎖通道|連不到/, why);
+    assert.throws(() => check({ '/run/fhes-teacher': at(900, 0o777) }, checkUnlockFolder), /資料夾/, 'the program refuses to start there too');
+});
+
 test('unlock channel: right key opens, wrong key does not, and the key is never echoed', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'fhes-ul-')); const db = openTeacherDb(); const key = newKey(); createKeyring(db).unlock(key);
     const keyring = createKeyring(db); const path = process.platform === 'win32' ? `\\\\.\\pipe\\fhes-${randomBytes(6).toString('hex')}` : join(dir, 'u.sock');
@@ -234,7 +276,9 @@ test('unlock channel: right key opens, wrong key does not, and the key is never 
     try {
         const no = await sendUnlock(path, newKey()); assert.deepEqual(no, { ok: false, message: '金鑰不正確' }); assert.equal(keyring.unlocked, false);
         assert.deepEqual(await sendUnlock(path, key), { ok: true, first: false }); assert.equal(keyring.unlocked, true);
-        if (process.platform !== 'win32') { const { statSync } = await import('node:fs'); assert.equal(statSync(path).mode & 0o777, 0o600); }
+        if (process.platform !== 'win32') { const { statSync } = await import('node:fs'); assert.equal(statSync(path).mode & 0o777, 0o600);
+            const { chmodSync } = await import('node:fs'); chmodSync(path, 0o666); await assert.rejects(sendUnlock(path, key), /沒有送出金鑰/);
+            chmodSync(path, 0o600); chmodSync(dir, 0o777); await assert.rejects(sendUnlock(path, key), /資料夾/); await assert.rejects(listenForUnlock(join(dir, 'v.sock'), keyring), /資料夾/); chmodSync(dir, 0o700); }
     } finally { server.close(); db.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 

@@ -2,13 +2,14 @@
 
 ## Teacher store stage 1 — API, sync adapter, encryption, permissions (2026-12-23, branch `feat/teacher-store-stage1`, ADR-031)
 
-- Unit **PASS**: `npm run verify` **415/415** (395 existing + 20 new), zero skipped.
+- Unit **PASS**: `npm run verify` **417/417** (395 existing + 22 new), zero skipped.
 - Browser **PASS**: all e2e files **84/84**, run as four parallel groups. The shipped app does not use the new code yet.
 - Cross-teacher access **PASS**: read, history, update, delete, device and export attempts by teacher B on teacher A's data are refused; the answer for A's row equals the answer for a row that does not exist. Extra `teacherId`-style fields give 400. The list of routes is read from the app itself; all but health and sign-in return 401 without a session.
 - 10,000 rows **PASS**: computer A before/after, the decrypted host copy and an empty computer B are compared row by row, all identical (names aside: they stay on computer A). No request body contains a student name. A repeat sync only fetches the manifest.
 - Broken on purpose **PASS**: 18 safeguards were removed one at a time (teacher filters, version check, name check, encryption binding, sign-in proof, rollback guard, …). 16 were caught at once; two were not, so a test was added for each and both are now caught.
 - Real process **PASS** (this PC, loopback): starts locked (503), unlocks through the local channel, then asks for sign-in (401).
 - Timing, 10,000 rows, this PC, no network, one run: first upload 1.1 s, first download 0.7 s, sync with nothing changed about 0.35 s. The host has one slower core and is in India: **NOT_VERIFIED**.
+- Review round 1 (PR #20) **PASS**: 20 address spellings (encoded, double-encoded, upper case, doubled slash, dot segments) × GET/HEAD/OPTIONS all get 403 from a foreign origin and 503 while locked; the test fails on the reviewed version. Unknown or name-like fields are refused; data shaped like v5.1 and v6.2 still passes. Unlock folder/socket ownership rules are tested with simulated accounts everywhere and with real files on Linux/macOS.
 - Interactive key entry (`admin.mjs unlock` in a terminal) **NOT_VERIFIED**; the channel behind it is tested. The Unix socket path and its 0600 permission run only on the Linux/macOS CI jobs.
 - Host, HTTPS/nginx, real Google, real student data, restore drill on the host **NOT_CONFIGURED** (stage 2 and later); merge and deployment **NOT_APPLICABLE** (owner approval needed).
 

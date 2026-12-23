@@ -10,7 +10,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { verifyGoogleIdToken, IdTokenError } from '../../src/auth/id-token.js';
 import { entityHash } from '../../src/core/ids.js';
 import { BACKUP_TABLES, buildBackup } from '../../src/core/backup.js';
-import { STORE_TABLES, STORE_LIMITS, carriesNames, withLocalNames } from '../../src/core/teacher-store.js';
+import { STORE_TABLES, STORE_LIMITS, blockedField, withLocalNames } from '../../src/core/teacher-store.js';
 
 const DAY = 86400_000;
 export const TEACHER_LIMITS = Object.freeze({
@@ -84,7 +84,9 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
     });
     app.setNotFoundHandler((req, reply) => notFound(reply));
     app.addHook('onRequest', async (req, reply) => {
-        if (!req.url.startsWith('/api/store/')) return;
+        // 用解析後的路由判斷，不看 req.url：網址可以編碼（/api/%73tore/…），字串比對會被繞過。
+        // 只有健康檢查例外，其餘（包含找不到的網址、以後新增的路由）一律檢查。
+        if (req.routeOptions.url === '/api/health') return;
         const origin = req.headers.origin;
         if (origin !== undefined && !(config.origins || []).includes(origin)) return fail(reply, 403, 'origin', '不允許的來源');
         if (origin) reply.header('Access-Control-Allow-Origin', origin).header('Vary', 'Origin');
@@ -216,7 +218,7 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
     const rowProblem = (table, r) => {
         if (r.deleted) return r.entity !== undefined || r.hash !== '' || r.expectRev === 0 ? '刪除不可以帶內容' : null;
         if (!r.entity || String(r.entity.id) !== r.id) return '內容與編號不符';
-        if (carriesNames(table, r.entity)) return '主機不接受學生姓名';
+        if (blockedField(table, r.entity)) return '主機不接受學生姓名或不認得的欄位';
         if (entityHash(r.entity) !== r.hash) return '內容與雜湊不符';
         return Buffer.byteLength(JSON.stringify(r.entity)) > STORE_LIMITS.entityBytes ? '單筆資料太大' : null;
     };

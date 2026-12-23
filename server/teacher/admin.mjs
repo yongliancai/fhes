@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openTeacherDb } from './db.mjs';
 import { newKey } from './crypto.mjs';
-import { sendUnlock } from './unlock-channel.mjs';
+import { checkUnlockSocket, sendUnlock } from './unlock-channel.mjs';
 
 export const listTeachers = (db) => db.prepare(`SELECT t.id, t.status, t.wiped_at AS wipedAt,
     (SELECT COUNT(*) FROM teacher_rows r WHERE r.teacher_id = t.id) AS rows,
@@ -41,6 +41,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
             process.stderr.write('請立刻離線保存兩份（例如密碼管理工具和紙本），不要存在這台主機。遺失後主機資料與備份都無法還原。\n');
         } else if (cmd === 'unlock') {
             const path = need('FHES_TEACHER_UNLOCK_PATH');
+            checkUnlockSocket(path);                            // 通道不對勁就不要請人輸入金鑰
             const r = await sendUnlock(path, await askHidden());
             if (!r.ok) throw new Error(r.message);
             console.log(r.first ? '已解鎖。這是第一次使用，之後都要用同一把金鑰。' : '已解鎖。');

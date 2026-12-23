@@ -1,12 +1,15 @@
 // 老師端主機同步：真的同步引擎＋真的 API。10,000 筆前後逐筆比對、姓名不上傳、衝突、斷線重送（全部合成資料）
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { buildFixture } from './helpers/v62-fixture.mjs';
 import { makeStore, TEACHER_A, TEACHER_B } from './helpers/teacher-store-harness.mjs';
 import { createMemoryLocal } from './helpers/sheets-emulator.mjs';
 import { createSyncEngine } from '../src/sync/engine.js';
 import { createHostAdapter, withoutLocalNames } from '../src/sync/host-adapter.js';
 import { SYNC_TABLES } from '../src/sync/schema.js';
-import { STORE_TABLES, withoutNames, carriesNames, withLocalNames } from '../src/core/teacher-store.js';
+import { STORE_TABLES, withoutNames, blockedField, withLocalNames } from '../src/core/teacher-store.js';
 import { stableStringify } from '../src/core/ids.js';
 import { WIPE_CONFIRM } from '../server/teacher/app.mjs';
 
@@ -80,7 +83,7 @@ test('names: entered on each computer, kept through downloads, never counted as 
         assert.equal(a.raw.get('students', 's1').name, NAME(1)); assert.equal(await b.pending(), 0);
         // 忘了包「移除姓名」那一層：送出前就停下
         const api = await H.client(TEACHER_B, 'dev-dddd'); const raw = createMemoryLocal({ students: [{ id: 's1', seat: 1, name: '合成學生姓名X' }] });
-        await assert.rejects(createSyncEngine({ local: raw, remote: createHostAdapter({ api, local: raw }), deviceId: 'dev-dddd' }).sync(), /含有學生姓名/);
+        await assert.rejects(createSyncEngine({ local: raw, remote: createHostAdapter({ api, local: raw }), deviceId: 'dev-dddd' }).sync(), /含有學生姓名或主機不認得的欄位（name）/);
         assert.ok(!H.requests.some(r => /合成學生姓名|乙機姓名/.test(r.body)));
     } finally { await H.close(); }
 });
@@ -147,9 +150,23 @@ test('content that does not match its fingerprint is reported, not saved', async
 
 test('shared rules match the sync schema and find names only where they are', () => {
     assert.deepEqual([...STORE_TABLES], SYNC_TABLES.map(t => t.table));
-    const cls = { id: 'c', name: '合成班' }; assert.equal(withoutNames('classes', cls), cls); assert.equal(carriesNames('classes', cls), false);
+    const cls = { id: 'c', name: '合成班' }; assert.equal(withoutNames('classes', cls), cls); assert.equal(blockedField('classes', cls), null);
     const snap = { id: 'x', students: { s1: { name: '甲', seat: 1 }, s2: null } }; const copy = structuredClone(snap);
     assert.deepEqual(withoutNames('dailySnapshots', snap), { id: 'x', students: { s1: { seat: 1 }, s2: null } }); assert.deepEqual(snap, copy);
-    assert.equal(carriesNames('dailySnapshots', withoutNames('dailySnapshots', snap)), false);
+    assert.equal(blockedField('dailySnapshots', withoutNames('dailySnapshots', snap)), null);
+    // 真實形狀的資料（舊版備份、v6.2 合成資料）去掉姓名後都要能通過，不會誤擋
+    const v51 = JSON.parse(readFileSync(new URL('./fixtures/backup-v5.1.json', import.meta.url), 'utf8')); const v62 = buildFixture();
+    let checked = 0;
+    for (const src of [v51, v62]) for (const t of STORE_TABLES) for (const e of src[t] || []) { assert.equal(blockedField(t, withoutNames(t, e)), null, `${t} ${e.id}`); checked++; }
+    assert.ok(checked > 40);
+    // 白名單要跟得上 index.html 實際寫出的欄位：那邊加了新欄位而這裡沒加，這個測試就會失敗
+    const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const literal = (re) => { const m = re.exec(html); assert.ok(m, String(re)); return runInNewContext(`(${m[1]})`, { uid: () => 'u', SESSIONS: ['午休'], classId: 'c', seat: 1, name: '甲' }); };
+    const student = literal(/const newStudentObj = \([^)]*\) => \((\{[^}]*\})\)/); const settled = literal(/students\[id\] = (\{[\s\S]*?heartTotal: 0 \})\)/);
+    assert.ok(student.seat === 1 && '午休' in settled.heartBySession);
+    const plain = (o) => JSON.parse(JSON.stringify(o));
+    assert.equal(blockedField('students', withoutNames('students', plain(student))), null);
+    assert.equal(blockedField('dailySnapshots', withoutNames('dailySnapshots', { id: 'x', students: { s1: { ...plain(settled), name: '甲', seat: 1 } } })), null);
+    assert.equal(blockedField('students', { id: 's', classId: 'c', seat: 1, group: null, removed: true, removedAt: 5 }), null);
     assert.equal(withLocalNames('dailySnapshots', { students: { s1: { seat: 1 } } }, null, new Map([['s1', { name: '乙' }]])).students.s1.name, '乙');
 });

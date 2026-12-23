@@ -6,7 +6,7 @@
 //   withoutLocalNames    包在本機資料外面：姓名不上傳，下載時用這台電腦的姓名補回
 import { SyncError, asSyncError } from './engine.js';
 import { entityHash, createHashCache } from '../core/ids.js';
-import { STORE_LIMITS, STORE_TABLES, withoutNames, withLocalNames, carriesNames } from '../core/teacher-store.js';
+import { STORE_LIMITS, STORE_TABLES, withoutNames, withLocalNames, blockedField } from '../core/teacher-store.js';
 
 const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 /**
@@ -99,7 +99,10 @@ export const createHostAdapter = ({ api, local, hashCache = createHashCache() })
     const write = async (table, values) => {
         const rows = values.map(parse);
         // 忘了包 withoutLocalNames 時，在送出之前就擋下（伺服器也會再擋一次）
-        if (rows.some(r => carriesNames(table, r.entity))) throw new SyncError('bad-request', '內容含有學生姓名，已停止上傳。');
+        for (const r of rows) {
+            const field = blockedField(table, r.entity);
+            if (field) throw new SyncError('bad-request', `資料含有學生姓名或主機不認得的欄位（${field}），已停止上傳。`);
+        }
         for (const b of batches(rows)) await api.writeRows(table, b);
     };
     return {
