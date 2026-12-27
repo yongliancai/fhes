@@ -1,0 +1,49 @@
+# systemd 服務：FHES 老師端主機（複製成 /etc/systemd/system/fhes-teacher.service）。說明：docs/TEACHER-STORE-DEPLOY-GUIDE.md
+# 和學生系統是不同的系統帳號、資料夾、程式與資料庫。啟動後是上鎖狀態，要輸入資料金鑰才會提供資料。
+[Unit]
+Description=FHES teacher store (locked until the data key is typed in)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fhes-teacher
+Group=fhes-teacher
+WorkingDirectory=/srv/fhes-teacher/app
+EnvironmentFile=/srv/fhes-teacher/fhes-teacher.env
+ExecStart=/srv/fhes-teacher/node/bin/node server/teacher/main.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+# 解鎖通道所在資料夾：/run/fhes-teacher，只有服務帳號能進入
+RuntimeDirectory=fhes-teacher
+RuntimeDirectoryMode=0700
+
+# 金鑰只在記憶體：不留當機傾印、不寫到交換空間
+LimitCORE=0
+MemorySwapMax=0
+
+# 不影響同一台的其他網站
+MemoryMax=400M
+CPUWeight=50
+TasksMax=64
+
+# 只能寫自己的資料庫資料夾；看不到學生系統與備份金鑰
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ReadWritePaths=/srv/fhes-teacher/data
+InaccessiblePaths=-/srv/fhes-student -/srv/fhes-teacher/secrets -/srv/fhes-teacher/backups
+
+[Install]
+WantedBy=multi-user.target

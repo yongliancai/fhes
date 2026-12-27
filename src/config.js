@@ -17,3 +17,9 @@ export const GOOGLE_AUTHORIZED_ORIGINS = ['http://localhost:8765', 'https://yong
 //   - 改這裡時，admin.html 的 CSP connect-src 也要改成同一個來源（tests/deploy-config.test.mjs 會檢查）。
 //   - 要退回 v6.1 行為：改回 ''（docs/V62-MULTICLASS-REPORT.md 回滾 A）。
 export const STUDENT_API_BASE = 'https://fhes.haobantech.com';
+
+// TEACHER_STORE_BASE：老師端主機 API 的網址（例如 https://fhes-api.example.edu.tw）。公開資訊，不是密鑰。
+//   - 留空：畫面不出現「自己的主機」，雲端同步照舊用 Google 試算表。要退回時也是改回 ''。
+//   - 填入正式網址等於對老師開放，需要主人另外核准（docs/TEACHER-STORE-DEPLOY-GUIDE.md）。
+//   - 本機試用不必改這裡：npm run serve -- --teacher-store=https://…（scripts/serve.mjs）
+export const TEACHER_STORE_BASE = '';

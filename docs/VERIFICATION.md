@@ -1,5 +1,17 @@
 # Verification
 
+## Teacher store stage 2 — page wired to the host, owner step file (2026-12-27, branch `feat/teacher-store-stage2`, ADR-032)
+
+- Unit **PASS**: `npm run verify` **427/427** (417 existing + 10 new), zero skipped.
+- Browser **PASS**: all e2e files **87/87**, run as four parallel groups (Edge). New `e2e/teacher-store.e2e.mjs` (3) uses the real page, the real API and SQLite on 127.0.0.1 with test keys:
+  - host as the master: two computers, names never sent and still shown on the first computer, wrong account refused, locked host, sign-in again after reload, new-device notice, device revoked, download, permanent delete, reopening, older backup restored then refilled, local removal deletes both databases;
+  - host as a copy beside the (emulated) spreadsheet: row-by-row check, spreadsheet sync continues while the host is locked, stopping keeps the spreadsheet;
+  - no host address: nothing shown, no extra database.
+- Broken on purpose **PASS**: 11 safeguards removed one at a time (count check, mass-delete stop, content and missing-row checks, cursor rules, one master, no address = no host, verifier withheld from the student system, trial isolated from the live student system); all 11 caught.
+- Drill `node scripts/teacher-store-drill.mjs` **PASS** on this PC, 10,000 rows, 3 rounds of 30 simultaneous student logins; slowest teacher sync, one run each: all cores 335 ms, pinned to one core 893 ms (target 2,000 ms). With `UV_THREADPOOL_SIZE=2` for the student service: 213 and 326 ms. Backup → restore → row-by-row check identical; wrong backup key and wrong data key refused. Teacher program memory about 100 MB.
+- systemd units, nginx snippet and the owner's commands **NOT_VERIFIED**: no Linux machine was used; paths and settings are only checked against the program by a unit test. The owner's first run is the real test.
+- Host speed, India network time, HTTPS, real Google sign-in against the host, restore drill on the host **NOT_CONFIGURED** (owner, guide sections 2–9). Real student data, merge and deployment **NOT_APPLICABLE** (separate approval).
+
 ## Teacher store stage 1 — API, sync adapter, encryption, permissions (2026-12-23, branch `feat/teacher-store-stage1`, ADR-031)
 
 - Unit **PASS**: `npm run verify` **417/417** (395 existing + 22 new), zero skipped.

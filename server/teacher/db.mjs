@@ -2,7 +2,7 @@
 // 不存：Email、Google sub 原文、登入憑證、學生姓名、加密金鑰。內容與雜湊都是密文（crypto.mjs）。
 import Database from 'better-sqlite3';
 
-export const TEACHER_SCHEMA_VERSION = 1;
+export const TEACHER_SCHEMA_VERSION = 2;
 const MIGRATIONS = [
     `
     CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL);
@@ -61,6 +61,11 @@ const MIGRATIONS = [
     CREATE INDEX access_log_ts ON access_log (ts);
     CREATE TABLE used_id_tokens (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
     CREATE TABLE login_failures (key TEXT PRIMARY KEY, count INTEGER NOT NULL, window_start INTEGER NOT NULL);
+    `,
+    // v2：每次寫入的流水號，讓清單可以只傳有變動的列
+    `
+    ALTER TABLE teacher_rows ADD COLUMN seq INTEGER NOT NULL DEFAULT 0;
+    CREATE INDEX teacher_rows_seq ON teacher_rows (teacher_id, seq);
     `,
 ];
 

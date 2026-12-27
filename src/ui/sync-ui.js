@@ -8,21 +8,28 @@ import { createSyncEngine, backoffMs, asSyncError, diffKeys } from '../sync/engi
 import { createSheetsAdapter, createSpreadsheet, parseSpreadsheetId, findAppSpreadsheets } from '../sync/sheets-adapter.js';
 import { createGoogleAuth } from '../sync/google-auth.js';
 import { SYNC_TABLES } from '../sync/schema.js';
+import { createHostUI } from './host-ui.js';
+import { syncTarget } from '../core/sync-target.js';
 import { scheduledSlots, completeScheduledSlots, deferScheduledSync, scheduledRetryReady, scheduleText } from '../core/sync-schedule.js';
 
 const TABLE_LABEL = { classes: '班級', students: '學生', events: '加扣分紀錄', dailySnapshots: '每日結算', hwAssignments: '作業', hwEvents: '作業紀錄', xpEvents: 'XP', specialItems: '特殊收藏', grants: '收藏', settings: '設定', syncMeta: '裝置' };
 const LEGACY_FB_KEY = 'classroomPowerhouse_fbConfig';
 
 /**
- * app：{ S, S_KEY, dbWrite, dbGetAll, dbDelete, setMeta, notify, appVersion, deviceId, onRemoteChange, localDateTime, $ }
+ * app：{ S, S_KEY, dbWrite, dbGetAll, dbDelete, setMeta, notify, appVersion, deviceId, onRemoteChange, localDateTime, $, hostBase }
+ * hostBase：老師端主機的網址；空字串＝沒有主機，行為和以前完全相同
  */
 export const initSyncUI = (app) => {
     const { S } = app;
     const cfg = () => S.meta.sync || {};
     const saveCfg = (patch) => app.setMeta('sync', { ...cfg(), ...patch });
-    const versionStatus = () => deviceVersionStatus(cfg().versionGate, cfg().spreadsheetId, Object.values(S.meta.syncPeers || {}));
+    /** 目前的雲端正本：試算表 ID、主機（HOST_TARGET）或 null */
+    const target = () => syncTarget(cfg(), !!app.hostBase);
+    const onHost = () => !!target() && !cfg().spreadsheetId;
+    const connection = () => onHost() ? { isConnected: host.connected, invalidate: host.invalidate, expiresAt: () => host.expiresAt } : auth;
+    const versionStatus = () => deviceVersionStatus(cfg().versionGate, target(), Object.values(S.meta.syncPeers || {}));
     let auth = null; let engine = null;
-    let identity = null; let clientId = '';
+    let identity = null; let clientId = ''; let signIn = null;
     let stopped = false;      // 登出／切換帳號後：不再同步任何東西（A 帳號的佇列絕不送到 B）
     let syncState = new Map();
     const hashCache = createHashCache();   // 只放記憶體；登出時清除
@@ -70,14 +77,23 @@ export const initSyncUI = (app) => {
         setState: async (entries) => {
             const puts = []; const dels = [];
             for (const [k, v] of entries) { if (v == null) dels.push(k); else puts.push({ key: k, ...v }); }
-            await app.dbWrite(puts.length ? { syncState: puts } : {}, dels.length ? { syncState: dels } : {});
+            if (onHost()) await host.saveState(entries);
+            else await app.dbWrite(puts.length ? { syncState: puts } : {}, dels.length ? { syncState: dels } : {});
             for (const [k, v] of entries) { if (v == null) syncState.delete(k); else syncState.set(k, v); }
         },
         getConflicts: async () => S.meta.syncConflicts || [],
         setConflicts: async (list) => app.setMeta('syncConflicts', list),
     };
 
-    const loadSyncState = async () => { syncState = new Map((await app.dbGetAll('syncState')).map(({ key, ...v }) => [key, v])); };
+    const host = createHostUI({ app, base: app.hostBase || '', local, cfg, saveCfg, signIn: () => signIn, identity: () => identity,
+        changed: () => { if (modal.el.classList.contains('visible')) renderModal(); refreshIdle().catch(() => {}); },
+        startMain: async () => {
+            await saveCfg({ autoOff: false, lastSyncAt: null, lastError: null, dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
+            await app.setMeta('syncConflicts', []); await loadSyncState(); buildEngine(); await runSync({ manual: true });
+        },
+        stopMain: async () => { clearTimeout(timer); engine = null; syncState.clear(); await saveCfg({ lastSyncAt: null, lastError: null, dailySchedule: null }); await app.setMeta('syncConflicts', []); },
+        syncNow: () => { runSync({ manual: true }); } });
+    const loadSyncState = async () => { if (onHost()) { syncState = await host.loadState(); return; } syncState = new Map((await app.dbGetAll('syncState')).map(({ key, ...v }) => [key, v])); };
 
     // ------------------------------------------------------------ 狀態徽章
     const setStatus = (kind, text) => {
@@ -90,7 +106,7 @@ export const initSyncUI = (app) => {
             if (app.$(b)) app.$(b).dataset.state = kind;
         }
         const next = app.$('overview-next-sync');
-        if (next) next.textContent = cfg().spreadsheetId ? scheduleText({ schedule: cfg().dailySchedule, now: Date.now(), connected: !!auth?.isConnected(), online: navigator.onLine, format: app.localDateTime }) : '連線試算表後，開頁期間每日台北 07:00／16:00';
+        if (next) next.textContent = target() ? scheduleText({ schedule: cfg().dailySchedule, now: Date.now(), connected: !!connection()?.isConnected(), online: navigator.onLine, format: app.localDateTime }) : '連線試算表後，開頁期間每日台北 07:00／16:00';
         if (modal.el.classList.contains('visible')) renderModal();
         renderBanner();
     };
@@ -103,7 +119,7 @@ export const initSyncUI = (app) => {
         const el = app.$('cloud-banner');
         if (!el) return;
         const c = cfg();
-        const show = !!auth && !stopped && !c.autoOff && !auth.isConnected() && status.kind !== 'syncing';
+        const show = !!auth && !stopped && !onHost() && !c.autoOff && !auth.isConnected() && status.kind !== 'syncing';
         if (auth || stopped) el.dataset.ready = '1';   // 已經依這個帳號的設定決定過要不要顯示（測試用來等待，不是狀態）
         el.hidden = !show;
         if (!show) { fill(el); return; }
@@ -119,10 +135,10 @@ export const initSyncUI = (app) => {
         const conflicts = (S.meta.syncConflicts || []).length;
         const revisionIssues = scoreRevisionView(S.events).issues;
         if (revisionIssues.length) return setStatus('warn', `分數更正鏈需處理 ${revisionIssues.length} 筆（查看同步詳情）`);
-        if (!c.spreadsheetId) return setStatus('local', '僅存本機');
+        if (!target()) return setStatus('local', '僅存本機');
         if (!navigator.locks) return setStatus('warn', '瀏覽器不支援跨分頁同步鎖，請更新瀏覽器後同步');
         if (conflicts) return setStatus('warn', `⚠ 同步衝突 ${conflicts} 筆`);
-        if (!auth?.isConnected()) return setStatus('warn', pend ? `需要重新連線（${pend} 筆待同步）` : '需要重新連線 Google');
+        if (!connection()?.isConnected()) return setStatus('warn', pend ? `需要重新${onHost() ? '登入主機' : '連線'}（${pend} 筆待同步）` : `需要重新${onHost() ? '登入主機' : '連線 Google'}`);
         if (!navigator.onLine) return setStatus('pending', `離線中（${pend} 筆待同步）`);
         if (c.lastError) return setStatus('error', c.lastError.message);
         if (c.lastStats?.badRows || c.lastStats?.raced) return setStatus('warn', '同步尚未完成：有無法讀取或並發變更，請查看詳情');
@@ -134,10 +150,11 @@ export const initSyncUI = (app) => {
     // ------------------------------------------------------------ 同步執行與排程
     const buildEngine = () => {
         const c = cfg();
-        if (!c.spreadsheetId || !auth) { engine = null; return; }
-        const remote = createSheetsAdapter({ spreadsheetId: c.spreadsheetId, getToken: () => auth.getToken() });
-        const scopedLocal = { ...local, observeDeviceVersions: async rows => {
-            if (cfg().spreadsheetId === c.spreadsheetId) await saveCfg({ versionGate: observeDeviceVersions(cfg().versionGate, rows, c.spreadsheetId) });
+        const where = target();
+        if (!where || stopped || (!onHost() && !auth)) { engine = null; return; }
+        const remote = onHost() ? host.adapter(hashCache) : createSheetsAdapter({ spreadsheetId: c.spreadsheetId, getToken: () => auth.getToken() });
+        const scopedLocal = { ...(onHost() ? host.nameless : local), observeDeviceVersions: async rows => {
+            if (target() === where) await saveCfg({ versionGate: observeDeviceVersions(cfg().versionGate, rows, where) });
         } };
         engine = createSyncEngine({ local: scopedLocal, remote, deviceId: app.deviceId(), tables: SYNC_TABLES, hashCache });
     };
@@ -146,7 +163,7 @@ export const initSyncUI = (app) => {
         resolutions.forEach(r => queuedResolutions.set(r.key, r));
         if (!engine) { if (manual) openModal(); return null; }
         if (running) { again = true; return null; }
-        if (!auth.isConnected()) { await refreshIdle(); if (manual) openModal(); return null; }
+        if (!connection()?.isConnected()) { await refreshIdle(); if (manual) openModal(); return null; }
         if (!navigator.onLine) { await refreshIdle(); return null; }
         running = true; clearTimeout(timer);
         setStatus('syncing', '同步中…');
@@ -162,14 +179,15 @@ export const initSyncUI = (app) => {
             await saveCfg({ ...(clean ? { lastSyncAt: Date.now() } : {}), lastError: null, lastStats: r, decisions: [...(cfg().decisions || []), ...(r.decisions || [])].slice(-30), dailySchedule });
             if (r.pulled) await app.onRemoteChange();
             if (manual) app.notify(`同步完成：上傳 ${r.pushed}、下載 ${r.pulled}${r.conflicts ? `、衝突 ${r.conflicts}` : ''}${r.raced ? `、${r.raced} 筆稍後重試` : ''}`, 3500);
-            if (r.badRows || r.duplicates) app.notify(`試算表中有 ${r.badRows} 列無法讀取、${r.duplicates} 列重複，已略過（請勿手動修改 A–G 欄）`, 6000);
+            if (r.badRows || r.duplicates) app.notify(onHost() ? `主機上有 ${r.badRows} 筆無法讀取，已略過，請聯絡管理者` : `試算表中有 ${r.badRows} 列無法讀取、${r.duplicates} 列重複，已略過（請勿手動修改 A–G 欄）`, 6000);
             if (r.raced && !daily) schedule(3000);
+            else if (clean) host.runCopy().catch(() => {});      // 試算表完整同步後，主機副本才跟著更新（沒有開啟時什麼都不做）
             return r;
         } catch (err) {
             taken.forEach(r => { if (!queuedResolutions.has(r.key)) queuedResolutions.set(r.key, r); });   // 失敗就放回去，下次再套用
             const e = asSyncError(err);
             await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() }, dailySchedule: deferScheduledSync(cfg().dailySchedule, {}, Date.now()) });
-            if (e.kind === 'auth') auth.invalidate();
+            if (e.kind === 'auth') connection()?.invalidate();
             if (e.retryable && !daily) { const wait = backoffMs(attempt++); timer = setTimeout(() => runSync(), wait); setStatus('pending', `${e.message}（${Math.round(wait / 1000)} 秒後重試）`); }
             else setStatus('error', e.message);
             if (manual) app.notify(e.message, 5000);
@@ -184,7 +202,7 @@ export const initSyncUI = (app) => {
         if (stopped) return null;
         (options.resolutions || []).forEach(r => queuedResolutions.set(r.key, r));
         if (running || lockPending) { if (!options.daily) again = true; return null; }
-        if (!cfg().spreadsheetId) { if (options.manual) openModal(); return null; }
+        if (!target()) { if (options.manual) openModal(); return null; }
         const execute = async () => {
             if (stopped) return null;
             await app.reloadLocal?.();
@@ -201,7 +219,7 @@ export const initSyncUI = (app) => {
                 setStatus('warn', '瀏覽器不支援跨分頁同步鎖，請更新瀏覽器後同步');
                 return null;
             }
-            const sheet = cfg().spreadsheetId;
+            const sheet = target();
             return await navigator.locks.request(`fhes-sync|${app.accountTag?.() || identity?.sub}|${sheet}`, { ifAvailable: true }, async lock => {
                 if (!lock) { if (!options.daily) schedule(2000); return null; }
                 return execute();
@@ -210,7 +228,7 @@ export const initSyncUI = (app) => {
     };
     const schedule = (delay = 4000) => {
         if (stopped) return;
-        if (!cfg().spreadsheetId) { refreshIdle(); return; }
+        if (!target()) { refreshIdle(); return; }
         clearTimeout(timer);
         timer = setTimeout(() => runSync(), delay);
         refreshIdle();
@@ -219,12 +237,12 @@ export const initSyncUI = (app) => {
     window.addEventListener('offline', () => refreshIdle());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') schedule(1500); });
     const checkDaily = async () => {
-        if (stopped || !cfg().spreadsheetId) return;
+        if (stopped || !target()) return;
         // Refresh receipts written by another tab before deciding whether a slot is still due.
         const saved = await app.readMeta?.('sync');
         if (saved) S.meta.sync = saved;
         await refreshIdle();
-        if (scheduledSlots(cfg().dailySchedule, Date.now()).length && scheduledRetryReady(cfg().dailySchedule, Date.now()) && auth?.isConnected() && navigator.onLine) await runSync({ daily: true });
+        if (scheduledSlots(cfg().dailySchedule, Date.now()).length && scheduledRetryReady(cfg().dailySchedule, Date.now()) && connection()?.isConnected() && navigator.onLine) await runSync({ daily: true });
     };
 
     // ------------------------------------------------------------ 連線與試算表
@@ -240,8 +258,10 @@ export const initSyncUI = (app) => {
         } catch (err) { const e = asSyncError(err); await saveCfg({ lastError: { kind: e.kind, message: e.message, at: Date.now() } }); setStatus('error', e.message); alert(e.message); }
         renderModal(); refreshIdle();
     };
+    const blockedByHost = () => { if (onHost()) { alert('目前以主機同步。試算表和主機不可以同時當正本，請先在「自己的主機」按「停止使用主機」。'); return true; } return false; };
     /** 改用某一份試算表：先確認目前帳號能存取（不能就拒絕、什麼都不寫），再完整同步一次 */
     const adopt = async (id) => {
+        if (blockedByHost()) return false;
         try { await createSheetsAdapter({ spreadsheetId: id, getToken: () => auth.getToken() }).probe(); }
         catch (err) { const e = asSyncError(err); const msg = ['permission', 'notfound'].includes(e.kind) ? '目前登入的 Google 帳號無法存取這份試算表（找不到或沒有權限），已拒絕。請確認網址，或用建立它的帳號登入。' : e.message; setStatus('error', msg); alert(msg); renderModal(); return false; }
         await saveCfg({ spreadsheetId: id, autoOff: false, dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
@@ -258,6 +278,7 @@ export const initSyncUI = (app) => {
      * 只找到一份就直接使用；找到好幾份讓老師選；一份都沒有就說明要先在原本的電腦建立。
      */
     const restore = async () => {
+        if (blockedByHost()) return;
         if (!auth) { alert('請先登入 Google 帳號。'); return; }
         try {
             if (!auth.isConnected()) { setStatus('syncing', '等待 Google 授權…'); await auth.connect({ prompt: '' }); }
@@ -292,6 +313,7 @@ export const initSyncUI = (app) => {
         renderModal();
     };
     const createSheet = async () => {
+        if (blockedByHost()) return;
         if (!auth?.isConnected()) { alert('請先連接 Google 帳號。'); return; }
         try {
             setStatus('syncing', '建立試算表…');
@@ -318,7 +340,7 @@ export const initSyncUI = (app) => {
         await auth?.disconnect().catch(() => {});
         auth = null; engine = null;
         // 老師自己中斷：登入後不再出現「從 Google 雲端載入」提示（要再用時從設定視窗重新連線）
-        await saveCfg({ spreadsheetId: null, lastSyncAt: null, lastError: null, dailySchedule: null, autoOff: true });
+        await saveCfg({ spreadsheetId: null, host: null, lastSyncAt: null, lastError: null, dailySchedule: null, autoOff: true });
         candidates = null;
         syncState.clear(); await app.dbWrite({}, {}, ['syncState']);
         await app.setMeta('syncConflicts', []);
@@ -356,7 +378,7 @@ export const initSyncUI = (app) => {
     const receiptText = r => `名稱：${r.name || '未知'}；版本：${r.appVersion || '未知'}；列版本：${r.rev}；寫入裝置：${r.sourceDevice || '未知'}；寫入時間：${r.at || '未知'}；最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}；刪除：${r.deleted ? '是' : '否'}`;
     const retireDevice = async (id, contradictory = false) => {
         try {
-            const plan = (contradictory ? planContradictionRetirement : planDeviceRetirement)(cfg().versionGate, cfg().spreadsheetId, id, Object.values(S.meta.syncPeers || {})), r = plan.receipt;
+            const plan = (contradictory ? planContradictionRetirement : planDeviceRetirement)(cfg().versionGate, target(), id, Object.values(S.meta.syncPeers || {})), r = plan.receipt;
             if (!confirm(`${contradictory ? '請檢查試算表是否被手動改過。已核對以下矛盾，並確認這台裝置已遺失或停用？\n' + plan.evidence.map(receiptText).join('\n') : '這台舊裝置已停用？'}\n名稱：${r.name || '未知'}\nID：${id}\n最後版本：${r.appVersion || '未知'}\n列版本：${r.rev || '未知'}\n最後同步時間：${r.lastSyncAt ? app.localDateTime(r.lastSyncAt) : '未知'}\n\n請先備份並核對，確認已遺失或停止使用，不再以舊程式同步。原裝置列與歷史保留；這只確認當下收據及矛盾證據，新矛盾或之後舊版回流寫入較新列會重新封鎖。`)) return;
             await app.retireDevice(plan);
             schedule(500); await refreshIdle(); renderModal();
@@ -383,8 +405,8 @@ export const initSyncUI = (app) => {
         const conflicts = S.meta.syncConflicts || [];
         const legacy = (() => { try { return !!localStorage.getItem(LEGACY_FB_KEY); } catch { return false; } })();
         const sheetUrl = c.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${c.spreadsheetId}/edit` : null;
-        fill(modal.card, 
-            h('h2', { text: '☁️ 雲端同步（Google 帳號＋Google 試算表）' }),
+        const main = onHost(); const linked = !!connection()?.isConnected();
+        const sheets = [
             h('p', { class: 'setup-note', text: '不設定也能使用，資料存在這台電腦。設定後，資料會同步到「你自己的」Google 試算表，可在多台電腦使用。請先確認符合學校的個人資料規定；試算表預設不分享給任何人。' }),
             legacy ? h('p', { class: 'hw-banner teacher', text: '偵測到舊版 Firebase 設定：v6 已不再連線 Firebase，舊雲端資料不會被讀取或刪除。若需要舊雲端資料，請用 v5.1 版「匯出備份」後，在這裡「載入備份」。' }) : null,
             h('h3', { class: 'hw-sec', text: '1. Google 試算表授權' }),
@@ -405,15 +427,20 @@ export const initSyncUI = (app) => {
                 h('button', { class: 'btn btn-success', id: 'sync-create', disabled: connected ? null : true, text: '＋ 建立新的試算表', onclick: createSheet }),
                 h('input', { id: 'sync-sheet-id', type: 'text', placeholder: '或貼上試算表網址／ID', style: 'flex:2 1 220px' }),
                 h('button', { class: 'btn btn-secondary', id: 'sync-use', text: '使用這份', onclick: useSheet })),
-            h('h3', { class: 'hw-sec', text: '3. 狀態' }),
-            h('h4', { text: '試算表副本 · 台北每日 07:00／16:00' }),
+        ];
+        fill(modal.card,
+            h('h2', { text: main ? '☁️ 雲端同步（自己的主機）' : '☁️ 雲端同步（Google 帳號＋Google 試算表）' }),
+            main ? null : sheets,
+            host.section(),
+            h('h3', { class: 'hw-sec', text: main ? '狀態' : '3. 狀態' }),
+            h('h4', { text: `${main ? '主機同步' : '試算表副本'} · 台北每日 07:00／16:00` }),
             h('ul', { class: 'sync-status' },
                 h('li', { text: `狀態：${status.text}` }),
                 h('li', { text: `待同步：${status.pending} 筆（存在本機，不會遺失）` }),
                 h('li', { text: `上次同步：${c.lastSyncAt ? app.localDateTime(c.lastSyncAt) : '—'}` }),
-                h('li', { id: 'sync-next-slot', text: scheduleText({ schedule: c.dailySchedule, now: Date.now(), connected, online: navigator.onLine, format: app.localDateTime }) }),
+                h('li', { id: 'sync-next-slot', text: scheduleText({ schedule: c.dailySchedule, now: Date.now(), connected: linked, online: navigator.onLine, format: app.localDateTime }) }),
                 h('li', { id: 'sync-due-slots', text: `待補時段：${scheduledSlots(c.dailySchedule, Date.now()).map(app.localDateTime).join('、') || '無'}（頁面開著、網路和授權可用時執行）` }),
-                h('li', { text: `Google 授權：${connected ? `有效至 ${app.localDateTime(auth.expiresAt())}` : '需重新連線；未授權不會執行同步'}` }),
+                main ? null : h('li', { text: `Google 授權：${connected ? `有效至 ${app.localDateTime(auth.expiresAt())}` : '需重新連線；未授權不會執行同步'}` }),
                 c.dailySchedule?.lastCompletedAt ? h('li', { id: 'sync-slot-receipt', text: `時段收據：${(c.dailySchedule.lastSlots || []).map(app.localDateTime).join('、')}，完成 ${app.localDateTime(c.dailySchedule.lastCompletedAt)}` }) : null,
                 c.lastError ? h('li', { class: 'warn', text: `上次錯誤：${c.lastError.message}（${app.localDateTime(c.lastError.at)}）` }) : null,
                 c.lastStats ? h('li', { class: 'muted', text: `上次結果：上傳 ${c.lastStats.pushed}、下載 ${c.lastStats.pulled}、衝突 ${c.lastStats.conflicts}` }) : null),
@@ -430,7 +457,7 @@ export const initSyncUI = (app) => {
                     await app.setMeta('primaryDevice', { id: app.deviceId(), name: S.meta.deviceName, assignedAt: Date.now() }); schedule(); renderModal();
                 } })),
             c.decisions?.length ? h('details', { id: 'sync-decisions' }, h('summary', { text: '已完成的版本採用收據（保留最近 30 筆）' }), c.decisions.map(d => h('section', {}, h('b', { text: `${d.use === 'local' ? '這台電腦' : '雲端'} · ${d.source?.name || d.source?.id}（${d.source?.id || '未知裝置'}）· ${app.localDateTime(d.at)} · ${d.reason}` }), h('pre', { text: d.before && d.after ? diffKeys(d.before, d.after).map(k => `${fieldLabel(k)}：${readable(d.before[k])} → ${readable(d.after[k])}`).join('\n') : preview(d.after, d.before) })))) : null,
-            h('div', { class: 'modal-actions wrap' }, h('button', { class: 'btn btn-primary', id: 'sync-now', disabled: engine && connected ? null : true, text: '🔄 立即同步', onclick: () => runSync({ manual: true }) })),
+            h('div', { class: 'modal-actions wrap' }, h('button', { class: 'btn btn-primary', id: 'sync-now', disabled: engine && linked ? null : true, text: '🔄 立即同步', onclick: () => runSync({ manual: true }) })),
             conflicts.length ? h('h3', { class: 'hw-sec warn', text: `⚠ 衝突 ${conflicts.length} 筆：兩台裝置改了同一筆資料，請選擇要保留哪一個` }) : null,
             conflicts.length ? h('div', { class: 'sync-conflicts' }, conflicts.map(cf => h('div', { class: 'sync-conflict', dataset: { key: cf.key } },
                 h('strong', { text: `${TABLE_LABEL[cf.table] || cf.table}：${summary(cf.local || cf.remote)}` }),
@@ -444,10 +471,11 @@ export const initSyncUI = (app) => {
                     h('button', { class: 'btn btn-secondary', dataset: { use: 'remote' }, text: '用雲端的', onclick: () => resolve(cf.key, 'remote') }))))) : null,
             h('details', { class: 'hw-hist' }, h('summary', { text: '同步怎麼運作？' }),
                 h('ul', {}, ['每次修改先存在這台電腦，再自動同步（離線也能用）。', '只會新增或更新有變動的那幾列，不會整張表覆蓋。', '兩台電腦改到同一筆資料時，不會自動蓋掉，會在這裡讓你選。',
-                    'Google 授權約 1 小時過期，過期時請按「重新連線」；這段時間的修改都會保留。', '請不要手動修改試算表的 A–G 欄（同步用）；H 欄之後是給你閱讀的。'].map(t => h('li', { text: t })))),
+                    ...(main ? ['主機的登入最長 8 小時，過期或主機重新啟動後請按「登入主機」；這段時間的修改都會保留。', '主機沒有學生姓名。換電腦時先顯示「N號」，在學生名單匯入一次就會補上。', '斷網時不要重新整理網頁：重新整理需要連線才能登入。']
+                        : ['Google 授權約 1 小時過期，過期時請按「重新連線」；這段時間的修改都會保留。', '請不要手動修改試算表的 A–G 欄（同步用）；H 欄之後是給你閱讀的。'])].map(t => h('li', { text: t })))),
             h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', text: '關閉', onclick: () => modal.close() })));
     };
-    const summary = (e) => !e ? '（已刪除）' : e.name ? `${e.seat ? `${e.seat}號 ` : ''}${e.name}` : e.reason ? `${e.date || ''} ${e.reason}` : e.title || e.id;
+    const summary = (e) => !e ? '（已刪除）' : e.name ? `${e.seat ? `${e.seat}號 ` : ''}${e.name}` : e.seat ? `${e.seat}號` : e.reason ? `${e.date || ''} ${e.reason}` : e.title || e.id;
     const labels = { name: '名稱', groupCount: '小隊數', penaltyReasons: '愛心提醒原因', clearReasons: '愛心消除原因', redeemItems: '兌換清單', scoreReasons: '加扣分原因', sessionTimes: '記錄時段', hwTypes: '作業類型', hwReward: '作業獎勵', hwAutoHeart: '作業逾期提醒', collection: '圖鑑設定', groupWorlds: '小隊主題', collectionTags: '收藏標籤', studentSystem: '學生系統設定', updatedAt: '修改時間', createdAt: '建立時間', deleted: '刪除標記', seat: '座號', group: '小隊', removed: '移除標記', delta: '分數增減', reason: '原因', status: '確認狀態', undone: '已復原標記', revoked: '已撤銷標記', ts: '記錄時間', date: '記錄日期', confirmedAt: '確認時間', confirmedDate: '確認日期', redeem: '兌換標記', reviewNote: '審核備註', value: '設定內容', primaryDevice: '主要電腦', id: '識別碼', classId: '班級識別碼', targetId: '對象識別碼', targetType: '對象類型', kind: '紀錄類別', cost: '所需分數', correction: '更正軌跡', correctionOf: '更正來源', undoOf: '復原來源', batchId: '批次', xpv: 'XP版本', xpGroup: 'XP所屬小隊', recordedBy: '記錄人', session: '時段', assignedAt: '指派時間', from: '修改前', to: '修改後', at: '操作時間' };
     const fieldLabel = k => labels[k] || `其他欄位（${k}）`;
     const readable = value => {
@@ -465,32 +493,35 @@ export const initSyncUI = (app) => {
 
     return {
         /** 登入後呼叫：試算表授權綁定登入帳號（sub）；設定與同步狀態都在這個帳號自己的資料庫裡 */
-        async init({ identity: id, clientId: cid }) {
-            identity = id; clientId = cid;
+        async init({ identity: id, clientId: cid, signIn: si = null, hostHandoff = null }) {
+            identity = id; clientId = cid; signIn = si;
+            await host.open(app.accountTag?.());
             await loadSyncState();
             auth = createGoogleAuth({ clientId, expectedSub: identity.sub, loginHint: identity.email });
             buildEngine();
-            if (cfg().spreadsheetId && !cfg().dailySchedule) await saveCfg({ dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
+            if (target() && !cfg().dailySchedule) await saveCfg({ dailySchedule: { startedAt: Date.now(), completedThrough: 0 } });
             await refreshIdle();
             renderBanner();
             cadence = setInterval(() => checkDaily().catch(() => {}), 30_000);
+            // 只有老師已經開始用主機，才會把登入憑證送到主機
+            if (host.mode() && hostHandoff?.verifier) host.connect(hostHandoff).then(ok => { if (ok && onHost()) return runSync(); }).catch(() => {});
         },
         /** 登出／切換帳號：停止排程、撤銷記憶體中的 token、不再送出任何資料 */
         async stop() {
             stopped = true; clearTimeout(timer); clearInterval(cadence); queuedResolutions.clear();
             const a = auth; auth = null; engine = null; hashCache.clear();
             renderBanner();
-            await a?.disconnect().catch(() => {});
+            await Promise.all([a?.disconnect().catch(() => {}), host.stop().catch(() => {})]);
         },
         /** 待同步筆數；尚未指定試算表（只存本機）時回傳 null：不是「待同步」，而是根本沒有雲端（BUG-012） */
-        pendingCount: async () => !cfg().spreadsheetId ? null : (engine || createSyncEngine({ local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES, hashCache })).pending(),
+        pendingCount: async () => !target() ? null : (engine || createSyncEngine({ local: onHost() ? host.nameless : local, remote: null, deviceId: app.deviceId(), tables: SYNC_TABLES, hashCache })).pending(),
         versionStatus,
         async assertCompatibleForPublish() {
             const latest = await app.readVersionMeta?.();
             const saved = latest ? latest.sync : await app.readMeta?.('sync');
             if (saved) S.meta.sync = saved;
             if (latest) S.meta.syncPeers = latest.peers;
-            return assertDeviceVersions(cfg().versionGate, cfg().spreadsheetId, Object.values(S.meta.syncPeers || {}));
+            return assertDeviceVersions(cfg().versionGate, target(), Object.values(S.meta.syncPeers || {}));
         },
         schedule, runSync, openModal, restore, status: () => status,
     };

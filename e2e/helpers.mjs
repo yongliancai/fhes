@@ -153,6 +153,7 @@ export const openApp = async (opts = {}) => {
         let cfg = readFileSync(join(ROOT, 'src', 'config.js'), 'utf8');
         if (opts.clientId === null) cfg = cfg.replace(/export const GOOGLE_CLIENT_ID = '[^']*';/, "export const GOOGLE_CLIENT_ID = '';");
         cfg = cfg.replace(/export const STUDENT_API_BASE = '[^']*';/, `export const STUDENT_API_BASE = '${opts.studentApi || ''}';`);
+        cfg = cfg.replace(/export const TEACHER_STORE_BASE = '[^']*';/, `export const TEACHER_STORE_BASE = '${opts.teacherStore || ''}';`);   // 測試永遠不連正式主機
         await context.route(/\/src\/config\.js$/, r => r.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: cfg }));
     }
     if (clientId) await context.addInitScript((cid) => { try { if (!localStorage.getItem('fhes_google_client_id')) localStorage.setItem('fhes_google_client_id', cid); } catch { /* ignore */ } }, clientId);
