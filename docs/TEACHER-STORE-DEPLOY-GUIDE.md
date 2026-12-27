@@ -2,13 +2,23 @@
 
 這份由主人親手在主機上執行。AI 不連線、不登入這台主機，也看不到任何金鑰。範例檔都在 `deploy/`。
 
-**這個階段做完的樣子**：主機上多一個獨立程式，只有你電腦上的「試用網頁」連得到，裡面只有假資料。正式網頁沒有任何改變，老師完全看不到。
+**這個階段做完的樣子**：主機上多一個獨立程式，只有你電腦上的「試用網頁」連得到，裡面只有假資料。正式網頁不會出現主機功能；唯一的改變是登入時的內部檢查碼換了產生方式，所以合併後要先做下面的登入檢查。
 
 **還不可以做**：放真實學生資料、把老師的真實帳號加進名單、改正式網頁的設定。那是第 3 階段，要你另外核准。
 
 全部約 1.5～2 小時。每一步都有「應該看到」；不一樣就停下來，把畫面文字（不含金鑰）貼給 AI。
 
 ---
+
+## 合併後先做：確認正式網頁能登入（5 分鐘）
+
+這次改了登入程式：Google 登入用的一次性檢查碼（nonce）改成由雜湊產生。主機網址留空時也會用到，所有老師都受影響。自動測試用的是模擬的 Google，所以合併、正式網頁更新後，請先用 **Chrome** 開正式網頁，各做一次：
+
+- [ ] 用平常的帳號登入：進得去，班級資料都在
+- [ ] 按「切換帳號」：出現 Google 的帳號選擇畫面，能換成另一個帳號（例如測試帳號），看不到前一個帳號的班級
+- [ ] 再切換回平常的帳號：班級資料都在
+
+任何一項不對就先不要做後面的步驟，把畫面文字貼給 AI；需要時退回這次合併，老師電腦裡的資料不受影響。
 
 ## 0. 開始前（10 分鐘）
 
@@ -78,7 +88,7 @@ sudo -u fhes-teacher nano /srv/fhes-teacher/fhes-teacher.env
 | `FHES_TEACHER_STORE_ALLOW` | 測試用 Google 帳號的完整 Email |
 | `FHES_IP_SALT` | 上面指令印出的那串亂數 |
 
-**資料金鑰不寫在任何檔案**。程式在設定裡看到金鑰會拒絕啟動。
+**資料金鑰不要寫進任何檔案**。程式只認名稱：設定裡有 `FHES_TEACHER_…KEY…` 這種名稱（例如 `FHES_TEACHER_DATA_KEY`）才會拒絕啟動。用別的名稱、寫在註解或其他檔案裡，程式不會發現，要靠你自己不寫。
 
 ## 4. 安裝服務（10 分鐘）
 
@@ -99,7 +109,7 @@ sudo ls -l /run/fhes-teacher/unlock.sock
 應該看到：
 
 - `active`
-- `{"ok":true,"unlocked":false}`（上鎖狀態是正常的）
+- `{"ok":true,"unlocked":false}`（上鎖狀態是正常的）。服務剛啟動要幾秒才會回應；`curl` 沒有輸出時，等 3～5 秒再執行一次，還是沒有才看下面的原因
 - `/run/fhes-teacher` 是 `drwx------`、`unlock.sock` 是 `srw-------`，擁有者都是 `fhes-teacher`
 
 沒有啟動時看原因：`sudo journalctl -u fhes-teacher -n 30 --no-pager`
@@ -161,7 +171,7 @@ systemctl list-timers fhes-teacher-backup.timer --no-pager
 sudo ls -l /srv/fhes-teacher/backups
 ```
 
-- `cat` 印出的內容同樣存到兩個離線地方，不要截圖。
+- `cat` 印出的內容同樣存到兩個離線地方，不要截圖。存好後**關掉這個 SSH 視窗再重新登入**，清掉畫面上的金鑰。
 - 應該看到：`備份完成：fhes-teacher-….db.enc`（「班級成員資格 0 筆」是正常的，那是學生系統的欄位）、下次執行時間、一個 `.db.enc` 檔。
 - 之後每天 03:30、上課日再加 12:40 自動備份，保留 30 天。
 - **異地備份**：第 2 階段每週手動抓一次到自己電腦就夠。第 3 階段前要決定固定的存放地點（檔案已加密，但金鑰不可以放在同一處）。
@@ -224,7 +234,7 @@ sudo systemctl start fhes-teacher
 | 某個帳號要停權 | `cd /srv/fhes-teacher/app && sudo -u fhes-teacher env FHES_TEACHER_DB_PATH=/srv/fhes-teacher/data/teacher.db /srv/fhes-teacher/node/bin/node server/teacher/admin.mjs list`，再把 `list` 換成 `suspend <老師代號>` |
 | 新版程式有問題 | 停服務 → `sudo -u fhes-teacher git -C /srv/fhes-teacher/app checkout --detach <上一版>` → 第 1 步的 `npm ci` → 啟動 → 輸入金鑰。舊程式說資料庫比較新時，要同時還原升級前的備份（第 9 步） |
 | 資料庫壞了 | 第 9 步的還原 |
-| 完全移除 | 先停服務；CloudPanel 刪除 `fhes-api` 網站；`sudo rm /etc/systemd/system/fhes-teacher*`、`sudo systemctl daemon-reload`；最後 `sudo userdel fhes-teacher`、`sudo rm -r /srv/fhes-teacher`（資料與備份一起消失，無法復原；確定不需要才執行）；刪掉 DNS 紀錄 |
+| 完全移除 | 先停服務和備份排程：`sudo systemctl disable --now fhes-teacher fhes-teacher-backup.timer`；CloudPanel 刪除 `fhes-api` 網站；`sudo rm /etc/systemd/system/fhes-teacher*`、`sudo systemctl daemon-reload`；最後 `sudo userdel fhes-teacher`、`sudo rm -r /srv/fhes-teacher`（資料與備份一起消失，無法復原；確定不需要才執行）；刪掉 DNS 紀錄 |
 | 影響到其他網站 | 先停服務，把第 5 步存的 Vhost 原文貼回；仍不行才用 Hostinger 快照整台退回（其他網站也會回到快照時間） |
 
 ## 11. 平常要注意
