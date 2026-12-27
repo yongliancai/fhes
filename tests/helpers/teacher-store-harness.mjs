@@ -25,10 +25,10 @@ export const makeStore = async ({ file = ':memory:', key = newKey(), unlock = tr
         login: async (p, deviceId = 'dev-aaaa') => app.inject({ method: 'POST', url: '/api/store/session', headers: { origin: TEACHER_ORIGIN }, payload: { credential: p.credential, verifier: p.verifier, deviceId } }),
         /** 給前端轉接器用的 fetch；faults：{ match, afterApply } 可模擬斷線與「成功但回應遺失」 */
         fetch: async (url, init = {}) => {
-            const path = new URL(url).pathname; requests.push({ method: init.method, path, body: init.body || '' });
+            const { pathname: path, search } = new URL(url); requests.push({ method: init.method, path, search, body: init.body || '' });
             const i = faults.findIndex(f => f.match.test(`${init.method} ${path}`)); const f = i >= 0 ? faults.splice(i, 1)[0] : null;
             if (f && !f.afterApply) throw new TypeError('Failed to fetch');
-            const r = await app.inject({ method: init.method, url: path, headers: { ...init.headers, origin: TEACHER_ORIGIN }, ...(init.body ? { payload: init.body } : {}) });
+            const r = await app.inject({ method: init.method, url: path + search, headers: { ...init.headers, origin: TEACHER_ORIGIN }, ...(init.body ? { payload: init.body } : {}) });
             if (f) throw new TypeError('Failed to fetch');
             return { ok: r.statusCode < 300, status: r.statusCode, json: async () => r.json() };
         },

@@ -186,14 +186,20 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
     };
     const getRow = db.prepare('SELECT * FROM teacher_rows WHERE teacher_id = ? AND tbl = ? AND id = ?');
 
-    // 整份清單一次回傳（同一個時間點）；分頁可能漏掉某幾筆，同步引擎會誤以為雲端缺資料而重傳
-    app.get('/api/store/manifest', { ...data, schema: noInput }, async (req) => {
-        const tables = {};
-        for (const r of db.prepare('SELECT teacher_id, tbl, id, rev, hash, deleted, updated_at, device FROM teacher_rows WHERE teacher_id = ?').iterate(req.who.teacher)) {
+    // 整份清單一次回傳（同一個時間點）；分頁可能漏掉某幾筆，同步引擎會誤以為雲端缺資料而重傳。
+    // 帶 since（上次拿到的 cursor）時只回有變動的列，另外附總筆數讓前端核對合併後是不是完整。
+    // epoch：程式重新啟動（例如還原備份）或永久刪除後就換，舊的 cursor 一律失效、重新傳全部。
+    const epochs = new Map();
+    const epochOf = (teacher) => { if (!epochs.has(teacher)) epochs.set(teacher, randomBytes(9).toString('hex')); return epochs.get(teacher); };
+    const lastSeq = db.prepare('SELECT COALESCE(MAX(seq), 0) n FROM teacher_rows WHERE teacher_id = ?');
+    app.get('/api/store/manifest', { ...data, schema: { querystring: { type: 'object', additionalProperties: false, properties: { since: { type: 'string', pattern: '^[0-9a-f]{18}\\.[0-9]{1,12}$' } } } } }, async (req) => {
+        const me = req.who.teacher; const [epoch, seq] = (req.query.since || '.').split('.');
+        const full = epoch !== epochOf(me); const tables = {};
+        for (const r of db.prepare('SELECT teacher_id, tbl, id, rev, hash, deleted, updated_at, device FROM teacher_rows WHERE teacher_id = ? AND seq > ?').iterate(me, full ? -1 : Number(seq))) {
             const p = publicRow(r, false);
             (tables[r.tbl] ??= []).push([p.id, p.rev, p.hash, p.updatedAt, p.deleted ? 1 : 0, p.device, p.bad ? 1 : 0]);
         }
-        return { tables };
+        return { tables, full, cursor: `${epochOf(me)}.${lastSeq.get(me).n}`, count: db.prepare('SELECT COUNT(*) n FROM teacher_rows WHERE teacher_id = ?').get(me).n };
     });
 
     const heavy = new Map();                                    // 老師 → { since, rows, told }
@@ -223,7 +229,7 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
         return Buffer.byteLength(JSON.stringify(r.entity)) > STORE_LIMITS.entityBytes ? '單筆資料太大' : null;
     };
     const write = db.transaction((who, table, rows) => {
-        const t = now(); const stale = []; let missing = false; let written = 0; let created = 0;
+        const t = now(); const seq = lastSeq.get(who.teacher).n + 1; const stale = []; let missing = false; let written = 0; let created = 0;
         for (const r of rows) {
             const cur = getRow.get(who.teacher, table, r.id); const rev = r.expectRev + 1;
             if (!cur && r.expectRev > 0) { missing = true; continue; }
@@ -234,11 +240,11 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
             const content = r.deleted ? null : keyring.sealContent(ref, JSON.stringify(r.entity));
             if (cur) {
                 if (cur.content) db.prepare('INSERT INTO row_history (teacher_id, tbl, id, rev, updated_at, device, content, replaced_at) VALUES (?,?,?,?,?,?,?,?)').run(who.teacher, table, r.id, cur.rev, cur.updated_at, cur.device, cur.content, t);
-                db.prepare('UPDATE teacher_rows SET rev = ?, hash = ?, deleted = ?, updated_at = ?, device = ?, written_at = ?, content = ? WHERE teacher_id = ? AND tbl = ? AND id = ?')
-                    .run(rev, keyring.sealHash(ref, r.hash), r.deleted ? 1 : 0, r.updatedAt, who.device, t, content, who.teacher, table, r.id);
+                db.prepare('UPDATE teacher_rows SET rev = ?, hash = ?, deleted = ?, updated_at = ?, device = ?, written_at = ?, content = ?, seq = ? WHERE teacher_id = ? AND tbl = ? AND id = ?')
+                    .run(rev, keyring.sealHash(ref, r.hash), r.deleted ? 1 : 0, r.updatedAt, who.device, t, content, seq, who.teacher, table, r.id);
             } else {
-                db.prepare('INSERT INTO teacher_rows (teacher_id, tbl, id, rev, hash, deleted, updated_at, device, written_at, content) VALUES (?,?,?,?,?,0,?,?,?,?)')
-                    .run(who.teacher, table, r.id, rev, keyring.sealHash(ref, r.hash), r.updatedAt, who.device, t, content);
+                db.prepare('INSERT INTO teacher_rows (teacher_id, tbl, id, rev, hash, deleted, updated_at, device, written_at, content, seq) VALUES (?,?,?,?,?,0,?,?,?,?,?)')
+                    .run(who.teacher, table, r.id, rev, keyring.sealHash(ref, r.hash), r.updatedAt, who.device, t, content, seq);
                 created++;
             }
             written++;
@@ -301,6 +307,7 @@ export const buildTeacherApp = ({ db, keyring, config, jwks, now = () => Date.no
             log(req, 'wipe', n);
             return n;
         }).immediate();
+        epochs.delete(req.who.teacher);
         db.pragma('wal_checkpoint(TRUNCATE)');                  // 舊內容不留在 WAL 檔
         return { ok: true, removed };
     });

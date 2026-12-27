@@ -1,23 +1,16 @@
 // 老師端主機同步（階段 1，ADR-031）：讓現有同步引擎可以改接自己的主機。引擎、計分、衝突處理都不改。
-// 目前畫面還沒有接上這裡；正式切換是後面階段的工作。
+// 畫面在 src/ui/host-ui.js；src/config.js 的 TEACHER_STORE_BASE 留空時完全不會用到。
 //
 //   createHostApi        登入與呼叫；登入憑證只在記憶體
 //   createHostAdapter    引擎要的五個動作：先拿整份清單，只下載內容不同的列
+//   copyToHost／verifyHost 主機只收副本時用：以這台電腦為準上傳，再把主機內容逐筆下載核對
 //   withoutLocalNames    包在本機資料外面：姓名不上傳，下載時用這台電腦的姓名補回
 import { SyncError, asSyncError } from './engine.js';
 import { entityHash, createHashCache } from '../core/ids.js';
+import { createLoginProof } from '../auth/login-proof.js';
 import { STORE_LIMITS, STORE_TABLES, withoutNames, withLocalNames, blockedField } from '../core/teacher-store.js';
 
-const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-/**
- * 登入前產生：nonce 交給 Google（學生系統也會看到），verifier 只交給老師端主機。
- * 學生系統就算被攻破，也不能把老師的憑證拿來登入老師端主機。
- */
-export const createLoginProof = async (webCrypto = globalThis.crypto) => {
-    const verifier = b64url(webCrypto.getRandomValues(new Uint8Array(32)));
-    const digest = await webCrypto.subtle.digest('SHA-256', new TextEncoder().encode(`fhes-teacher-store|${verifier}`));
-    return { verifier, nonce: b64url(new Uint8Array(digest)) };
-};
+export { createLoginProof };
 
 /** 主機回應 → 引擎認得的錯誤（retryable 的會自動重試，其他要老師處理） */
 export const hostError = (status, data = {}) => {
@@ -36,6 +29,7 @@ export const hostError = (status, data = {}) => {
 export const createHostApi = ({ base, fetchFn = (...a) => fetch(...a), now = () => Date.now() }) => {
     const root = String(base || '').replace(/\/+$/, '');
     let token = null; let expiresAt = 0; let device = null;
+    let list = null;                                            // 這次登入期間的完整清單 { cursor, tables: Map }
     const send = async (method, path, body, headers = {}) => {
         let r;
         try { r = await fetchFn(root + path, { method, credentials: 'omit', cache: 'no-store', headers: { ...headers, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); }
@@ -52,15 +46,31 @@ export const createHostApi = ({ base, fetchFn = (...a) => fetch(...a), now = () 
     };
     return {
         get connected() { return !!token && now() < expiresAt; },
+        get expiresAt() { return token ? expiresAt : 0; },
         get deviceId() { return device; },
+        invalidate() { token = null; list = null; },
         /** credential：Google ID token；verifier：createLoginProof() 產生的那一個（各用一次） */
         async connect({ credential, verifier, deviceId }) {
             const r = await send('POST', '/api/store/session', { credential, verifier, deviceId });
-            token = r.token; expiresAt = r.expiresAt; device = deviceId;
+            token = r.token; expiresAt = r.expiresAt; device = deviceId; list = null;
             return { expiresAt, newDevice: r.newDevice };
         },
-        async disconnect() { try { if (token) await call('POST', '/api/store/logout'); } catch { /* 已失效也沒關係 */ } finally { token = null; } },
-        manifest: () => call('GET', '/api/store/manifest'),
+        async disconnect() { try { if (token) await call('POST', '/api/store/logout'); } catch { /* 已失效也沒關係 */ } finally { token = null; list = null; } },
+        /**
+         * 完整清單。第一次全部下載，之後只拿有變動的列合併進來，再用總筆數核對；對不上就重新下載全部。
+         * 回傳的一定是完整清單：同步引擎會把清單裡沒有的列當成雲端遺失而重新上傳。
+         */
+        async manifest() {
+            const load = async (since) => {
+                const r = await call('GET', `/api/store/manifest${since ? `?since=${since}` : ''}`);
+                if (r.full) list = { cursor: r.cursor, tables: new Map() };
+                for (const [t, rows] of Object.entries(r.tables)) { if (!list.tables.has(t)) list.tables.set(t, new Map()); for (const x of rows) list.tables.get(t).set(x[0], x); }
+                list.cursor = r.cursor;
+                return [...list.tables.values()].reduce((n, m) => n + m.size, 0) === r.count;
+            };
+            if (!(await load(list?.cursor)) && !(await load(null))) throw new SyncError('network', '主機清單不完整，稍後自動重試。', { retryable: true });
+            return { tables: Object.fromEntries([...list.tables].map(([t, m]) => [t, [...m.values()]])) };
+        },
         readRows: (table, ids, content) => call('POST', '/api/store/rows/read', { table, ids, content }),
         writeRows: (table, rows) => call('PUT', '/api/store/rows', { table, rows }),
         history: (table, id) => call('POST', '/api/store/history', { table, id }),
@@ -147,6 +157,44 @@ export const createHostAdapter = ({ api, local, hashCache = createHashCache() })
         append: async (table, values) => { await write(table, values); return values.map(v => v[0]); },
         update: async (table, items) => write(table, items.map(i => i.values)),
     };
+};
+
+/**
+ * 主機只收副本：以這台電腦為準，把不同的列上傳、多出來的列標記刪除。不會改到這台電腦的任何資料。
+ * local 必須經過 withoutLocalNames。expected：這次送出的內容雜湊，交給 verifyHost 核對。
+ * 一次要刪掉很多列時先停下（例如這台電腦的資料還沒載入完整），要老師確認才繼續。
+ */
+export const copyToHost = async ({ api, local, tables, now = () => Date.now(), allowDeletes = false, hashCache = createHashCache() }) => {
+    const manifest = (await api.manifest()).tables; const expected = new Map(); const plan = []; let removed = 0; let total = 0;
+    for (const { table } of tables) {
+        const theirs = new Map((manifest[table] || []).map(r => [r[0], r])); const rows = []; total += theirs.size;
+        for (const e of await local.list(table)) {
+            const id = String(e.id); const hash = hashCache.hash(`${table}|${id}`, e); expected.set(`${table}|${id}`, hash);
+            const field = blockedField(table, e);
+            if (field) throw new SyncError('bad-request', `資料含有學生姓名或主機不認得的欄位（${field}），已停止上傳。`);
+            const t = theirs.get(id); theirs.delete(id);
+            if (!t || t[4] || t[6] || t[2] !== hash) rows.push({ id, expectRev: t ? t[1] : 0, hash, updatedAt: now(), deleted: false, entity: structuredClone(e) });
+        }
+        for (const [id, t] of theirs) if (!t[4]) { rows.push({ id, expectRev: t[1], hash: '', updatedAt: now(), deleted: true }); removed++; }
+        plan.push([table, rows]);
+    }
+    if (!allowDeletes && removed > 50 && removed > total * 0.2) throw new SyncError('confirm', `這台電腦比主機少了 ${removed} 筆資料，已停止更新副本。請先確認這台電腦的資料完整。`);
+    let uploaded = 0;
+    for (const [table, rows] of plan) for (const b of batches(rows)) { await api.writeRows(table, b); uploaded += b.filter(r => !r.deleted).length; }
+    return { expected, uploaded, removed };
+};
+/** 把主機上的內容逐筆下載回來核對；回傳不一致的筆數與是哪幾筆（只有資料表與編號） */
+export const verifyHost = async ({ api, expected }) => {
+    const manifest = (await api.manifest()).tables; const seen = new Set(); const wrong = [];
+    for (const [table, rows] of Object.entries(manifest)) {
+        const live = rows.filter(r => !r[4]);
+        for (const ids of chunk(live.map(r => r[0]))) for (const r of (await api.readRows(table, ids, true)).rows) {
+            const k = `${table}|${r.id}`; seen.add(k);
+            if (r.bad || r.deleted || expected.get(k) !== entityHash(r.entity)) wrong.push(k);
+        }
+    }
+    for (const k of expected.keys()) if (!seen.has(k)) wrong.push(k);
+    return { checked: expected.size, different: wrong.length, wrong };
 };
 
 /** 引擎看到的本機資料沒有姓名；寫回本機時補上。其他功能（狀態、衝突紀錄）原樣沿用 */

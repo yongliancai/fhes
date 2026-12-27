@@ -35,7 +35,7 @@ test('cross-teacher: every way for B to reach A\'s data is refused, and looks th
         const a = as(H, await tokenOf(H, TEACHER_A, 'dev-aaaa')); const b = as(H, await tokenOf(H, TEACHER_B, 'dev-bbbb'));
         await seedA(a);
         const before = H.db.prepare('SELECT * FROM teacher_rows ORDER BY id').all();
-        assert.deepEqual((await b('GET', 'manifest')).json(), { tables: {} });
+        assert.deepEqual((await b('GET', 'manifest')).json().tables, {});
         const pairs = [
             (id) => b('POST', 'rows/read', { table: 'events', ids: [id], content: true }),
             (id) => b('POST', 'rows/read', { table: 'events', ids: [id], content: false }),
@@ -48,7 +48,7 @@ test('cross-teacher: every way for B to reach A\'s data is refused, and looks th
             assert.equal(real.statusCode, 404, `case ${i}`); assert.equal(real.body, none.body, `case ${i} reveals that the row exists`);
         }
         const mixed = await b('PUT', 'rows', { table: 'events', rows: [row({ id: 'mine', delta: 1 }), row({ id: 'e1', delta: 99 }, 2)] });
-        assert.equal(mixed.statusCode, 404); assert.deepEqual((await b('GET', 'manifest')).json(), { tables: {} }, 'nothing of a refused batch is kept');
+        assert.equal(mixed.statusCode, 404); assert.deepEqual((await b('GET', 'manifest')).json().tables, {}, 'nothing of a refused batch is kept');
         for (const act of ['revoke', 'restore']) assert.equal((await b('POST', `devices/dev-aaaa/${act}`, {})).statusCode, 404);
         assert.deepEqual((await b('GET', 'devices')).json().devices.map(d => d.deviceId), ['dev-bbbb']);
         assert.ok((await b('GET', 'activity')).json().entries.every(e => e.deviceId === 'dev-bbbb'));
@@ -314,7 +314,7 @@ test('export is an importable v6 backup without names; wipe removes everything a
         for (const t of ['teacher_rows', 'row_history']) assert.equal(H.db.prepare(`SELECT COUNT(*) n FROM ${t}`).get().n, 0);
         for (const [m, path, body] of [['GET', 'manifest'], ['PUT', 'rows', { table: 'events', rows: [row({ id: 'e1' })] }]]) assert.equal((await a(m, path, body)).statusCode, 410);
         assert.equal((await a('POST', 'reopen', { confirm: REOPEN_CONFIRM })).statusCode, 200);
-        assert.deepEqual((await a('GET', 'manifest')).json(), { tables: {} });
+        assert.deepEqual((await a('GET', 'manifest')).json().tables, {});
     } finally { await H.close(); }
 });
 

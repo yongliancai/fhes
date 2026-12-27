@@ -1,0 +1,32 @@
+# nginx 範本：老師端主機的子網域（CloudPanel → 該網站 → Vhost）。只改這一個網站。說明：docs/TEACHER-STORE-DEPLOY-GUIDE.md 第 5 步
+
+# 【A】放在最上面、server { 之前
+limit_req_zone $binary_remote_addr zone=fhes_teacher:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=fhes_teacher_login:10m rate=20r/m;
+
+# 【B】放在 server { … } 裡面，取代原本的 location / { … }
+    client_max_body_size 5m;
+    limit_req_status 429;
+    gzip on;
+    gzip_proxied any;
+    gzip_types application/json;
+    # 有自己的 add_header，全域的 X-Frame-Options／Referrer-Policy 就不會再加一份（BUG-038）
+    add_header X-Permitted-Cross-Domain-Policies master-only;
+
+    location = /api/store/session {
+        limit_req zone=fhes_teacher_login burst=10 nodelay;
+        proxy_pass http://127.0.0.1:8791;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location / {
+        limit_req zone=fhes_teacher burst=80 nodelay;
+        proxy_pass http://127.0.0.1:8791;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
