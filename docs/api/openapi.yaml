@@ -295,6 +295,13 @@ paths:
     get: { security: [{ studentCookie: [] }], summary: 小組園區, responses: { "200": { description: "{ published, publishedAt, group: GroupDto|null, care: CareSummary, badges, myToday: {used, limit} }" } } }
   /api/student/accessories:
     get: { security: [{ studentCookie: [] }], summary: "我的配件（批次 E2；也有 /api/student/classes/{memberId}/accessories）", responses: { "200": { description: "{ published, publishedAt, enabled, balance, reserved, available, costs, owned, requests: [{ id, itemId, price, status, reason, charged, free, createdAt, decidedAt }], limits: { pendingPerStudent, expireDays } }；舊的發布資料沒有配件欄位 → enabled=false" } } }
+  /api/student/avatar:
+    get: { security: [{ studentCookie: [] }], summary: "我的角色（批次 E4；也有 /api/student/classes/{memberId}/avatar）", responses: { "200": { description: "{ published, appearance: {v,hair,skin,top,bottom}（沒存過 → 預設）, equipped: {head,face,hand,back,feet}（已不擁有的自動拿掉）, owned, version（沒存過 → 0）, updatedAt }" } } }
+    put:
+      security: [{ studentCookie: [], csrf: [] }]
+      summary: "儲存外觀與穿戴（批次 E4）"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [appearance, equipped, version], properties: { appearance: { type: object }, equipped: { type: object, description: "五個部位，每個是 null 或自己擁有的 acc-<slot>-NN" }, version: { type: integer, minimum: 0 } } } } } }
+      responses: { "200": { description: "和 GET 一樣的內容（version 加 1）" }, "400": { description: "invalid_avatar（details）" }, "409": { description: "not_published 或 stale（currentVersion）" }, "429": { description: "每分鐘 20 次" } }
   /api/student/accessory-requests:
     post:
       security: [{ studentCookie: [], csrf: [] }]

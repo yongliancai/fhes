@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## BUG-045 (test harness) — the batch E4 browser test expected 3D on Firefox in Linux CI, which has no WebGL (2027-01-02, batch E4 PR #26)
+
+- **DETECT**: CI run 53301636957 `e2e-compat (firefox)` on Ubuntu timed out in 「批次 E4: 我的角色」 waiting for `#stu-avatar-stage[data-state="ready"]`. The browser log shows `Failed to create WebGL context … Exhausted GL driver options`. Edge, WebKit and Firefox on Windows, and Chromium in CI, passed.
+- **ROOT_CAUSE**: the page did the right thing (2D card, `data-state="fallback"`); the test assumed every engine can draw WebGL. The E1 test (`avatar-lab.e2e.mjs`) already checks for this, the E4 test did not.
+- **FIX**: `e2e/student.e2e.mjs` asks the page whether WebGL works; without it the test waits for the 2D fallback and skips only the 3D mount checks (choosing, wearing, saving, reload and the no-console-error check still run). The batch E5 garden test does the same.
+- **PREVENT/PROVE**: CI reruns all three engines on #26 and the E5 PR; locally the 3D path still passes in Edge.
+
 ## BUG-044 (test harness) — Firefox on Linux CI reported overflow from inside a closed `<details>` after the window was narrowed (2027-01-02, batch E2 PR #25)
 
 - **DETECT**: CI `e2e-compat (firefox)` on Ubuntu failed `e2e/phase1-rereview3.e2e.mjs › per-device old-version gate…`: at 768 px the overflow check listed `div.stu-row right=924`, `button#acc-give right=813` and a paragraph at 924 — all inside the new, closed 「給予或撤回配件」 panel of the student system dialog. Windows Firefox, Edge and WebKit passed.

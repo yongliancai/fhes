@@ -12,6 +12,7 @@ import { sceneCreature } from '../art/student-art.js';
 import { sceneSVG, placeInScene } from '../art/scenes.js';
 import { ACCESSORIES, SLOT_NAMES, accessoryById } from '../data/avatar-catalog.js';
 import { rejectReasonText } from '../core/accessory-requests.js';
+import { renderAvatarRoom } from './avatar-room.js';
 
 const root = document.getElementById('app');
 const STALE_DAYS = 3;
@@ -167,7 +168,7 @@ const switchClass = (id) => {
 };
 
 // ------------------------------------------------------------ 主畫面
-const TABS = [['growth', '🌱', '我的成長'], ['homework', '📚', '我的作業'], ['zoo', '🐾', '小組園區'], ['help', '❓', '說明']];
+const TABS = [['growth', '🌱', '我的成長'], ['avatar', '🧒', '我的角色'], ['homework', '📚', '我的作業'], ['zoo', '🐾', '小組園區'], ['help', '❓', '說明']];
 const HELPER_TAB = ['helper', '📝', '登記作業'];
 
 const header = () => h('header', { class: 'stu-header' },
@@ -188,7 +189,7 @@ const classBar = () => {
 };
 
 const showMain = async (notice = '') => {
-    const tabs = isHelper() ? [...TABS.slice(0, 3), HELPER_TAB, TABS[3]] : TABS;
+    const tabs = isHelper() ? [...TABS.slice(0, 4), HELPER_TAB, TABS[4]] : TABS;
     if (!tabs.some(([id]) => id === tab)) tab = 'growth';
     const body = h('section', { id: 'stu-body', class: 'stu-body', tabindex: '-1', dataset: { member: current } });
     const nav = h('nav', { class: 'stu-tabs', 'aria-label': '分頁' }, tabs.map(([id, icon, label]) => h('button', {
@@ -203,6 +204,7 @@ const showMain = async (notice = '') => {
     const get = async (sub) => { const d = await api('GET', classPath(sub)); if (!live()) throw STALE; return d; };
     try {
         if (tab === 'growth') await renderGrowth(body, get);
+        else if (tab === 'avatar') await renderAvatarRoom(body, { get, put: (sub, b) => api('PUT', classPath(sub), b), live, msg, notPublished, fail, reducedMotion, goGrowth: () => { tab = 'growth'; showMain(); } });
         else if (tab === 'homework') await renderHomework(body, get);
         else if (tab === 'zoo') await renderZoo(body, get, live);
         else if (tab === 'helper') await renderHelper(body, get, live);

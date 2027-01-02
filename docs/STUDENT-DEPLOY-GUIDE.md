@@ -133,6 +133,17 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 
 合併後，**所有老師裝置要升到 v6.2.4**（重新整理網頁，在「⚙️ 設定」確認版本）。漏掉的 v6.2.3 裝置每次發布，都會讓學生的「我的收藏」暫時消失。
 
+## 9. 更新到批次 E4（我的角色，資料庫 v8）
+
+和第 8 節同樣的步驟，但 **`db.mjs` 檢查這次會有輸出**（新增 `student_avatars` 資料表，版本 7 → 8），所以**一定先做加密備份**。之後多檢查兩項：
+
+```sh
+curl -s -D - -o /dev/null http://127.0.0.1:8790/student.html | grep -i content-security-policy   # 要含 'wasm-unsafe-eval' 與 blob:
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/assets/3d/manifest.json             # 200
+```
+
+退回：舊程式會拒絕開啟 v8 資料庫，所以回退程式時要同時還原升級前的備份（第 7 節情況 C）；學生存的外觀會回到備份時間點。
+
 ## 管理備援（主機 CLI）
 
 只在網頁管理頁（`admin.html`）不能用時使用。資料庫版本 4（v6.2 多班級 P2）之後才有。
