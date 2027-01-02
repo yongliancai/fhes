@@ -1,7 +1,7 @@
 // 批次 E1：平板分級（Chromebook／iPad）與自動降級規則
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIERS, TIER_ORDER, detectDeviceClass, initialTier, createGovernor, planCrowd, GOVERNOR_RULES } from '../src/core/perf-tier.js';
+import { TIERS, TIER_ORDER, detectDeviceClass, initialTier, createGovernor, planCrowd, planScene, LOD_MARGIN, GOVERNOR_RULES } from '../src/core/perf-tier.js';
 
 const UA = {
     chromebook: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -83,4 +83,26 @@ test('planCrowd: nearest get the near LOD and walk; far ones only head/back, slo
     assert.equal(lite.filter(p => p.animHz === 0).length, 24);
     assert.ok(planCrowd(d, 'standard').every(p => p.lod === 'lod1' && p.slots === null && p.walking));
     assert.ok(planCrowd(d, 'high').every(p => p.lod === 'full'));
+});
+
+test('planScene (batch E6): 0.5 m buffer stops LOD flicker, own group comes first, lite turns far people into billboards', () => {
+    const d = Array.from({ length: 30 }, (_, i) => 5 + i * 0.1);           // 5.0 … 7.9 m
+    const first = planScene(d, 'smooth');
+    assert.deepEqual(first.map(p => p.near).filter(Boolean).length, 8);
+    assert.equal(first[7].near, true); assert.equal(first[8].near, false);
+    // 第 8 個人（原本近處）往後 0.3 m：還在緩衝內，仍是近處；第 9 個人不會因此跳上來
+    const prevNear = new Set(first.flatMap((p, i) => (p.near ? [i] : [])));
+    const moved = d.slice(); moved[7] += 0.3;
+    const again = planScene(moved, 'smooth', { prevNear });
+    assert.equal(again[7].near, true); assert.equal(again[8].near, false);
+    // 超過緩衝（+0.5 m 以上）才換
+    moved[7] = d[7] + LOD_MARGIN + 0.2;
+    assert.equal(planScene(moved, 'smooth', { prevNear })[7].near, false);
+    // 自己的小組最遠也排前面；精簡級只有前 6 人是 3D，其他看板、不走動、不算骨架
+    const favour = new Set([24, 25, 26, 27, 28, 29]);
+    const lite = planScene(d, 'lite', { favour });
+    assert.deepEqual(lite.flatMap((p, i) => (p.near ? [i] : [])), [24, 25, 26, 27, 28, 29]);
+    assert.ok(lite.filter(p => !p.near).every(p => p.billboard && p.animHz === 0 && p.lod === 'lod2'));
+    assert.ok(planScene(d, 'standard').every(p => !p.billboard && p.lod === 'lod1'));
+    assert.ok(planScene(d, 'high').every(p => !p.billboard && p.lod === 'full'));
 });

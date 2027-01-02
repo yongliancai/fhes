@@ -401,10 +401,27 @@ const artItem = (a) => {
     return base ? { ...base, id: a.itemId, name: a.name } : { id: a.itemId, name: a.name, rarity: a.rarity, art: { p: 'sprite', c: '#ffd23f', a: '#fff7cc' }, track: 'animal' };
 };
 
+// 批次 E6：全班場景（平板預設「標準」，FPS 不足自動降級；可以手動切換畫質）
+const classButton = (body, get, live) => h('button', { id: 'stu-class-scene-btn', class: 'stu-btn', type: 'button', text: '🏫 看全班', onclick: () => renderClassScene(body, get, live) });
+const renderClassScene = async (body, get, live) => {
+    const v = await get('class-avatars');
+    if (!live()) return;
+    if (!v.published) return notPublished(body);
+    const host = h('div', { class: 'stu-card class-scene-card' });
+    fill(body,
+        h('div', { class: 'stu-row' }, h('button', { id: 'stu-class-back', class: 'stu-btn', type: 'button', text: '← 回小組園區', onclick: () => renderZoo(body, get, live) })),
+        h('h2', { text: '全班場景' }),
+        h('p', { class: 'stu-sub', text: '全班同學的角色都在這裡，頭上只顯示座號。畫面卡卡的話，可以把畫質調成「流暢」或「精簡」。' }),
+        host);
+    const { mountClassScene } = await import('../art/class-scene-panel.js');
+    if (!live() || !host.isConnected) return;
+    await mountClassScene(host, { members: v.members, myGroup: v.myGroup, audience: 'student', reducedMotion: reducedMotion() });
+};
+
 const renderZoo = async (body, get, live) => {
     const z = await get('zoo');
     if (!z.published) return notPublished(body);
-    if (!z.group) return fill(body, msg('你目前還沒有分到小組，分組後就能一起照顧動物。', 'info'));
+    if (!z.group) return fill(body, msg('你目前還沒有分到小組，分組後就能一起照顧動物。', 'info'), classButton(body, get, live));
     const g = z.group;
     const world = g.worldId || g.animals.map(a => catalogById.get(a.baseItemId)?.world).find(Boolean) || 'land';
     const { svg, layer } = sceneSVG(world, { decorLevel: 0, label: `${g.name}的園區` });
@@ -464,7 +481,7 @@ const renderZoo = async (body, get, live) => {
     const mates = members.length ? h('p', { id: 'stu-zoo-mates', class: 'stu-sub' },
         `小組同學：${members.map(m => (m.seat != null ? `${m.seat}號` : '？') + (m.me ? '（你）' : '')).join('、')}`) : null;
     fill(body,
-        h('h2', { text: `${g.name}的園區` }),
+        h('div', { class: 'stu-row stu-zoo-head' }, h('h2', { text: `${g.name}的園區` }), classButton(body, get, live)),
         h('p', { class: 'stu-sub', text: `${worldById.get(world)?.name || ''} · 小組 XP ${g.xp}（動物的成長由小組 XP 決定）` }),
         sceneBox, mates,
         panel, info, staleNote(z.publishedAt));

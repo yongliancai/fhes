@@ -765,6 +765,12 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     };
     const REQUEST_PARAMS = { type: 'object', additionalProperties: false, required: ['classKey', 'requestId'], properties: { classKey: { type: 'string', maxLength: 80 }, requestId: { type: 'string', pattern: '^ar_[A-Za-z0-9_-]{8,64}$' } } };
 
+    // 批次 E6：全班場景（老師大螢幕）。只讀；外觀是學生自己設定的，老師端不能改，也不寫回教師資料庫。
+    app.get('/api/teacher/classes/:classKey/avatars', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        return json(reply, 200, { members: sceneMembers(c.id, { max: CLASS_SCENE_MAX }).map(({ me, ...m }) => m) });
+    });
+
     app.get('/api/teacher/classes/:classKey/accessory-requests', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
         const c = ownClass(req, reply); if (!c) return;
         tidyAccessory(c.id);
@@ -1146,13 +1152,19 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         return json(reply, 200, { published: true, publishedAt: c.published_at, homework: me.homework, homeworkHearts: Array.isArray(me.homeworkHearts) ? me.homeworkHearts : [] });
     });
 
-    // 批次 E5：小組園區的同學角色。只給座號與外觀（D4：不給姓名、學生 ID 或成員 ID）；
+    // 批次 E5／E6：場景裡的同學角色。只給座號、小組與外觀（D4：不給姓名、學生 ID 或成員 ID）；
     // 穿著和「我的角色」一樣，讀取時用每位同學最新投影的 accessories.owned 過濾（撤銷就脫下）。
     const GROUP_SCENE_MAX = 12;
-    const groupMembers = (a, groupId) => {
-        const rows = db.prepare(`SELECT sp.local_student_id AS sid, sp.data, sa.appearance, sa.equipped, sa.updated_at
-            FROM student_projections sp LEFT JOIN student_avatars sa ON sa.class_id = sp.class_id AND sa.local_student_id = sp.local_student_id
-            WHERE sp.class_id = ? AND sp.group_id = ?`).all(a.class_id, groupId);
+    const CLASS_SCENE_MAX = 40;
+    const sceneMembers = (classId, { groupId = null, meSid = null, max }) => {
+        // 兩句固定的 SQL（SQL 守則：不組字串）
+        const rows = groupId != null
+            ? db.prepare(`SELECT sp.local_student_id AS sid, sp.group_id, sp.data, sa.appearance, sa.equipped, sa.updated_at
+                FROM student_projections sp LEFT JOIN student_avatars sa ON sa.class_id = sp.class_id AND sa.local_student_id = sp.local_student_id
+                WHERE sp.class_id = ? AND sp.group_id = ?`).all(classId, groupId)
+            : db.prepare(`SELECT sp.local_student_id AS sid, sp.group_id, sp.data, sa.appearance, sa.equipped, sa.updated_at
+                FROM student_projections sp LEFT JOIN student_avatars sa ON sa.class_id = sp.class_id AND sa.local_student_id = sp.local_student_id
+                WHERE sp.class_id = ?`).all(classId);
         const bySid = new Map();
         for (const r of rows) { const prev = bySid.get(r.sid); if (!prev || (r.updated_at ?? 0) > (prev.updated_at ?? 0)) bySid.set(r.sid, r); }
         return [...bySid.values()].map((r) => {
@@ -1160,12 +1172,14 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             let appearance = r.appearance ? JSON.parse(r.appearance) : defaultAppearance();
             if (validateAppearance(appearance).length) appearance = defaultAppearance();
             const equipped = dropUnowned(r.equipped ? JSON.parse(r.equipped) : {}, d.accessories?.owned || []);
-            return { seat: Number.isInteger(d.seat) ? d.seat : null, me: r.sid === a.local_student_id, appearance, equipped };
+            return { seat: Number.isInteger(d.seat) ? d.seat : null, group: r.group_id ?? null, me: r.sid === meSid, appearance, equipped };
         })
             // 超過上限時一定留下自己，其他依座號
-            .sort((x, y) => (y.me - x.me) || ((x.seat ?? 999) - (y.seat ?? 999))).slice(0, GROUP_SCENE_MAX)
+            .sort((x, y) => (y.me - x.me) || ((x.seat ?? 999) - (y.seat ?? 999))).slice(0, max)
             .sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999));
     };
+    const groupMembers = (a, groupId) => sceneMembers(a.class_id, { groupId, meSid: a.local_student_id, max: GROUP_SCENE_MAX })
+        .map(({ group, ...m }) => m);   
     const zooView = (a) => {
         const p = myProjection(a); const c = classInfo(a);
         if (!p) return { published: false, group: null };
@@ -1184,6 +1198,15 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         };
     };
     studentRoute('GET', 'zoo', { schema: { querystring: NO_QUERY } }, async (req, reply) => json(reply, 200, zooView(req.student.account)));
+
+    // 批次 E6：全班場景（學生平板）。全班同學的座號、小組與外觀；自己標 me，其他人沒有可辨識身分的欄位。
+    studentRoute('GET', 'class-avatars', { schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const a = req.student.account;
+        const p = myProjection(a);
+        if (!p) return json(reply, 200, { published: false, members: [] });
+        const me = JSON.parse(p.data);
+        return json(reply, 200, { published: true, myGroup: me.groupId ?? null, members: sceneMembers(a.class_id, { meSid: a.local_student_id, max: CLASS_SCENE_MAX }) });
+    });
 
     studentRoute('POST', 'care', {
         write: true,

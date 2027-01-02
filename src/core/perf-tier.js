@@ -103,3 +103,25 @@ export const planCrowd = (distances, tierId) => {
         };
     });
 };
+
+/** 距離 LOD 的切換緩衝（公尺）：已經是近處的人要再遠 0.5 m 才會換成遠處，避免在邊界來回閃 */
+export const LOD_MARGIN = 0.5;
+
+/**
+ * 全班場景每個人用什麼畫（在 planCrowd 之上加：緩衝、優先名單、看板）
+ *  - prevNear：上次是近處的人（索引），距離先減 margin
+ *  - favour：一定排在最前面的人（學生平板＝自己的小組；精簡級只有這些人是 3D）
+ *  - billboard：精簡級的遠處角色改用一次算好的看板（不算骨架）
+ * @returns {{ lod: string, slots: string[]|null, walking: boolean, animHz: number, near: boolean, billboard: boolean }[]}
+ */
+export const planScene = (distances, tierId, { prevNear = new Set(), favour = new Set(), margin = LOD_MARGIN } = {}) => {
+    const t = TIERS[tierId];
+    const adj = distances.map((d, i) => (favour.has(i) ? d - 1e6 : prevNear.has(i) ? d - margin : d));
+    const order = adj.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const rank = new Array(distances.length);
+    order.forEach((i, r) => { rank[i] = r; });
+    return planCrowd(adj, tierId).map((p, i) => {
+        const near = rank[i] < t.nearCount;
+        return { ...p, near, billboard: t.frozenFar && !near };
+    });
+};

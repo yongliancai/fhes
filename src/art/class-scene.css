@@ -1,0 +1,28 @@
+/* 批次 E6：全班角色場景（老師大螢幕與學生平板共用） */
+.class-scene-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; border-radius: 12px; overflow: hidden; background: #cfe8f3; display: grid; place-items: center; }
+.class-scene-stage[data-state="ready"] { display: block; }
+.class-scene-canvas { display: block; touch-action: manipulation; cursor: pointer; }
+.class-scene-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.class-seat-tag { position: absolute; left: 0; top: 0; padding: 0 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); color: #1f3b2c; font-size: 0.72em; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.class-seat-tag.me { background: #ffd23f; color: #3a2a00; }
+.class-seat-tag.picked { outline: 3px solid #1f6f4a; font-size: 0.95em; z-index: 1; }
+.class-scene-loading { margin: 0; padding: 16px; text-align: center; color: #1f3b2c; }
+.class-tier-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.class-tier-label { font-weight: 700; }
+.class-tier-btn { min-height: 44px; min-width: 56px; padding: 6px 12px; border-radius: 999px; border: 2px solid #1f6f4a; background: #fff; color: #1f3b2c; font: inherit; font-weight: 700; cursor: pointer; }
+.class-tier-btn[aria-pressed="true"] { background: #1f6f4a; color: #fff; }
+.class-scene-status, .class-scene-picked { margin: 4px 0; }
+.class-scene-list { margin: 6px 0 0; font-size: 0.9em; color: #3d5447; overflow-wrap: anywhere; }
+/* 老師端：全螢幕覆蓋層（投影用） */
+.class-scene-overlay { position: fixed; inset: 0; z-index: 2000; background: #10251b; color: #fff; display: flex; flex-direction: column; padding: 12px 16px; overflow: auto; }
+.class-scene-overlay .class-scene-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.class-scene-overlay h2 { margin: 0; font-size: 1.3em; }
+.class-scene-overlay .class-scene-host { flex: 1; display: flex; flex-direction: column; }
+.class-scene-overlay .class-scene-stage { flex: 1; aspect-ratio: auto; min-height: 60vh; }
+.class-scene-overlay .class-scene-status, .class-scene-overlay .class-scene-picked, .class-scene-overlay .class-scene-list, .class-scene-overlay .class-tier-label { color: #fff; }
+.class-scene-overlay .class-seat-tag { font-size: 0.9em; }
+.class-scene-overlay h2, .class-scene-overlay p { color: #fff; }
+.class-scene-overlay .class-scene-stage .class-scene-loading { color: #1f3b2c; }
+/* 老師端的全域按鈕樣式有漸變與 hover 透明度：這裡固定顏色，確保對比 */
+.class-tier-btn, .class-tier-btn:hover { transition: none; opacity: 1; filter: none; }
+.class-tier-btn[aria-pressed="true"], .class-tier-btn[aria-pressed="true"]:hover { background: #1f6f4a; color: #fff; }

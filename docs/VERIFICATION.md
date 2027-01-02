@@ -1,5 +1,14 @@
 # Verification
 
+## Batch E6 — whole-class scene, teacher big screen and student tablets, four tiers (2027-01-02, branch `feat/batch-e6-class-scene`, stacked on E5, ADR-038)
+
+- Unit **PASS**: `npm run verify` **493/493** (491 + 2 new: `planScene` — 0.5 m buffer stops LOD flicker, own group first, lite = billboards without skeleton; server — students get every classmate by seat and group, the teacher reads the same list without `me`, no names / ids / `name` key, revoked item comes off, other teacher 404, no token 401). The SQL guard test caught a string-built query during development; it now uses two fixed statements.
+- Browser **PASS** in Edge, WebKit and Firefox: new test 「批次 E6」 in `e2e/student.e2e.mjs`. The teacher imports a synthetic 30-student backup (5 groups, 20 students with 1–5 accessories), issues accounts and publishes; synthetic looks are written to the test server. On the big screen (1280×800) the overlay shows 30 characters, starts at "high", and each of the four tiers is forced and photographed (`batchE6-class-high|standard|smooth|lite.png`). In lite, 24 far classmates are billboards and at most 6 walk; in smooth at most 12 walk. Triangles go down with each tier. Tapping a character shows 「你點了 N號（第 G 組）」, no names appear anywhere, axe passes, and Esc closes the overlay. The student (phone size) opens 「🏫 看全班」, switches to 流暢, sees no names and no overflow (only their own group is labelled on a narrow screen), and goes back to the garden. No console or CSP errors.
+- Full `npm run test:e2e` **PASS** in Edge: **96/96**.
+- Laptop baseline (headless Playwright, 30 characters, numbers from the test; only for comparing PRs): Edge / Intel UHD — high 70 FPS (2.22M triangles), standard 33 (440k), smooth 32 (245k), lite 31 (86k, 24 billboards). Firefox: 54 / 30 / 32 / 32. Playwright WebKit on Windows: 6–8 in every tier (known to be far slower than Safari, see batch E1). Standard, smooth and lite draw at 30 Hz by design, so their FPS tops out near 30.
+- **Plan 7.3 on real tablets: NOT_VERIFIED** (no Chromebook or iPad): standard ≥ 30 FPS, 1% low ≥ 20, 10 minutes without context loss and ≥ 80 % of the starting FPS, first entry ≤ 8 s (second ≤ 3 s), JS heap ≤ 150 MB, tap ≤ 200 ms, step-down within 10 s, battery ≤ 5 % in 10 minutes, group garden 6 fully dressed ≥ 45 FPS. This is the gate before batch E ships.
+- Synthetic data only; local test servers with self-signed TLS; no VPS, production server, real Google resources or student data.
+
 ## Batch E5 — group garden: groupmates as 3D characters, seat numbers only (2027-01-02, branch `feat/batch-e5-group-garden`, stacked on E4, ADR-037)
 
 - Unit **PASS**: `npm run verify` **491/491** (1 new server test: group 1 only, sorted by seat, own look with crown and companion, default look for others, no names / ids / `name` key, revoked item comes off, another group sees only its own members).

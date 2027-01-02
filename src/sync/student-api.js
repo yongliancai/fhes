@@ -87,6 +87,8 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
             return r;
         },
         // 批次 E2：配件申請（待確認的＋最近 30 天同意過的；同意／拒絕只在「還是待確認」時才成功，否則 409）
+        /** 批次 E6：全班場景（只讀；座號、小組、外觀） */
+        async classAvatars(cls) { return call('GET', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/avatars`); },
         async listAccessoryRequests(cls) { return call('GET', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accessory-requests`); },
         async approveAccessory(cls, id, { charged, free }) {
             return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accessory-requests/${encodeURIComponent(id)}/approve`, { charged: free ? 0 : Math.max(0, Math.floor(charged)), free: !!free });
