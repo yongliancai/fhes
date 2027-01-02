@@ -35,16 +35,20 @@ export const loadGLB = (url) => {
 };
 export const clearAvatarCache = () => glbCache.clear();
 
+// 長快取：versions.json 有每個檔案的內容碼，網址加 ?v=<碼>（主機只在碼相符時給 1 年快取）；讀不到就照舊
+let versions = {};
+export const assetUrl = (base, file) => base + file + (versions[file] ? `?v=${versions[file]}` : '');
 export const loadManifest = async (base = DEFAULT_ASSET_BASE) => {
-    const r = await fetch(base + 'manifest.json');
+    const [r, v] = await Promise.all([fetch(base + 'manifest.json'), fetch(base + 'versions.json').catch(() => null)]);
     if (!r.ok) throw new Error(`manifest ${r.status}`);
+    try { versions = v?.ok ? (await v.json()).files || {} : {}; } catch { versions = {}; }
     return r.json();
 };
 
 let maskPromise = null;
 const loadMask = (base, manifest) => {
     if (!maskPromise) {
-        maskPromise = new THREE.TextureLoader().loadAsync(base + manifest.character.colorMask.file).then((t) => {
+        maskPromise = new THREE.TextureLoader().loadAsync(assetUrl(base, manifest.character.colorMask.file)).then((t) => {
             t.colorSpace = THREE.NoColorSpace;
             t.flipY = manifest.character.colorMask.flipY === true;
             t.needsUpdate = true;
@@ -147,7 +151,7 @@ const fileFor = (files, lod) => files[lod] ?? null;
  */
 export const createAvatar = async ({ manifest, base = DEFAULT_ASSET_BASE, lod = 'lod1', appearance, equipped = {}, slots = null, shadows = false, blob = false }) => {
     const charFile = fileFor(manifest.character.files, lod);
-    const [gltf, mask] = await Promise.all([loadGLB(base + charFile), loadMask(base, manifest)]);
+    const [gltf, mask] = await Promise.all([loadGLB(assetUrl(base, charFile)), loadMask(base, manifest)]);
     const pristine = gltf.scene;
     const root = cloneSkinned(pristine);
     root.name = 'avatar';
@@ -164,7 +168,7 @@ export const createAvatar = async ({ manifest, base = DEFAULT_ASSET_BASE, lod = 
     const mounts = {};
     const mountFile = async (key, meta, file) => {
         if (!file) return;
-        const g = await loadGLB(base + file);
+        const g = await loadGLB(assetUrl(base, file));
         const w = mountOn(root, pristine, g.scene, meta);
         w.name = key;
         w.traverse((o) => { if (o.isMesh) o.castShadow = shadows; });

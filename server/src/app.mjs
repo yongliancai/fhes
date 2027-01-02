@@ -1,9 +1,9 @@
 // v6.2 學生系統最小 API（ADR-015～020）。buildApp() 只組裝，不監聽埠號；正式入口在 server/main.mjs。
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
-import { timingSafeEqual, randomUUID, createHmac } from 'node:crypto';
+import { timingSafeEqual, randomUUID, createHmac, createHash } from 'node:crypto';
 import { verifyGoogleIdToken, IdTokenError } from '../../src/auth/id-token.js';
 import { validateProjection, projectionHash } from '../../src/core/student-projection.js';
 import { summarizeCare, nextSlot, isCareAction, DAILY_CARE_LIMIT, CARE_BADGES } from '../../src/core/care.js';
@@ -530,6 +530,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             db.prepare('DELETE FROM hw_registrations WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM accessory_requests WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM student_avatars WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM class_scene_settings WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM join_requests WHERE class_id = ?').run(c.id);          // 先刪申請（參照邀請碼）再刪邀請碼
             db.prepare('DELETE FROM class_invitations WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM claim_codes WHERE class_id = ?').run(c.id);
@@ -764,6 +765,24 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         return { me, c, owned, requests, balance, reserved, costs: me?.accessories?.costs ?? null };
     };
     const REQUEST_PARAMS = { type: 'object', additionalProperties: false, required: ['classKey', 'requestId'], properties: { classKey: { type: 'string', maxLength: 80 }, requestId: { type: 'string', pattern: '^ar_[A-Za-z0-9_-]{8,64}$' } } };
+
+    // 批次 E6 後續：老師替全班學生平板固定全班場景的畫質，或關閉學生的全班場景（老師大螢幕不受影響）
+    const STUDENT_SCENE_TIERS = ['auto', 'standard', 'smooth', 'lite', 'off'];
+    const studentTierOf = (classId) => db.prepare('SELECT student_tier FROM class_scene_settings WHERE class_id = ?').get(classId)?.student_tier || 'auto';
+    app.get('/api/teacher/classes/:classKey/scene-settings', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        return json(reply, 200, { studentTier: studentTierOf(c.id), choices: STUDENT_SCENE_TIERS });
+    });
+    app.put('/api/teacher/classes/:classKey/scene-settings', {
+        preHandler: requireTeacher,
+        schema: { body: { type: 'object', additionalProperties: false, required: ['studentTier'], properties: { studentTier: { type: 'string', enum: STUDENT_SCENE_TIERS } } } },
+    }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        db.prepare('INSERT INTO class_scene_settings (class_id, student_tier, updated_at) VALUES (?, ?, ?) ON CONFLICT(class_id) DO UPDATE SET student_tier = excluded.student_tier, updated_at = excluded.updated_at')
+            .run(c.id, req.body.studentTier, now());
+        audit(req, 'teacher', req.teacherId, 'scene.settings', c.id, { studentTier: req.body.studentTier });
+        return json(reply, 200, { studentTier: req.body.studentTier });
+    });
 
     // 批次 E6：全班場景（老師大螢幕）。只讀；外觀是學生自己設定的，老師端不能改，也不寫回教師資料庫。
     app.get('/api/teacher/classes/:classKey/avatars', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
@@ -1205,7 +1224,9 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const p = myProjection(a);
         if (!p) return json(reply, 200, { published: false, members: [] });
         const me = JSON.parse(p.data);
-        return json(reply, 200, { published: true, myGroup: me.groupId ?? null, members: sceneMembers(a.class_id, { meSid: a.local_student_id, max: CLASS_SCENE_MAX }) });
+        const studentTier = studentTierOf(a.class_id);
+        if (studentTier === 'off') return json(reply, 200, { published: true, enabled: false, studentTier, myGroup: null, members: [] });
+        return json(reply, 200, { published: true, enabled: true, studentTier, myGroup: me.groupId ?? null, members: sceneMembers(a.class_id, { meSid: a.local_student_id, max: CLASS_SCENE_MAX }) });
     });
 
     studentRoute('POST', 'care', {
@@ -1605,15 +1626,34 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const root = resolve(config.staticRoot);
         // 批次 E4：3D 角色要用的 three.js、meshopt（只有這兩個第三方資料夾）與 assets/3d 的模型、目錄
         const allowed = (p) => p === '/student.html' || p === '/src/ui/dom.js' || /^\/src\/(core|data|art|student)\/[A-Za-z0-9_\-/]+\.(js|css)$/.test(p) || /^\/assets\/[A-Za-z0-9_\-/]+\.(webp|png|svg)$/.test(p)
-            || /^\/src\/vendor\/(three|meshoptimizer)\/[A-Za-z0-9_\-/]+(\.module|\.core)?\.js$/.test(p) || /^\/assets\/3d\/[A-Za-z0-9_\-/]+\.(glb|png)$/.test(p) || p === '/assets/3d/manifest.json';
+            || /^\/src\/vendor\/(three|meshoptimizer)\/[A-Za-z0-9_\-/]+(\.module|\.core)?\.js$/.test(p) || /^\/assets\/3d\/[A-Za-z0-9_\-/]+\.(glb|png)$/.test(p) || p === '/assets/3d/manifest.json' || p === '/assets/3d/versions.json';
+        // 內容碼（SHA-256 前 12 碼，和 scripts/asset-versions.mjs 一樣）；依修改時間與大小快取，不必每次重算
+        const hashes = new Map();
+        const staticFile = async (file) => {
+            const st = await stat(file);
+            const stamp = `${st.mtimeMs}:${st.size}`;
+            const body = await readFile(file);
+            const known = hashes.get(file);
+            if (known && known.stamp === stamp) return { body, etag: known.etag };
+            const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 12)}"`;
+            hashes.set(file, { stamp, etag });
+            return { body, etag };
+        };
         app.get('/', async (req, reply) => reply.redirect('/student.html'));
         app.get('/*', async (req, reply) => {
             const path = decodeURIComponent(req.url.split('?')[0]);
             if (path.includes('..') || !allowed(path)) return fail(reply, 404, 'not_found', '找不到');
             const file = resolve(root, `.${path}`);
             if (!file.startsWith(root + sep)) return fail(reply, 404, 'not_found', '找不到');
-            try { const body = await readFile(file); return reply.code(200).type(STATIC_TYPES[extname(file)] || 'application/octet-stream').header('Cache-Control', 'no-cache').send(body); }
-            catch { return fail(reply, 404, 'not_found', '找不到'); }
+            try {
+                const { body, etag } = await staticFile(file);
+                // 3D 模型與貼圖：網址的 ?v= 等於內容碼才給 1 年 immutable（換檔一定換碼）；其他一律每次用 ETag 確認（304 很便宜）
+                const v = new URLSearchParams(req.url.split('?')[1] || '').get('v');
+                const immutable = /^\/assets\/3d\/.+\.(glb|png)$/.test(path) && !!v && etag === `"${v}"`;
+                reply.header('ETag', etag).header('Cache-Control', immutable ? 'public, max-age=31536000, immutable' : 'no-cache');
+                if (req.headers['if-none-match'] === etag) return reply.code(304).send();
+                return reply.code(200).type(STATIC_TYPES[extname(file)] || 'application/octet-stream').send(body);
+            } catch { return fail(reply, 404, 'not_found', '找不到'); }
         });
     }
 

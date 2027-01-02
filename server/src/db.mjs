@@ -2,7 +2,7 @@
 // 不存：明文密碼、session id 原文、教師 email 或 Google sub 原文。
 import Database from 'better-sqlite3';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const MIGRATIONS = [
     // v1
@@ -326,6 +326,14 @@ const MIGRATIONS = [
         updated_at INTEGER NOT NULL
     );
     CREATE INDEX avatars_by_class ON student_avatars (class_id);
+    `,
+    // v9（批次 E6 後續）：老師替全班學生平板設定全班場景的畫質（auto＝自動；off＝關閉學生的全班場景）。只有新增。
+    `
+    CREATE TABLE class_scene_settings (
+        class_id TEXT PRIMARY KEY REFERENCES classes(id),
+        student_tier TEXT NOT NULL CHECK (student_tier IN ('auto', 'standard', 'smooth', 'lite', 'off')),
+        updated_at INTEGER NOT NULL
+    );
     `,
 ];
 

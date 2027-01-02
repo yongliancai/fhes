@@ -144,6 +144,19 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/assets/3d/manifes
 
 退回：舊程式會拒絕開啟 v8 資料庫，所以回退程式時要同時還原升級前的備份（第 7 節情況 C）；學生存的外觀會回到備份時間點。
 
+## 10. 更新到全班場景後續（資料庫 v9）
+
+和第 9 節一樣要先做**加密備份**（新增 `class_scene_settings` 資料表，版本 8 → 9）；第 9 節和這一節可以同一次更新、共用一份備份。之後多檢查：
+
+```sh
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/assets/3d/versions.json                       # 200
+V=$(curl -s http://127.0.0.1:8790/assets/3d/versions.json | grep -o '"char/char-b-lod1.glb": "[0-9a-f]*"' | grep -o '[0-9a-f]\{12\}')
+curl -s -D - -o /dev/null "http://127.0.0.1:8790/assets/3d/char/char-b-lod1.glb?v=$V" | grep -i cache-control   # public, max-age=31536000, immutable
+curl -s -D - -o /dev/null http://127.0.0.1:8790/student.html | grep -i cache-control                              # no-cache
+```
+
+如果前面有 nginx，不要讓它改寫 `Cache-Control`／`ETag`。換了 3D 模型一定要重跑 `node scripts/asset-versions.mjs`（測試會提醒）。退回：舊程式會拒絕開啟 v9 資料庫，要同時還原升級前的備份（第 7 節情況 C）。
+
 ## 管理備援（主機 CLI）
 
 只在網頁管理頁（`admin.html`）不能用時使用。資料庫版本 4（v6.2 多班級 P2）之後才有。

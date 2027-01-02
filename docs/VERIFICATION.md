@@ -1,5 +1,13 @@
 # Verification
 
+## Class-scene follow-ups — teacher-fixed tablet quality (v9), 2D before 3D, long cache (2027-01-02, branch `feat/batch-e6b-scene-followups`, stacked on E6, ADR-039)
+
+- Unit **PASS**: `npm run verify` **496/496** (new: `versions.json` matches every `.glb`/`.png`; long cache — right `?v=` → immutable 1 year, wrong or missing `v`, manifest, pages and scripts → `no-cache`, ETag → 304; v9 — teacher GET/PUT, enum and extra-field 400, `off` hides members, other teacher refused, audit, class delete removes the row; schema version 9).
+- Browser **PASS** in Edge, WebKit and Firefox (「批次 E6」 extended; E4 and E5 rerun): 2D cards within 500 ms (measured about 10 ms); teacher sets 「固定精簡」 → the student's scene is lite with no tier buttons and 「精簡（老師設定）」; 「關閉」 → 「老師目前關閉了全班場景。」; back to 自動; Esc closes only the overlay (BUG-046); without WebGL 30 colour cards with one highlighted 「（你）」, axe and overflow pass.
+- Full `npm run test:e2e` **PASS** in Edge: **96/96**.
+- Laptop baseline with the corrected test class (30 students, 20 wearing 1–5 accessories; BUG-046): Edge high 56 FPS (3.51M triangles), standard 32 (583k), smooth 32 (292k), lite 32 (114k, 24 billboards); Firefox 44 / 30 / 30 / 31; Playwright WebKit on Windows 11–13. Tiers below high draw at 30 Hz by design.
+- Real Chromebook / iPad (plan 7.3, including first entry ≤ 8 s and second ≤ 3 s with the cache): **NOT_VERIFIED**. Synthetic data only; no VPS, production server, real Google resources or student data.
+
 ## Batch E6 — whole-class scene, teacher big screen and student tablets, four tiers (2027-01-02, branch `feat/batch-e6-class-scene`, stacked on E5, ADR-038)
 
 - Unit **PASS**: `npm run verify` **493/493** (491 + 2 new: `planScene` — 0.5 m buffer stops LOD flicker, own group first, lite = billboards without skeleton; server — students get every classmate by seat and group, the teacher reads the same list without `me`, no names / ids / `name` key, revoked item comes off, other teacher 404, no token 401). The SQL guard test caught a string-built query during development; it now uses two fixed statements.

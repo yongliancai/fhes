@@ -1141,7 +1141,7 @@ test('批次 E6: 全班場景 — teacher big screen and student tablet show the
         classes: [{ id: 'e6-1', name: NAME, groupCount: 5, createdAt: 1, updatedAt: 1, deleted: false, scoreReasons: [], collection: { mode: 'free', costs: { common: 10, rare: 20, epic: 35, legendary: 60 }, periodStart: 0 } }],
         students: Array.from({ length: N }, (_, k) => ({ id: `e6-s${k + 1}`, classId: 'e6-1', seat: k + 1, name: `代號${k + 1}`, group: (k % 5) + 1, removed: false })),
         events: [], dailySnapshots: [], hwAssignments: [], hwEvents: [], xpEvents: [], specialItems: [], grants, meta: { lastSettledDate: {} } }));
-    let S;
+    let S; let username; let password; let username2;
     try {
         await importFile(page, file);
         await page.click(`.class-card:has(h3:text-is("${NAME}"))`);
@@ -1149,7 +1149,8 @@ test('批次 E6: 全班場景 — teacher big screen and student tablet show the
         await page.waitForSelector('#student-status[data-status="ok"]', { timeout: 10000 });
         await page.click('#stu-create-all');
         await page.waitForSelector('.stu-new');
-        const [, , username, password] = (await page.$$eval('.stu-new tbody tr', rows => rows.map(r => [...r.children].map(td => td.textContent))))[0];
+        [, , username, password] = (await page.$$eval('.stu-new tbody tr', rows => rows.map(r => [...r.children].map(td => td.textContent))))[0];
+        username2 = username;
         await page.click('#stu-publish');
         await page.waitForFunction(() => /上次發布：\d/.test(document.querySelector('#stu-published-at')?.textContent || ''));
         // 合成外觀：直接寫進測試主機（等同每位學生在「我的角色」存過；只穿自己擁有的）
@@ -1157,7 +1158,7 @@ test('批次 E6: 全班場景 — teacher big screen and student tablet show the
         assert.equal(rows.length, N);
         const ins = A.db.prepare('INSERT INTO student_avatars (member_id, class_id, local_student_id, appearance, equipped, version, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?)');
         for (const r of rows) {
-            const i = Number(r.local_student_id.slice(5));
+            const i = Number(r.local_student_id.replace('e6-s', ''));
             const eq = { head: null, face: null, hand: null, back: null, feet: null };
             for (const id of owned(i)) eq[accessoryById.get(id).slot] = id;
             const look = { v: 1, hair: HAIRSTYLES[i % 4].id, skin: SKIN_COLORS[i % 4].id, top: TOP_COLORS[i % 8].id, bottom: BOTTOM_COLORS[i % 4].id };
@@ -1198,6 +1199,7 @@ test('批次 E6: 全班場景 — teacher big screen and student tablet show the
         assert.deepEqual(await axe(page, '#class-scene-overlay'), []);
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#class-scene-overlay').count(), 0, 'Esc closes and releases WebGL');
+        assert.ok(await page.isVisible('#stu-scene-tier'), 'Esc closes only the overlay, the student-system dialog stays open');
         assert.deepEqual(t.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no teacher console errors');
 
         // 學生平板（手機尺寸）：從小組園區進入全班場景
@@ -1217,11 +1219,46 @@ test('批次 E6: 全班場景 — teacher big screen and student tablet show the
         assert.doesNotMatch(await S.page.textContent('#stu-body'), /代號/, 'no names on the student tablet');
         assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
         await S.page.evaluate(() => scrollTo(0, 0)); await S.snap('batchE6-student-class');
+        // 先 2D 後 3D：2D 小卡幾乎立刻出現（不等模型）
+        assert.ok(Number(await S.page.getAttribute('#class-scene-stage', 'data-preview-ms')) < 500, '2D preview right away');
         await S.page.click('#stu-class-back');
         await S.page.waitForSelector('#stu-zoo-scene');
         assert.equal(await S.page.locator('#class-scene-stage').count(), 0);
+
+        // 老師替學生平板固定「精簡」→ 學生看不到切換按鈕，畫質是老師設定的
+        await Promise.all([page.waitForResponse(r => r.url().includes('/scene-settings') && r.request().method() === 'PUT' && r.status() === 200), page.selectOption('#stu-scene-tier', 'lite')]);
+        await S.page.click('#stu-class-scene-btn');
+        await S.page.waitForSelector(`#class-scene-stage[data-state="${gl ? 'ready' : 'fallback'}"]`, { timeout: 60000 });
+        if (gl) {
+            assert.equal(await S.page.getAttribute('#class-scene-stage', 'data-tier'), 'lite');
+            assert.equal(await S.page.isVisible('.class-tier-row'), false, 'no tier buttons when the teacher fixed it');
+            assert.match(await S.page.textContent('#class-scene-status'), /精簡（老師設定）/);
+        }
+        // 老師關閉學生的全班場景
+        await Promise.all([page.waitForResponse(r => r.url().includes('/scene-settings') && r.request().method() === 'PUT' && r.status() === 200), page.selectOption('#stu-scene-tier', 'off')]);
+        await S.page.click('#stu-class-back');
+        await S.page.click('#stu-class-scene-btn');
+        await S.page.waitForSelector('text=老師目前關閉了全班場景。');
         assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no CSP or script errors');
-    } finally { await S?.context.close(); await t.context?.close?.(); }
+        await Promise.all([page.waitForResponse(r => r.url().includes('/scene-settings') && r.request().method() === 'PUT' && r.status() === 200), page.selectOption('#stu-scene-tier', 'auto')]);
+    } finally { await S?.context.close(); }
+    // 沒有 WebGL：停在 2D 小卡（每人一張，顏色取自外觀），過 axe
+    const W = await openStudent(A, { bypassCSP: true });
+    try {
+        await W.context.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { return /webgl/.test(t) ? null : orig.call(this, t, ...r); }; });
+        await W.page.reload();
+        await studentLogin(W.page, username2, 'Whole-Class-2027');
+        await W.page.waitForSelector('.stu-stats');
+        await W.page.click('.stu-tab[data-tab="zoo"]');
+        await W.page.click('#stu-class-scene-btn');
+        await W.page.waitForSelector('#class-scene-stage[data-state="fallback"] .class-flat-grid');
+        assert.equal(await W.page.locator('.class-flat-card').count(), 30);
+        assert.equal(await W.page.locator('.class-flat-card.me').count(), 1);
+        assert.match(await W.page.textContent('#class-scene-status'), /2D 小卡/);
+        assert.deepEqual(await axe(W.page), []);
+        assert.deepEqual(await overflow(W.page), []);
+        await W.page.evaluate(() => scrollTo(0, 0)); await W.snap('batchE6-student-class-2d');
+    } finally { await W.context.close(); await t.context?.close?.(); }
 });
 
 test('student page accessibility (axe) on desktop and login screen', async () => {

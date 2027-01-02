@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## BUG-046 — Esc in the class-scene overlay also closed the student-system dialog; the E6 test gave 9 students the same look (2027-01-02, after batch E6 PR #28)
+
+- **DETECT**: while adding the teacher's tablet-quality selector, the extended 「批次 E6」 test could not find `#stu-scene-tier` after pressing Esc in the overlay. The 2D-card screenshot then showed students 1–9 with identical colours and no accessories.
+- **ROOT_CAUSE**: (1) the overlay and the modal dialog both listened for Esc on `document`, so one key press closed both. (2) The test derived the student number with `'e6-s1'.slice(5)`, which is `''` for one-digit numbers, so students 1–9 all got look #0 and no accessories. The E6 laptop numbers in PR #28 were measured with that lighter class.
+- **FIX**: the overlay listens in the capture phase and stops the event; the test parses the number correctly. The corrected numbers are in the VERIFICATION entry for the follow-up.
+- **PREVENT/PROVE**: the test now asserts that the student-system dialog stays open after Esc, and the 2D screenshot shows 30 different looks.
+
 ## BUG-045 (test harness) — the batch E4 browser test expected 3D on Firefox in Linux CI, which has no WebGL (2027-01-02, batch E4 PR #26)
 
 - **DETECT**: CI run 53301636957 `e2e-compat (firefox)` on Ubuntu timed out in 「批次 E4: 我的角色」 waiting for `#stu-avatar-stage[data-state="ready"]`. The browser log shows `Failed to create WebGL context … Exhausted GL driver options`. Edge, WebKit and Firefox on Windows, and Chromium in CI, passed.
