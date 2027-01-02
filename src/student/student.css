@@ -127,3 +127,25 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .stu-acc-item.owned { background: var(--sp-ok-bg); }
 .stu-acc-requests { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
 .stu-acc-requests li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* 批次 E4：我的角色（試衣間） */
+.stu-avatar-card { padding: 8px; }
+.stu-avatar-stage { position: relative; min-height: 300px; border-radius: 12px; overflow: hidden; background: #e8f3ea; display: grid; place-items: center; }
+.stu-avatar-stage canvas { display: block; width: 100% !important; touch-action: none; }
+.stu-avatar-caption { margin: 8px 4px 0; }
+.stu-flat-avatar { display: grid; justify-items: center; gap: 4px; padding: 24px 0 8px; }
+.stu-flat-head { width: 72px; height: 72px; border-radius: 50%; }
+.stu-flat-top { width: 110px; height: 90px; border-radius: 28px 28px 10px 10px; }
+.stu-flat-bottom { width: 96px; height: 70px; border-radius: 8px 8px 16px 16px; }
+.stu-choices { border: 1px solid var(--sp-btn-border); margin: 12px 0 0; min-width: 0; }
+.stu-choices legend { font-weight: 700; padding: 0 6px; }
+.stu-choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.stu-choice { font: inherit; min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 12px; border: 2px solid var(--sp-btn-border); background: var(--sp-btn-bg); color: var(--sp-btn-text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.stu-choice[aria-pressed="true"] { border-color: var(--sp-ok); box-shadow: 0 0 0 2px var(--sp-ok-bg); font-weight: 700; }
+.stu-choice.swatch { padding: 6px 10px 6px 6px; }
+.stu-swatch { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); flex: none; }
+.stu-choice-name { font-size: 0.9em; }
+.stu-wear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stu-wear-slot { display: grid; gap: 4px; min-width: 0; }
+.stu-wear-slot .stu-select { min-width: 0; width: 100%; min-height: 44px; }
+#stu-avatar-save { margin-top: 10px; width: 100%; }

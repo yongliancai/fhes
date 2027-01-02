@@ -1012,6 +1012,58 @@ test('批次 E2: a student requests accessories, the teacher confirms with one t
     } finally { await S?.context.close(); await t.close(); }
 });
 
+test('批次 E4: 我的角色 — 3D preview under the strict CSP, choose a look, wear an owned accessory, save, reload; no-WebGL fallback; axe', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const seeded = await seedViaApi(A, (fx) => {
+        fx.grants.push({ id: 'g|cls-a|student|cls-a-s1|acc-head-01', classId: 'cls-a', ownerType: 'student', ownerId: 'cls-a-s1', itemId: 'acc-head-01', special: false, source: 'teacher', cost: 0, note: '合成', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
+        return fx;
+    }, { name: '合成角色班', account: { sub: '100000000000000000049', email: 'teacher.avatar@example.test', name: '合成角色老師' } });
+    const acc = seeded.accounts.get('cls-a-s1');
+    const S = await openStudent(A);
+    try {
+        await studentLogin(S.page, acc.username, acc.initialPassword);
+        await changePassword(S.page, acc.initialPassword, 'Hat-Cloud-2027');
+        await S.page.waitForSelector('.stu-stats');
+        await S.page.click('.stu-tab[data-tab="avatar"]');
+        await S.page.waitForSelector('#stu-avatar-stage[data-state="ready"]', { timeout: 30000 });
+        assert.equal(await S.page.getAttribute('#stu-avatar-stage', 'data-mounts'), 'hair');
+        assert.ok(await S.page.isDisabled('#stu-avatar-save'), 'nothing to save yet');
+        await S.page.click('.stu-choice[data-key="hair"][data-value="hair-03"]');
+        await S.page.click('.stu-choice[data-key="top"][data-value="top-sky"]');
+        await S.page.selectOption('#stu-wear-head', 'acc-head-01');
+        assert.ok(await S.page.isDisabled('#stu-wear-face'), 'no face accessory owned');
+        await S.page.waitForFunction(() => document.querySelector('#stu-avatar-stage')?.dataset.state === 'ready' && document.querySelector('#stu-avatar-stage').dataset.mounts === 'hair,head', null, { timeout: 30000 });
+        assert.match(await S.page.textContent('#stu-avatar-caption'), /活力短髮.*晴空水藍上衣.*戴著芽芽探險鴨舌帽/);
+        await S.page.click('#stu-avatar-save');
+        await S.page.waitForSelector('#stu-avatar-msg .stu-note-ok');
+        assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+        await S.page.evaluate(() => scrollTo(0, 0)); await S.snap('batchE4-student-avatar');
+        await S.page.reload();
+        await S.page.click('.stu-tab[data-tab="avatar"]');
+        await S.page.waitForSelector('#stu-avatar-stage[data-state="ready"]', { timeout: 30000 });
+        assert.equal(await S.page.getAttribute('.stu-choice[data-key="hair"][data-value="hair-03"]', 'aria-pressed'), 'true');
+        assert.equal(await S.page.inputValue('#stu-wear-head'), 'acc-head-01');
+        assert.equal(await S.page.getAttribute('#stu-avatar-stage', 'data-mounts'), 'hair,head');
+        assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no CSP or script errors');
+    } finally { await S.context.close(); }
+    // 不能用 WebGL 的裝置：2D 卡片，照樣可以存
+    const N = await openStudent(A, { bypassCSP: true });
+    try {
+        await N.context.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { return /webgl/.test(t) ? null : orig.call(this, t, ...r); }; });
+        await N.page.reload();
+        await studentLogin(N.page, acc.username, 'Hat-Cloud-2027');
+        await N.page.waitForSelector('.stu-stats');
+        await N.page.click('.stu-tab[data-tab="avatar"]');
+        await N.page.waitForSelector('#stu-avatar-stage[data-state="fallback"] .stu-flat-avatar');
+        await N.page.click('.stu-choice[data-key="skin"][data-value="skin-fair"]');
+        await N.page.click('#stu-avatar-save');
+        await N.page.waitForSelector('#stu-avatar-msg .stu-note-ok');
+        assert.deepEqual(await axe(N.page), []);
+        await N.page.evaluate(() => scrollTo(0, 0)); await N.snap('batchE4-student-avatar-2d');
+    } finally { await N.context.close(); }
+});
+
 test('student page accessibility (axe) on desktop and login screen', async () => {
     const { url } = await setup();
     const A = await startApi(url.replace(/\/$/, ''));

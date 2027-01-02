@@ -2,7 +2,7 @@
 // 不存：明文密碼、session id 原文、教師 email 或 Google sub 原文。
 import Database from 'better-sqlite3';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 const MIGRATIONS = [
     // v1
@@ -312,6 +312,20 @@ const MIGRATIONS = [
     CREATE UNIQUE INDEX accessory_pending ON accessory_requests (class_id, local_student_id, item_id) WHERE status = 'pending';
     CREATE INDEX accessory_by_class ON accessory_requests (class_id, status, created_at);
     CREATE INDEX accessory_by_member ON accessory_requests (member_id, created_at);
+    `,
+    // v8（批次 E4）：學生自己的角色外觀與穿著（只存目錄裡的 id；穿著讀取時再和「目前擁有的」比對，撤銷就自動脫下）。
+    // 以班級成員資格為鍵：移出後重新加入是新的角色；刪除成員或班級時一起刪。只有新增，不改動舊資料。
+    `
+    CREATE TABLE student_avatars (
+        member_id TEXT PRIMARY KEY,
+        class_id TEXT NOT NULL REFERENCES classes(id),
+        local_student_id TEXT NOT NULL,
+        appearance TEXT NOT NULL CHECK (length(appearance) <= 400),
+        equipped TEXT NOT NULL CHECK (length(equipped) <= 400),
+        version INTEGER NOT NULL CHECK (version >= 1),
+        updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX avatars_by_class ON student_avatars (class_id);
     `,
 ];
 

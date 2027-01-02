@@ -1,5 +1,12 @@
 # Verification
 
+## Batch E4 — student wardrobe: appearance and wearing owned accessories (2027-01-02, branch `feat/batch-e4-avatar-wardrobe`, stacked on E2+E3, ADR-036)
+
+- Unit **PASS**: `npm run verify` **490/490** (485 + 5 new in `tests/server-avatar.test.mjs`: schema v8 and default look; validation, version conflict, CSRF/Origin, audit; revoked accessory dropped on read and refused on save; isolation, 20/min limit, member removal and class delete erase the row, no teacher route; page vs API CSP and static allow-list positive/negative paths). Existing CSP tests updated for `'wasm-unsafe-eval'` and `blob:`.
+- Browser **PASS** in Edge, WebKit and Firefox: new test 「批次 E4」 in `e2e/student.e2e.mjs` — teacher grants acc-head-01 (synthetic), the student (phone size) opens 「🧒 我的角色」, the 3D character renders under the strict student CSP, changes hairstyle and top, wears the cap (mounts `hair,head`), saves, reloads and keeps the look; no console or CSP errors, no overflow. Without WebGL the 2D card appears, saving works and axe passes.
+- Full `npm run test:e2e` **PASS** in Edge: **94/94**.
+- Synthetic data only; local test server with self-signed TLS; no VPS, production server, real Google resources or student data. Real Chromebook / iPad **NOT_VERIFIED**.
+
 ## Batch E2 — accessory prices, student requests, one-tap confirm, grant and revoke (2027-01-02, branch `feat/batch-e2-accessory-requests`, stacked on E1, ADR-035)
 
 - Unit **PASS**: `npm run verify` **485/485** (468 + 17 new: `tests/accessory-requests.test.mjs` 6 — separate prices, request rules, min price on confirm, auto-reject, shared account, refund on revoke, reconciliation, projection field and old-server strip; `tests/server-accessory.test.mjs` 6 — v7 table, hold/replay/cancel, conditional approve and 409, approved points held until the next publish, reject menu, free grant, 3 pending / 5 per minute / 14-day expiry, isolation between students, classes and teachers, removal and class delete; `tests/accessory-flow.test.mjs` 5 — teacher flow against the real server: server first then local grant, cancelled → nothing written, owned → auto-reject, short balance → blocked or free, reconcile after a lost write, confirm all). Updated: schema version 7 (`server-allow`), old-server resend also drops `accessories` (`publish-old-server`), app version v6.2.5 (`min-compatible-version`).

@@ -10,6 +10,7 @@ import { summarizeCare, nextSlot, isCareAction, DAILY_CARE_LIMIT, CARE_BADGES } 
 import { localDate } from '../../src/core/dates.js';
 import { simpleOf, isSimpleState } from '../../src/core/homework.js';
 import { canRequest, ACCESSORY_LIMITS, REJECT_REASONS } from '../../src/core/accessory-requests.js';
+import { defaultAppearance, validateAppearance, validateEquipped, dropUnowned, AVATAR_SLOTS } from '../../src/data/avatar-catalog.js';
 import { generateUsername, generateInitialPassword, generateCode, normalizeCode, hashPassword, verifyPassword, dummyVerify, passwordProblem, newToken, sha256 } from './passwords.mjs';
 
 export const LIMITS = Object.freeze({
@@ -42,11 +43,17 @@ const safeEq = (a, b) => {
     return x.length === y.length && timingSafeEqual(x, y);
 };
 
-const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png' };
+const STATIC_TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.glb': 'model/gltf-binary', '.json': 'application/json; charset=utf-8' };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+/**
+ * 批次 E4（ADR-036）：學生頁面要畫 3D 角色，只在「頁面」（不是 API 回應）多允許兩件事：
+ *  - script-src 'wasm-unsafe-eval'：meshopt 解壓縮器是 WebAssembly（只允許編譯 wasm，不允許 eval 或 inline script）
+ *  - img-src／connect-src blob:：GLTFLoader 把模型裡的貼圖轉成 blob: 網址再讀（只能是本頁自己產生的 blob）
+ */
+const CSP_PAGE = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 /** P3：學生 Google 登入打開時，學生頁面（不含 API）只多允許 Google 登入元件需要的網址（Google 官方 CSP 說明列出的四項） */
 const GSI = 'https://accounts.google.com/gsi/';
-const CSP_GOOGLE = `default-src 'self'; script-src 'self' ${GSI}client; style-src 'self' 'unsafe-inline' ${GSI}style; frame-src ${GSI}; img-src 'self' data:; connect-src 'self' ${GSI}; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+const CSP_GOOGLE = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${GSI}client; style-src 'self' 'unsafe-inline' ${GSI}style; frame-src ${GSI}; img-src 'self' data: blob:; connect-src 'self' blob: ${GSI}; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 
 /** 沒有參數的 querystring：多帶任何欄位（例如 ?studentId=）都回 400 */
 const NO_QUERY = { type: 'object', additionalProperties: false, properties: {} };
@@ -138,9 +145,10 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         reply.header('Referrer-Policy', 'no-referrer');
         reply.header('X-Frame-Options', 'DENY');
         // Google 登入用彈出視窗：開關打開時學生頁面改成 same-origin-allow-popups（Google 的建議），API 回應不變
-        const gPage = studentGoogle && !req.url.startsWith('/api/');
+        const isPage = !req.url.startsWith('/api/');
+        const gPage = studentGoogle && isPage;
         reply.header('Cross-Origin-Opener-Policy', gPage ? 'same-origin-allow-popups' : 'same-origin');
-        reply.header('Content-Security-Policy', gPage ? CSP_GOOGLE : CSP);
+        reply.header('Content-Security-Policy', gPage ? CSP_GOOGLE : isPage ? CSP_PAGE : CSP);
         if (cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000');
         if (req.url.startsWith('/api/') || req.routeOptions?.url?.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
         return payload;
@@ -446,6 +454,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     const purgeMember = (m) => {
         db.prepare('DELETE FROM group_care_events WHERE account_id = ?').run(m.id);
         db.prepare('DELETE FROM accessory_requests WHERE member_id = ?').run(m.id);
+        db.prepare('DELETE FROM student_avatars WHERE member_id = ?').run(m.id);
         db.prepare('DELETE FROM hw_registrations WHERE helper_account_id = ?').run(m.id);
         db.prepare('DELETE FROM password_reset_requests WHERE member_id = ?').run(m.id);
         db.prepare('UPDATE join_requests SET member_id = NULL WHERE member_id = ?').run(m.id);
@@ -520,6 +529,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             db.prepare('DELETE FROM group_care_events WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM hw_registrations WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM accessory_requests WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM student_avatars WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM join_requests WHERE class_id = ?').run(c.id);          // 先刪申請（參照邀請碼）再刪邀請碼
             db.prepare('DELETE FROM class_invitations WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM claim_codes WHERE class_id = ?').run(c.id);
@@ -1251,6 +1261,55 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         return json(reply, 200, { ...accessoryDto(out.row), replay: out.replay });
     });
 
+    // ------------------------------------------------------------ 批次 E4：我的角色（外觀與穿著；只讀寫自己的）
+    const AVATAR_WRITES_PER_MIN = 20;
+    const avatarView = (a) => {
+        const p = myProjection(a);
+        const me = p ? JSON.parse(p.data) : null;
+        const owned = me?.accessories?.owned || [];
+        const row = db.prepare('SELECT * FROM student_avatars WHERE member_id = ?').get(a.id);
+        const appearance = row ? JSON.parse(row.appearance) : defaultAppearance();
+        // 老師撤回（或換了投影）之後不再擁有的配件：讀的時候就拿掉（撤銷自動脫下，不必等學生存檔）
+        const equipped = dropUnowned(row ? JSON.parse(row.equipped) : {}, owned);
+        return { published: !!me, appearance: validateAppearance(appearance).length ? defaultAppearance() : appearance, equipped, owned, version: row?.version ?? 0, updatedAt: row?.updated_at ?? null };
+    };
+    studentRoute('GET', 'avatar', { schema: { querystring: NO_QUERY } }, async (req, reply) => json(reply, 200, avatarView(req.student.account)));
+    const SLOT_VALUE = { anyOf: [{ type: 'null' }, { type: 'string', pattern: '^acc-[a-z]+-[0-9]{2}$' }] };
+    studentRoute('PUT', 'avatar', {
+        write: true,
+        schema: { body: { type: 'object', additionalProperties: false, required: ['appearance', 'equipped', 'version'], properties: {
+            appearance: { type: 'object', additionalProperties: false, required: ['v', 'hair', 'skin', 'top', 'bottom'], properties: { v: { type: 'integer' }, hair: { type: 'string', maxLength: 32 }, skin: { type: 'string', maxLength: 32 }, top: { type: 'string', maxLength: 32 }, bottom: { type: 'string', maxLength: 32 } } },
+            equipped: { type: 'object', additionalProperties: false, required: AVATAR_SLOTS, properties: Object.fromEntries(AVATAR_SLOTS.map(s => [s, SLOT_VALUE])) },
+            version: { type: 'integer', minimum: 0 },
+        } } },
+    }, async (req, reply) => {
+        const { account: a } = req.student;
+        const { appearance, equipped, version } = req.body;
+        const key = `avatar:${a.id}`;
+        const out = db.transaction(() => {
+            const t = now(); const r = rlGet(key);
+            if (r && t - r.window_start < 60_000 && r.count >= AVATAR_WRITES_PER_MIN) return { code: 429, error: 'rate_limited', message: '存太快了，請等一分鐘再試' };
+            const p = myProjection(a);
+            if (!p) return { code: 409, error: 'not_published', message: '老師還沒有發布你的資料' };
+            const owned = JSON.parse(p.data).accessories?.owned || [];
+            const errors = [...validateAppearance(appearance), ...validateEquipped(equipped, owned)];
+            if (errors.length) return { code: 400, error: 'invalid_avatar', message: '外觀或配件不正確（只能穿自己擁有的配件）', details: errors.slice(0, 10) };
+            const row = db.prepare('SELECT version FROM student_avatars WHERE member_id = ?').get(a.id);
+            const cur = row?.version ?? 0;
+            // 兩個分頁同時改：舊版本不能蓋掉新的
+            if (version !== cur) return { code: 409, error: 'stale', message: '你在別的地方改過角色了，請重新整理', currentVersion: cur };
+            db.prepare(`INSERT INTO student_avatars (member_id, class_id, local_student_id, appearance, equipped, version, updated_at) VALUES (?,?,?,?,?,?,?)
+                ON CONFLICT(member_id) DO UPDATE SET appearance = excluded.appearance, equipped = excluded.equipped, version = excluded.version, updated_at = excluded.updated_at`)
+                .run(a.id, a.class_id, a.local_student_id, JSON.stringify(appearance), JSON.stringify(equipped), cur + 1, t);
+            if (!r || t - r.window_start >= 60_000) db.prepare('INSERT OR REPLACE INTO rate_limits (key, count, window_start, last_at) VALUES (?,1,?,?)').run(key, t, t);
+            else db.prepare('UPDATE rate_limits SET count = count + 1, last_at = ? WHERE key = ?').run(t, key);
+            return { code: 200 };
+        }).immediate();
+        if (out.code !== 200) { if (out.code === 429) reply.header('Retry-After', '60'); const { code, ...body } = out; return json(reply, code, body); }
+        audit(req, 'student', a.id, 'avatar.save', a.class_id, null);
+        return json(reply, 200, avatarView(a));
+    });
+
     // ============================================================ 小老師（登記全班作業）
     // 權限一律從工作階段推導：帳號必須是這個班級老師指定的小老師；只能登記自己班級、已發布名單上的同學，不能登記自己。
     // 看得到：同學座號（只顯示座號模式下沒有姓名）與作業狀態。看不到：分數、愛心、其他班級。
@@ -1500,7 +1559,9 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     // ============================================================ 學生頁面（同源靜態檔，只開放白名單）
     if (config.staticRoot) {
         const root = resolve(config.staticRoot);
-        const allowed = (p) => p === '/student.html' || p === '/src/ui/dom.js' || /^\/src\/(core|data|art|student)\/[A-Za-z0-9_\-/]+\.(js|css)$/.test(p) || /^\/assets\/[A-Za-z0-9_\-/]+\.(webp|png|svg)$/.test(p);
+        // 批次 E4：3D 角色要用的 three.js、meshopt（只有這兩個第三方資料夾）與 assets/3d 的模型、目錄
+        const allowed = (p) => p === '/student.html' || p === '/src/ui/dom.js' || /^\/src\/(core|data|art|student)\/[A-Za-z0-9_\-/]+\.(js|css)$/.test(p) || /^\/assets\/[A-Za-z0-9_\-/]+\.(webp|png|svg)$/.test(p)
+            || /^\/src\/vendor\/(three|meshoptimizer)\/[A-Za-z0-9_\-/]+(\.module|\.core)?\.js$/.test(p) || /^\/assets\/3d\/[A-Za-z0-9_\-/]+\.(glb|png)$/.test(p) || p === '/assets/3d/manifest.json';
         app.get('/', async (req, reply) => reply.redirect('/student.html'));
         app.get('/*', async (req, reply) => {
             const path = decodeURIComponent(req.url.split('?')[0]);
