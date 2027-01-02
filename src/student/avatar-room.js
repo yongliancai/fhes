@@ -5,7 +5,7 @@
 import { h, fill } from '../ui/dom.js';
 import { AVATAR_SLOTS, SLOT_NAMES, ACCESSORIES, HAIRSTYLES, SKIN_COLORS, TOP_COLORS, BOTTOM_COLORS, accessoryById } from '../data/avatar-catalog.js';
 
-const canWebGL = () => {
+export const canWebGL = () => {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
 };
 const GROUPS = [['hair', '髮型', HAIRSTYLES], ['skin', '膚色', SKIN_COLORS], ['top', '上衣', TOP_COLORS], ['bottom', '褲子', BOTTOM_COLORS]];

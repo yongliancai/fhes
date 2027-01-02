@@ -1068,6 +1068,60 @@ test('批次 E4: 我的角色 — 3D preview under the strict CSP, choose a look
     } finally { await N.context.close(); }
 });
 
+test('批次 E5: 小組園區 — groupmates as 3D characters with seat numbers only, the pet companion follows, animals stay clickable; no-WebGL list', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const seeded = await seedViaApi(A, (fx) => {
+        for (const item of ['acc-head-04', 'acc-feet-02']) fx.grants.push({ id: `g|cls-a|student|cls-a-s1|${item}`, classId: 'cls-a', ownerType: 'student', ownerId: 'cls-a-s1', itemId: item, special: false, source: 'teacher', cost: 0, note: '合成', acquiredAt: Date.now(), revoked: false, revokeNote: '' });
+        return fx;
+    }, { name: '合成園區班', account: { sub: '100000000000000000050', email: 'teacher.garden@example.test', name: '合成園區老師' } });
+    const acc = seeded.accounts.get('cls-a-s1');
+    const S = await openStudent(A);
+    try {
+        await studentLogin(S.page, acc.username, acc.initialPassword);
+        await changePassword(S.page, acc.initialPassword, 'Dragon-Crown-2027');
+        await S.page.waitForSelector('.stu-stats');
+        const gl = await hasWebGL(S.page);
+        await S.page.click('.stu-tab[data-tab="avatar"]');
+        await S.page.waitForSelector(`#stu-avatar-stage[data-state="${gl ? 'ready' : 'fallback'}"]`, { timeout: 30000 });
+        await S.page.selectOption('#stu-wear-head', 'acc-head-04');
+        await S.page.selectOption('#stu-wear-feet', 'acc-feet-02');
+        await S.page.click('#stu-avatar-save');
+        await S.page.waitForSelector('#stu-avatar-msg .stu-note-ok');
+        await S.page.click('.stu-tab[data-tab="zoo"]');
+        await S.page.waitForSelector(`#stu-zoo-scene[data-state="${gl ? 'ready' : 'fallback'}"]`, { timeout: 30000 });
+        assert.equal(await S.page.textContent('#stu-zoo-mates'), '小組同學：1號（你）、2號、3號');
+        assert.doesNotMatch(await S.page.textContent('#stu-zoo-scene'), /測試|王|李|陳/, 'no names in the scene');
+        if (gl) {
+            assert.equal(await S.page.getAttribute('#stu-zoo-scene', 'data-members'), '3');
+            assert.equal(await S.page.getAttribute('#stu-zoo-scene', 'data-mounts'), 'feet+hair+head,hair,hair', 'my crown and cloud duck; classmates in the default look');
+            assert.deepEqual(await S.page.$$eval('.stu-seat-tag', els => els.map(e => e.textContent)), ['1號', '2號', '3號']);
+            assert.equal(await S.page.getAttribute('.stu-scene3d', 'aria-hidden'), 'true');
+            await S.page.waitForTimeout(1500);            // 讓角色走一下
+        }
+        await S.page.locator('.scene-actor').first().click({ force: true });   // 真的滑鼠點在動物上：3D 層不能擋住（動物會動，所以不等「靜止」）
+        await S.page.waitForSelector('#stu-care-panel h3');
+        assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+        await S.page.evaluate(() => scrollTo(0, 0)); await S.snap('batchE5-student-garden');
+        // 換分頁就釋放 WebGL
+        await S.page.click('.stu-tab[data-tab="growth"]');
+        await S.page.waitForSelector('.stu-stats');
+        assert.equal(await S.page.locator('.stu-scene3d').count(), 0);
+        assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no CSP or script errors');
+    } finally { await S.context.close(); }
+    const N = await openStudent(A, { bypassCSP: true });
+    try {
+        await N.context.addInitScript(() => { const orig = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { return /webgl/.test(t) ? null : orig.call(this, t, ...r); }; });
+        await N.page.reload();
+        await studentLogin(N.page, acc.username, 'Dragon-Crown-2027');
+        await N.page.waitForSelector('.stu-stats');
+        await N.page.click('.stu-tab[data-tab="zoo"]');
+        await N.page.waitForSelector('#stu-zoo-scene[data-state="fallback"]');
+        assert.equal(await N.page.textContent('#stu-zoo-mates'), '小組同學：1號（你）、2號、3號');
+        assert.deepEqual(await axe(N.page), []);
+    } finally { await N.context.close(); }
+});
+
 test('student page accessibility (axe) on desktop and login screen', async () => {
     const { url } = await setup();
     const A = await startApi(url.replace(/\/$/, ''));

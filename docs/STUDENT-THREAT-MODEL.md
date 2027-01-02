@@ -60,6 +60,7 @@
 | T35 | **配件申請被濫用**（批次 E2）：改價格、替別人申請、一份點數申請兩次、狂送申請、老師按確認時學生已取消 | A1 | 學生只能送 `itemId`（多帶價格、學生 ID、狀態 → 400）；價格與餘額取自老師發布的投影；申請中與「已同意、尚未發布」的點數先保留；同一件同時只能一筆（部分唯一索引＋交易）；每人最多 3 筆待確認、每分鐘 5 筆、每天 30 筆、14 天過期；老師同意是條件式更新（非待確認 → 409，教師端什麼都不寫）；扣分只在教師端寫授予紀錄 | `tests/server-accessory.test.mjs`、`tests/accessory-flow.test.mjs`：重送、他人申請 404、他班老師 404、CSRF／Origin、限流 429、過期 409、取消後確認不扣分 |
 | T37 | **角色外觀被竄改或拿來穿沒有的配件**（批次 E4）：替別人存、穿被撤回或沒買的配件、塞超長資料、狂存 | A1 | 只能寫自己的成員列（cookie＋Origin＋CSRF）；外觀與配件逐欄驗證（選項清單、配件 ID 與部位、必須擁有）；欄位長度 ≤ 400；版本不同 → 409；每分鐘 20 次；讀取時自動脫下已不擁有的配件；刪除成員或班級一起刪 | `tests/server-avatar.test.mjs`；e2e 批次 E4 |
 | T38 | **為了 3D 放寬學生頁 CSP**（批次 E4） | A1／外部 | 只有網頁加 `'wasm-unsafe-eval'` 與 `blob:`（img、connect）；API 回應維持嚴格 CSP；仍禁止 `'unsafe-eval'`、`'unsafe-inline'`；靜態白名單只多 three／meshoptimizer 與 `assets/3d` 的 glb、png、manifest | `tests/server-avatar.test.mjs`、`tests/server-p3.test.mjs` |
+| T39 | **小組園區洩漏同學身分**（批次 E5）：從角色清單看出姓名、學生 ID，或看到別組同學 | A1 | `members` 只有座號、是否本人、外觀與穿著；只列同一小組（依投影的 `group_id`）；最多 12 人；穿著依各人目前擁有的過濾；3D 層 aria-hidden、頭上只顯示座號 | `tests/server-avatar.test.mjs`（批次 E5）；e2e 批次 E5 |
 
 ## 剩餘風險（接受或待處理）
 - **（P5）同一個 Google 帳號不能同時是學生和老師**：用學生頁登入過的 Google 帳號永遠不能變成老師或管理員（避免身分互換）；用錯帳號時沒有網頁修復工具。
