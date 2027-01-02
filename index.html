@@ -768,7 +768,9 @@
         import { initLegacyUI } from './src/ui/legacy-ui.js';
         import { accountKey } from './src/auth/id-token.js';
         import { initStudentAdminUI } from './src/ui/student-admin-ui.js';
-        import { STUDENT_API_BASE } from './src/config.js';
+        import { STUDENT_API_BASE, TEACHER_STORE_BASE } from './src/config.js';
+        import { syncTarget } from './src/core/sync-target.js';
+        import { deleteHostState } from './src/sync/host-state.js';
 
         const APP_VERSION = TEACHER_APP_VERSION;
         const DATA_VERSION = 6;
@@ -2354,6 +2356,7 @@
         $('teacher-tools').append($('reload-cloud-btn'), $('load-data-btn'), $('export-data-btn'), $('export-v51-btn'), document.querySelector('.credit-pill'));
         $('display-tools').append(document.querySelector('.top-controls'));
         SYNC = initSyncUI({
+            hostBase: TEACHER_STORE_BASE, downloadFile, stampForFile,
             S, S_KEY, dbWrite, dbGetAll, setMeta, notify, $, localDateTime, appVersion: APP_VERSION, deviceId: app.deviceId,
             accountTag: () => DB_NAME,
             readMeta: async key => (await reqP(idb.transaction('meta').objectStore('meta').get(key)))?.value,
@@ -2362,7 +2365,7 @@
                 const [sync, peers] = await Promise.all(['sync', 'syncPeers'].map(key => reqP(store.get(key))));
                 return { sync: sync?.value, peers: peers?.value || {} };
             },
-            retireDevice: plan => peerTransaction((sync, peers) => ({ peers: applyDeviceRetirement(sync.versionGate, sync.spreadsheetId, peers, plan, { confirmed: true, now: Date.now(), byDevice: app.deviceId() }) })),
+            retireDevice: plan => peerTransaction((sync, peers) => ({ peers: applyDeviceRetirement(sync.versionGate, syncTarget(sync, !!TEACHER_STORE_BASE), peers, plan, { confirmed: true, now: Date.now(), byDevice: app.deviceId() }) })),
             applySyncPeers: (puts, dels, expected) => peerTransaction((_sync, peers) => {
                 const next = { ...peers }, skipped = []; let applied = 0;
                 const same = id => !expected.has(id) || (peers[id] ? entityHash(peers[id]) : null) === (expected.get(id) ?? null);
@@ -2430,7 +2433,7 @@
                 pendingCount: () => SYNC.pendingCount(),
                 openSync: () => SYNC.openModal(),
                 backup: () => exportBackup('芽芽園_移除本機資料前備份'),
-                wipeLocal: async () => { idb?.close(); idb = null; await new Promise((ok, no) => { const r = indexedDB.deleteDatabase(accountTag); r.onsuccess = ok; r.onerror = () => no(r.error); r.onblocked = ok; }); },
+                wipeLocal: async () => { idb?.close(); idb = null; await new Promise((ok, no) => { const r = indexedDB.deleteDatabase(accountTag); r.onsuccess = ok; r.onerror = () => no(r.error); r.onblocked = ok; }); if (TEACHER_STORE_BASE) await deleteHostState(accountTag); },
             } });
             // 4) 舊資料（未歸屬帳號）：只提示，由老師預覽、選擇後才複製
             LEGACY = initLegacyUI({
@@ -2441,14 +2444,17 @@
             });
             await LEGACY.detect();
             // v6.2：學生系統（選用）。登入時的 ID token 只在這裡交給後端驗證一次，換成記憶體內的教師工作階段後就丟掉
-            STUDENT = initStudentAdminUI({ app, base: STUDENT_API_BASE, handoff: signedIn.handoff });
+            // verifier 是老師端主機登入用的證明，不交給學生系統（否則學生系統的主機可以拿去登入老師端主機）
+            const hostHandoff = signedIn.handoff;
+            const studentHandoff = hostHandoff && { credential: hostHandoff.credential, nonce: hostHandoff.nonce };
+            STUDENT = initStudentAdminUI({ app, base: STUDENT_API_BASE, handoff: studentHandoff });
             heartsGate = STUDENT.firstPull || Promise.resolve();
             delete signedIn.handoff;   // 不在這個範圍保留登入憑證的參考
             // 重新整理時若仍在秩序記錄模式，登入後直接回到記錄畫面（不會露出老師畫面）
             const rm = S.meta.recordMode;
             if (rm && classById(rm.classId) && !classById(rm.classId).deleted) { rec = rm; currentClassId = rm.classId; currentTab = 'students'; renderClassView(); showRecordOverlay(); }
             // 5) 雲端（選用）：Google 試算表授權必須是同一個帳號（sub 比對）；token 只放記憶體
-            await SYNC.init({ identity, clientId });
+            await SYNC.init({ identity, clientId, signIn, hostHandoff: TEACHER_STORE_BASE ? hostHandoff : null });
         })();
     </script>
 </body>

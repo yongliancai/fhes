@@ -1,0 +1,11 @@
+# systemd：老師端備份時間（複製成 /etc/systemd/system/fhes-teacher-backup.timer）
+[Unit]
+Description=FHES teacher store backup schedule
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Asia/Taipei
+OnCalendar=Mon..Fri *-*-* 12:40:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

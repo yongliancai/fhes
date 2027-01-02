@@ -1,11 +1,37 @@
 # Verification
 
-## Batch D — personal collections and two accounts (2026-12-23, branch `feat/batch-d-personal-collection`)
+## Batch D — personal collections and two accounts (2026-12-23, branch `feat/batch-d-personal-collection`, ADR-033)
 
 - Unit **PASS**: `npm run verify` **413/413**. New `tests/accounts.test.mjs` (14 tests): both accounts gain every point and are spent separately; deductions, corrections and withdrawals; **start date `null` and set, including later corrections of earlier points**; prices; reveal order; revoke; growth; unknown accessory ids; class totals; no rewrite of old class rows; v6 backup round trip; projection and server privacy (own data only, old projections valid).
 - Browser **PASS**: all e2e files **87/87** (Edge, four files at a time, not `npm run test:e2e`). New: `e2e/personal-collection.e2e.mjs` (old-format backup, purchase, gift, price change, two tabs with the same 15 points → one purchase, revoke, reload, phone/tablet width, axe) and a student-page test in `e2e/student.e2e.mjs`. Screenshots `test-results/batchD-*.png` (synthetic data).
 - Old student server (approach B, 2026-12-23) **PASS**: `tests/publish-old-server.test.mjs` (4 tests) and a browser test in `e2e/student.e2e.mjs` (rejected → resent once → notice; new server → no notice). One-off local check with the real server code of `main` (`7b172e2`) and batch A (`0bb1f24`): first PUT 400, resend 200; after switching the same database to the new server the collection appears; after switching back, students still read and teachers still publish.
 - Start date: the owner chose to count all earlier points (2026-12-23); the default was already `null`, so no code change. Server update approved by the owner; the owner runs it by hand (agents may not connect to the production host). Result **NOT_VERIFIED** yet. Real Google/Sheets/student data **NOT_CONFIGURED**.
+- Merged `main` after PR #22 (2027-01-02): only doc conflicts; the batch D decision is now ADR-033 because `main` already used ADR-032 for teacher store stage 2. `npm run verify` **445/445** after the merge; browser tests left to CI.
+
+## Teacher store stage 2 — page wired to the host, owner step file (2026-12-27, branch `feat/teacher-store-stage2`, ADR-032)
+
+- Unit **PASS**: `npm run verify` **427/427** (417 existing + 10 new), zero skipped.
+- Browser **PASS**: all e2e files **87/87**, run as four parallel groups (Edge). New `e2e/teacher-store.e2e.mjs` (3) uses the real page, the real API and SQLite on 127.0.0.1 with test keys:
+  - host as the master: two computers, names never sent and still shown on the first computer, wrong account refused, locked host, sign-in again after reload, new-device notice, device revoked, download, permanent delete, reopening, older backup restored then refilled, local removal deletes both databases;
+  - host as a copy beside the (emulated) spreadsheet: row-by-row check, spreadsheet sync continues while the host is locked, stopping keeps the spreadsheet;
+  - no host address: nothing shown, no extra database.
+- Broken on purpose **PASS**: 11 safeguards removed one at a time (count check, mass-delete stop, content and missing-row checks, cursor rules, one master, no address = no host, verifier withheld from the student system, trial isolated from the live student system); all 11 caught.
+- Drill `node scripts/teacher-store-drill.mjs` **PASS** on this PC, 10,000 rows, 3 rounds of 30 simultaneous student logins; slowest teacher sync, one run each: all cores 335 ms, pinned to one core 893 ms (target 2,000 ms). With `UV_THREADPOOL_SIZE=2` for the student service: 213 and 326 ms. Backup → restore → row-by-row check identical; wrong backup key and wrong data key refused. Teacher program memory about 100 MB.
+- systemd units, nginx snippet and the owner's commands **NOT_VERIFIED**: no Linux machine was used; paths and settings are only checked against the program by a unit test. The owner's first run is the real test.
+- Host speed, India network time, HTTPS, real Google sign-in against the host, restore drill on the host **NOT_CONFIGURED** (owner, guide sections 2–9). Real student data, merge and deployment **NOT_APPLICABLE** (separate approval).
+
+## Teacher store stage 1 — API, sync adapter, encryption, permissions (2026-12-23, branch `feat/teacher-store-stage1`, ADR-031)
+
+- Unit **PASS**: `npm run verify` **417/417** (395 existing + 22 new), zero skipped.
+- Browser **PASS**: all e2e files **84/84**, run as four parallel groups. The shipped app does not use the new code yet.
+- Cross-teacher access **PASS**: read, history, update, delete, device and export attempts by teacher B on teacher A's data are refused; the answer for A's row equals the answer for a row that does not exist. Extra `teacherId`-style fields give 400. The list of routes is read from the app itself; all but health and sign-in return 401 without a session.
+- 10,000 rows **PASS**: computer A before/after, the decrypted host copy and an empty computer B are compared row by row, all identical (names aside: they stay on computer A). No request body contains a student name. A repeat sync only fetches the manifest.
+- Broken on purpose **PASS**: 18 safeguards were removed one at a time (teacher filters, version check, name check, encryption binding, sign-in proof, rollback guard, …). 16 were caught at once; two were not, so a test was added for each and both are now caught.
+- Real process **PASS** (this PC, loopback): starts locked (503), unlocks through the local channel, then asks for sign-in (401).
+- Timing, 10,000 rows, this PC, no network, one run: first upload 1.1 s, first download 0.7 s, sync with nothing changed about 0.35 s. The host has one slower core and is in India: **NOT_VERIFIED**.
+- Review round 1 (PR #20) **PASS**: 20 address spellings (encoded, double-encoded, upper case, doubled slash, dot segments) × GET/HEAD/OPTIONS all get 403 from a foreign origin and 503 while locked; the test fails on the reviewed version. Unknown or name-like fields are refused; data shaped like v5.1 and v6.2 still passes. Unlock folder/socket ownership rules are tested with simulated accounts everywhere and with real files on Linux/macOS.
+- Interactive key entry (`admin.mjs unlock` in a terminal) **NOT_VERIFIED**; the channel behind it is tested. The Unix socket path and its 0600 permission run only on the Linux/macOS CI jobs.
+- Host, HTTPS/nginx, real Google, real student data, restore drill on the host **NOT_CONFIGURED** (stage 2 and later); merge and deployment **NOT_APPLICABLE** (owner approval needed).
 
 ## Teacher-side performance — repeated full-table work removed (2026-12-22, branch `perf/teacher-dashboard`)
 

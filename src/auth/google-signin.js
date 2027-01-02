@@ -6,7 +6,8 @@
 //        ▲                    └─失敗/取消─▶ signed-out（顯示原因，不解鎖）
 //        └──────── 登出／切換帳號／工作階段到期／重新整理（整頁重新載入，記憶體全部清空）
 // 不寫入任何儲存空間：ID token 驗證完就丟掉，只留下 sub／email／name 在記憶體。
-import { verifyGoogleIdToken, IdTokenError, makeNonce } from './id-token.js';
+import { verifyGoogleIdToken, IdTokenError } from './id-token.js';
+import { createLoginProof } from './login-proof.js';
 
 export const GIS_SRC = 'https://accounts.google.com/gsi/client';
 export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
@@ -35,6 +36,7 @@ export const createGoogleSignIn = ({ clientId, fetchFn = (...a) => fetch(...a), 
     let jwks = null;
     // 已發出、尚未用掉的 nonce（每個只能用一次）。BUG-017：原本只接受「最新一個」，其他的回呼會被默默丟掉，
     // 真實 Chrome 彈出視窗登入時出現過「選好帳號但 App 沒反應」。現在任何一個未用過的都可驗證，用過即刪；都不符就明確顯示錯誤。
+    // 每個元素是 { nonce, verifier }：verifier 只給老師端主機（login-proof.js）
     const issued = [];
     const MAX_ISSUED = 5;
     const getJwks = async (force = false) => {
@@ -61,11 +63,11 @@ export const createGoogleSignIn = ({ clientId, fetchFn = (...a) => fetch(...a), 
          */
         async mount(container, { onVerifying, onResult }) {
             const accounts = await loadGis();
-            const init = () => {
-                const myNonce = makeNonce();
-                issued.push(myNonce); if (issued.length > MAX_ISSUED) issued.shift();
+            const init = async () => {
+                const mine = await createLoginProof();
+                issued.push(mine); if (issued.length > MAX_ISSUED) issued.shift();
                 accounts.id.initialize({
-                    client_id: clientId, nonce: myNonce, auto_select: false, cancel_on_tap_outside: true,
+                    client_id: clientId, nonce: mine.nonce, auto_select: false, cancel_on_tap_outside: true,
                     // BUG-015（2026-11-25 真實 Chrome 驗收）：FedCM 按鈕模式在「登出後」按登入，沒有帳號選擇畫面就直接登入同一個帳號，
                     // 「切換帳號」換不了人。改用 Google 預設的彈出視窗（每次顯示 Google 的帳號選擇畫面）；button_auto_select 保持關閉。
                     ux_mode: 'popup', itp_support: true, use_fedcm_for_button: false, button_auto_select: false,
@@ -74,24 +76,24 @@ export const createGoogleSignIn = ({ clientId, fetchFn = (...a) => fetch(...a), 
                         try {
                             if (!resp || typeof resp.credential !== 'string') throw new IdTokenError('malformed', '沒有收到 Google 登入憑證');
                             // 依新到舊試每一個未用過的 nonce；nonce 不符才換下一個，其他錯誤（簽章、aud、過期…）立即失敗
-                            let identity = null; let usedNonce = null; let lastErr = new IdTokenError('nonce', '登入憑證的 nonce 不符');
-                            for (const n of [myNonce, ...[...issued].reverse().filter(x => x !== myNonce)]) {
+                            let identity = null; let used = null; let lastErr = new IdTokenError('nonce', '登入憑證的 nonce 不符');
+                            for (const n of [mine, ...[...issued].reverse().filter(x => x !== mine)]) {
                                 if (!issued.includes(n)) continue;
-                                try { identity = await verify(resp.credential, n); usedNonce = n; issued.splice(issued.indexOf(n), 1); break; }
+                                try { identity = await verify(resp.credential, n.nonce); used = n; issued.splice(issued.indexOf(n), 1); break; }
                                 catch (e) { if (e instanceof IdTokenError && e.code === 'nonce') { lastErr = e; continue; } throw e; }
                             }
-                            init();                                // 下一次登入用新的 nonce
+                            await init();                          // 下一次登入用新的 nonce
                             if (!identity) throw lastErr;
-                            // handoff：已驗證的 ID token 與其 nonce，只交給呼叫端「立即」換學生系統的教師工作階段（v6.2 ADR-017），
+                            // handoff：已驗證的 ID token、nonce 與 verifier（verifier 不可以交給學生系統），只交給呼叫端「立即」換學生系統的教師工作階段（v6.2 ADR-017），
                             // 呼叫端用完就丟；不寫入任何儲存空間、不記錄。
-                            onResult({ identity: Object.freeze({ ...identity, signedInAt: now(), sessionExpiresAt: now() + SESSION_MAX_MS }), handoff: Object.freeze({ credential: resp.credential, nonce: usedNonce }) });
+                            onResult({ identity: Object.freeze({ ...identity, signedInAt: now(), sessionExpiresAt: now() + SESSION_MAX_MS }), handoff: Object.freeze({ credential: resp.credential, nonce: used.nonce, verifier: used.verifier }) });
                         } catch (e) {
                             onResult({ error: e instanceof IdTokenError ? e : new IdTokenError('network', '登入驗證時網路中斷，請再試一次') });
                         }
                     },
                 });
             };
-            init();
+            await init();
             accounts.id.renderButton(container, { type: 'standard', theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', locale: 'zh-TW', width: 280 });
         },
         /** 登出：不再自動選擇此帳號（共用電腦） */

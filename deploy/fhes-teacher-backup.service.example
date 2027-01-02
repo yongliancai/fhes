@@ -1,0 +1,23 @@
+# systemd：老師端資料庫加密備份一次（複製成 /etc/systemd/system/fhes-teacher-backup.service）。由同名的 .timer 啟動
+[Unit]
+Description=FHES teacher store encrypted backup
+
+[Service]
+Type=oneshot
+User=fhes-teacher
+Group=fhes-teacher
+WorkingDirectory=/srv/fhes-teacher/app
+EnvironmentFile=/srv/fhes-teacher/backup.env
+ExecStart=/srv/fhes-teacher/node/bin/node server/backup.mjs backup
+UMask=0077
+LimitCORE=0
+MemoryMax=300M
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true
+CapabilityBoundingSet=
+ReadWritePaths=/srv/fhes-teacher/data /srv/fhes-teacher/backups
+InaccessiblePaths=-/srv/fhes-student
