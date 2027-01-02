@@ -2,7 +2,7 @@
 // 這支工具的套件不在專案依賴裡（避免 sharp 等原生套件進 CI）：在專案外另開資料夾安裝
 //   npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer sharp
 // 再把本檔複製過去執行：node build-3d-lod.mjs <來源根目錄（含 models/web 與 accessories/final-glb）> <輸出資料夾>
-// 目標：角色 LOD1 15,000 面（1K 貼圖）、LOD2 5,000 面（512）；配件 LOD1 3,000 面（512）；頭部與背部 LOD2 800 面（256）。
+// 目標：只產 LOD2（角色 5,000 面／512、髮型與頭背配件 800 面／256）；原版與 LOD1 用 Media 交件。
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { weld, simplify, textureCompress, meshopt, prune, dedup } from '@gltf-transform/functions';
@@ -31,14 +31,14 @@ async function lod(src, out, targetTris, texSize) {
 }
 
 const report = [];
+// Media 交件（batchE-assets）已提供：光頭底原版、角色 LOD1、20 件配件 LOD1、4 款髮型。這支只補 LOD2：
+//   角色光頭底 5,000 面、4 款髮型各 800 面、頭部與背部 8 件配件各 800 面（來源為原版配件）。
 const accDir = path.join(srcRoot, 'accessories', 'final-glb');
-const charSrc = path.join(srcRoot, 'models', 'web', 'char-b.glb');
-report.push(await lod(charSrc, path.join(outDir, 'char-b-lod1.glb'), 15000, 1024));
-report.push(await lod(charSrc, path.join(outDir, 'char-b-lod2.glb'), 5000, 512));
-for (const f of fs.readdirSync(accDir).filter((f) => /^(head|face|hand|back|feet)-0\d\.glb$/.test(f)).sort()) {
-  const id = f.replace('.glb', '');
-  report.push(await lod(path.join(accDir, f), path.join(outDir, `${id}-lod1.glb`), 3000, 512));
-  if (/^(head|back)-/.test(id)) report.push(await lod(path.join(accDir, f), path.join(outDir, `${id}-lod2.glb`), 800, 256));
+const media = path.join(srcRoot, 'batchE-assets');
+report.push(await lod(path.join(media, 'char-b-base.glb'), path.join(outDir, 'char-b-lod2.glb'), 5000, 512));
+for (const n of ['01', '02', '03', '04']) report.push(await lod(path.join(media, 'hair', `hair-${n}.glb`), path.join(outDir, `hair-${n}-lod2.glb`), 800, 256));
+for (const f of fs.readdirSync(accDir).filter((f) => /^(head|back)-0\d\.glb$/.test(f)).sort()) {
+  report.push(await lod(path.join(accDir, f), path.join(outDir, f.replace('.glb', '-lod2.glb')), 800, 256));
 }
 fs.writeFileSync(path.join(outDir, 'lod-report.json'), JSON.stringify(report, null, 1));
 console.table(report);

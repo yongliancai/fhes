@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "createdOn": "2027-01-02",
  "batch": "E0 (docs: batch E plan, outputs/fhes-update-plan-20261211/batchE/開發計畫.md)",
  "coordinates": {
@@ -10,7 +10,9 @@
  },
  "budgets": {
   "charLod1Tris": 15000,
+  "charLod1WithHairTris": 15000,
   "charLod2Tris": 5000,
+  "hairLod2Tris": 800,
   "accLod1Tris": 3000,
   "accLod2Tris": 800,
   "accLod2Exceptions": {
@@ -21,15 +23,37 @@
  "character": {
   "id": "char-b",
   "files": {
-   "full": "char/char-b.glb",
+   "full": "char/char-b-base.glb",
    "lod1": "char/char-b-lod1.glb",
    "lod2": "char/char-b-lod2.glb"
   },
+  "bald": true,
   "animations": [
    "Idle",
    "Walk"
   ],
-  "heightM": 1.0
+  "heightM": 1.0,
+  "colorMask": {
+   "file": "char/char-b-color-mask.png",
+   "size": 512,
+   "colorSpace": "NoColorSpace",
+   "flipY": false,
+   "channels": {
+    "R": {
+     "part": "skin",
+     "refHex": "#F8B693"
+    },
+    "G": {
+     "part": "top",
+     "refHex": "#CD8C1C"
+    },
+    "B": {
+     "part": "bottom",
+     "refHex": "#2A282B"
+    }
+   },
+   "note": "Same UV for full, LOD1 and LOD2. Shader reference: applyColorMaskShader in outputs/fhes-3d-character-20261221/batchE-assets/verify-batchE.html."
+  }
  },
  "feetOffset": {
   "appliedToFitPos": [
@@ -39,8 +63,6 @@
   "reason": "Hand items passed through the foot companion during Walk in 14 of 16 pairs; with this offset all 16 pairs stay apart (closest 0.78 cm)."
  },
  "notYetAvailable": {
-  "hairstyles": "A1: 4 separate hair meshes need Media work",
-  "colorMask": "A2: skin/top/pants mask texture needs Media work",
   "textureAtlas": "A7: optional, not done"
  },
  "items": [
@@ -523,6 +545,202 @@
     -0.04,
     0.0
    ]
+  }
+ ],
+ "sources": {
+  "original": "owner-accepted files in outputs/fhes-3d-character-20261221 (character char-b, accessories/final-glb)",
+  "media": "batchE-assets (2027-01-02, Blender 5.3): bald base, 4 hairstyles, colour mask, character LOD1, accessory LOD1, avatar options",
+  "generatedHere": "LOD2 of the bald base, the 4 hairstyles and the 8 head/back accessories, by scripts/build-3d-lod.mjs"
+ },
+ "hairstyles": [
+  {
+   "id": "hair-01",
+   "name": "經典短髮",
+   "files": {
+    "full": "hair/hair-01.glb",
+    "lod1": "hair/hair-01.glb",
+    "lod2": "hair/hair-01-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-02",
+   "name": "俏麗低雙丸子",
+   "files": {
+    "full": "hair/hair-02.glb",
+    "lod1": "hair/hair-02.glb",
+    "lod2": "hair/hair-02-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-03",
+   "name": "活力短髮",
+   "files": {
+    "full": "hair/hair-03.glb",
+    "lod1": "hair/hair-03.glb",
+    "lod2": "hair/hair-03-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-04",
+   "name": "柔順妹妹頭鮑伯",
+   "files": {
+    "full": "hair/hair-04.glb",
+    "lod1": "hair/hair-04.glb",
+    "lod2": "hair/hair-04-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "skinColors": [
+  {
+   "id": "skin-fair",
+   "name": "白皙奶桃",
+   "hex": "#FDE0CF"
+  },
+  {
+   "id": "skin-warm",
+   "name": "暖暖杏桃",
+   "hex": "#F8B693",
+   "default": true
+  },
+  {
+   "id": "skin-honey",
+   "name": "陽光小麥",
+   "hex": "#DDA074"
+  },
+  {
+   "id": "skin-cocoa",
+   "name": "健康可可",
+   "hex": "#AD6F4B"
+  }
+ ],
+ "topColors": [
+  {
+   "id": "top-mustard",
+   "name": "暖陽芥末黃",
+   "hex": "#CD8C1C",
+   "default": true
+  },
+  {
+   "id": "top-coral",
+   "name": "莓果珊瑚紅",
+   "hex": "#DF6B63"
+  },
+  {
+   "id": "top-sky",
+   "name": "晴空水藍",
+   "hex": "#5BA4D8"
+  },
+  {
+   "id": "top-sage",
+   "name": "森林鼠尾草",
+   "hex": "#63A67D"
+  },
+  {
+   "id": "top-lavender",
+   "name": "星光薰衣草",
+   "hex": "#957CC9"
+  },
+  {
+   "id": "top-peach",
+   "name": "水蜜桃粉",
+   "hex": "#E892AE"
+  },
+  {
+   "id": "top-navy",
+   "name": "海洋學院藍",
+   "hex": "#3D5B8A"
+  },
+  {
+   "id": "top-cream",
+   "name": "燕麥奶油白",
+   "hex": "#E6DCCB"
+  }
+ ],
+ "bottomColors": [
+  {
+   "id": "bottom-charcoal",
+   "name": "經典炭灰",
+   "hex": "#2E3138",
+   "default": true
+  },
+  {
+   "id": "bottom-denim",
+   "name": "丹寧牛仔藍",
+   "hex": "#48688C"
+  },
+  {
+   "id": "bottom-khaki",
+   "name": "探險卡其棕",
+   "hex": "#8C7254"
+  },
+  {
+   "id": "bottom-olive",
+   "name": "森林橄欖綠",
+   "hex": "#4E624A"
   }
  ]
 }

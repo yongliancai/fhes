@@ -83,11 +83,45 @@ test('files: every listed GLB exists, no unlisted GLB, LOD budgets hold', () => 
             listed.add(it.files.lod2);
         } else assert.equal(it.files.lod2, null, `${it.id}: 遠處不顯示，不給 LOD2`);
     }
-    const onDisk = ['char', 'acc'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => f.endsWith('.glb')).map(f => `${d}/${f}`));
+    const hairL1 = [], hairL2 = [];
+    for (const h of manifest.hairstyles) {
+        const a = glbInfo(h.files.full), z = glbInfo(h.files.lod2);
+        assert.ok(z.tris <= b.hairLod2Tris && z.tris < a.tris, `${h.id} LOD2 ${z.tris}`);
+        hairL1.push(a.tris); hairL2.push(z.tris);
+        Object.values(h.files).forEach(f => listed.add(f));
+    }
+    assert.ok(l1.tris + Math.max(...hairL1) <= b.charLod1WithHairTris, '角色 LOD1＋最重髮型');
+    const onDisk = ['char', 'acc', 'hair'].flatMap(d => readdirSync(join(ROOT, d)).filter(f => f.endsWith('.glb')).map(f => `${d}/${f}`));
     assert.deepEqual(onDisk.sort(), [...listed].sort());
 });
 
-test('files: total size stays within the plan (about 8 MB, all LOD levels)', () => {
-    const total = ['char', 'acc'].flatMap(d => readdirSync(join(ROOT, d)).map(f => statSync(join(ROOT, d, f)).size)).reduce((a, n) => a + n, 0);
-    assert.ok(total < 9 * 1024 * 1024, `${(total / 1048576).toFixed(2)} MB`);
+test('files: total size stays within the plan (under 10 MB, all LOD levels)', () => {
+    const total = ['char', 'acc', 'hair'].flatMap(d => readdirSync(join(ROOT, d)).map(f => statSync(join(ROOT, d, f)).size)).reduce((a, n) => a + n, 0);
+    assert.ok(total < 10 * 1024 * 1024, `${(total / 1048576).toFixed(2)} MB`);
+});
+
+test('avatar options: 4 hairstyles, 4 skin, 8 top, 4 bottom colours, one default each (owner decision D3)', () => {
+    assert.equal(manifest.hairstyles.length, 4);
+    const sets = { skinColors: 4, topColors: 8, bottomColors: 4 };
+    for (const [k, n] of Object.entries(sets)) {
+        const list = manifest[k];
+        assert.equal(list.length, n, k);
+        assert.equal(new Set(list.map(x => x.id)).size, n, k);
+        assert.equal(list.filter(x => x.default).length, 1, `${k} default`);
+        for (const x of list) assert.match(x.hex, /^#[0-9A-F]{6}$/i, x.id);
+    }
+    const bones = new Set(glbInfo(manifest.character.files.full).json.nodes.map(n => n.name));
+    for (const h of manifest.hairstyles) { assert.match(h.id, /^hair-0[1-4]$/); assert.ok(bones.has(h.attachBone), h.id); }
+});
+
+test('character: bald base keeps the skeleton and animations; colour mask is a 512 px PNG', () => {
+    for (const f of Object.values(manifest.character.files)) {
+        const { json } = glbInfo(f);
+        assert.equal(json.skins?.length, 1, f);
+        assert.deepEqual(json.animations.map(a => a.name).sort(), ['Idle', 'Walk'], f);
+    }
+    const png = readFileSync(join(ROOT, manifest.character.colorMask.file));
+    assert.equal(png.readUInt32BE(0), 0x89504e47, 'PNG');
+    assert.equal(png.readUInt32BE(16), 512); assert.equal(png.readUInt32BE(20), 512);
+    assert.deepEqual(Object.keys(manifest.character.colorMask.channels).sort(), ['B', 'G', 'R']);
 });
