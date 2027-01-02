@@ -292,7 +292,7 @@ paths:
   /api/student/homework:
     get: { security: [{ studentCookie: [] }], summary: 我的作業（最近 60 天）, responses: { "200": { description: "{ published, publishedAt, homework: Homework[] }" } } }
   /api/student/zoo:
-    get: { security: [{ studentCookie: [] }], summary: 小組園區, responses: { "200": { description: "{ published, publishedAt, group: GroupDto|null, care: CareSummary, badges, myToday: {used, limit} }" } } }
+    get: { security: [{ studentCookie: [] }], summary: 小組園區, responses: { "200": { description: "{ published, publishedAt, group: GroupDto|null, members: [{ seat, me, appearance, equipped }]（批次 E5：同組同學，只有座號，最多 12 人）, care: CareSummary, badges, myToday: {used, limit} }" } } }
   /api/student/accessories:
     get: { security: [{ studentCookie: [] }], summary: "我的配件（批次 E2；也有 /api/student/classes/{memberId}/accessories）", responses: { "200": { description: "{ published, publishedAt, enabled, balance, reserved, available, costs, owned, requests: [{ id, itemId, price, status, reason, charged, free, createdAt, decidedAt }], limits: { pendingPerStudent, expireDays } }；舊的發布資料沒有配件欄位 → enabled=false" } } }
   /api/student/avatar:

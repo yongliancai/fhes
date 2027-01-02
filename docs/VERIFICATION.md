@@ -1,5 +1,12 @@
 # Verification
 
+## Batch E5 — group garden: groupmates as 3D characters, seat numbers only (2027-01-02, branch `feat/batch-e5-group-garden`, stacked on E4, ADR-037)
+
+- Unit **PASS**: `npm run verify` **491/491** (1 new server test: group 1 only, sorted by seat, own look with crown and companion, default look for others, no names / ids / `name` key, revoked item comes off, another group sees only its own members).
+- Browser **PASS** in Edge, WebKit and Firefox: new test 「批次 E5」 in `e2e/student.e2e.mjs` — the student (phone size) saves a crown and the cloud-duck companion, opens 「小組園區」: 3 characters (`feet+hair+head,hair,hair`), seat labels 1號 2號 3號 in order, no names in the scene, a real mouse click on an animal through the 3D layer opens the care panel, no overflow, no console or CSP errors; changing tab removes the WebGL layer. Without WebGL the seat list appears and axe passes.
+- Full `npm run test:e2e` **PASS** in Edge: **95/95** (includes `e2e/subpath-smoke.e2e.mjs`, whose copy of the student CSP now matches the E4 page CSP, and the E4/E5 tests that check the 2D fallback where a browser has no WebGL, BUG-045).
+- 小組園區 6 people fully dressed ≥ 45 FPS on a real tablet (plan 7.3): **NOT_VERIFIED** (no device). Synthetic data only; no VPS, production server, real Google resources or student data.
+
 ## Batch E4 — student wardrobe: appearance and wearing owned accessories (2027-01-02, branch `feat/batch-e4-avatar-wardrobe`, stacked on E2+E3, ADR-036)
 
 - Unit **PASS**: `npm run verify` **490/490** (485 + 5 new in `tests/server-avatar.test.mjs`: schema v8 and default look; validation, version conflict, CSRF/Origin, audit; revoked accessory dropped on read and refused on save; isolation, 20/min limit, member removal and class delete erase the row, no teacher route; page vs API CSP and static allow-list positive/negative paths). Existing CSP tests updated for `'wasm-unsafe-eval'` and `blob:`.

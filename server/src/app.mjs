@@ -1146,6 +1146,26 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         return json(reply, 200, { published: true, publishedAt: c.published_at, homework: me.homework, homeworkHearts: Array.isArray(me.homeworkHearts) ? me.homeworkHearts : [] });
     });
 
+    // 批次 E5：小組園區的同學角色。只給座號與外觀（D4：不給姓名、學生 ID 或成員 ID）；
+    // 穿著和「我的角色」一樣，讀取時用每位同學最新投影的 accessories.owned 過濾（撤銷就脫下）。
+    const GROUP_SCENE_MAX = 12;
+    const groupMembers = (a, groupId) => {
+        const rows = db.prepare(`SELECT sp.local_student_id AS sid, sp.data, sa.appearance, sa.equipped, sa.updated_at
+            FROM student_projections sp LEFT JOIN student_avatars sa ON sa.class_id = sp.class_id AND sa.local_student_id = sp.local_student_id
+            WHERE sp.class_id = ? AND sp.group_id = ?`).all(a.class_id, groupId);
+        const bySid = new Map();
+        for (const r of rows) { const prev = bySid.get(r.sid); if (!prev || (r.updated_at ?? 0) > (prev.updated_at ?? 0)) bySid.set(r.sid, r); }
+        return [...bySid.values()].map((r) => {
+            const d = JSON.parse(r.data);
+            let appearance = r.appearance ? JSON.parse(r.appearance) : defaultAppearance();
+            if (validateAppearance(appearance).length) appearance = defaultAppearance();
+            const equipped = dropUnowned(r.equipped ? JSON.parse(r.equipped) : {}, d.accessories?.owned || []);
+            return { seat: Number.isInteger(d.seat) ? d.seat : null, me: r.sid === a.local_student_id, appearance, equipped };
+        })
+            // 超過上限時一定留下自己，其他依座號
+            .sort((x, y) => (y.me - x.me) || ((x.seat ?? 999) - (y.seat ?? 999))).slice(0, GROUP_SCENE_MAX)
+            .sort((x, y) => (x.seat ?? 999) - (y.seat ?? 999));
+    };
     const zooView = (a) => {
         const p = myProjection(a); const c = classInfo(a);
         if (!p) return { published: false, group: null };
@@ -1156,6 +1176,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         const used = db.prepare('SELECT COUNT(*) AS n FROM group_care_events WHERE account_id = ? AND local_date = ? AND slot IS NOT NULL').get(a.id, localDate(now())).n;
         return {
             published: true, publishedAt: c.published_at,
+            members: groupMembers(a, me.groupId),
             group: { groupId: group.groupId, name: group.name, worldId: group.worldId, xp: group.xp, animals: group.animals },
             care: groupCare(a.class_id, group),
             badges: CARE_BADGES,

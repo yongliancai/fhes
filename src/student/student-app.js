@@ -12,7 +12,7 @@ import { sceneCreature } from '../art/student-art.js';
 import { sceneSVG, placeInScene } from '../art/scenes.js';
 import { ACCESSORIES, SLOT_NAMES, accessoryById } from '../data/avatar-catalog.js';
 import { rejectReasonText } from '../core/accessory-requests.js';
-import { renderAvatarRoom } from './avatar-room.js';
+import { renderAvatarRoom, canWebGL } from './avatar-room.js';
 
 const root = document.getElementById('app');
 const STALE_DAYS = 3;
@@ -458,11 +458,29 @@ const renderZoo = async (body, get, live) => {
     };
     drawCareInfo(); drawPanel();
     const decoRow = h('div', { class: 'stu-scene-deco', 'aria-hidden': 'true' }, z.care.badges.map(id => CARE_BADGES.find(b => b.id === id)?.icon || ''));
+    // 批次 E5：同組同學的 3D 角色疊在園區上（只顯示座號，D4）；沒有 WebGL 時只列座號
+    const members = z.members || [];
+    const sceneBox = h('div', { class: 'stu-scene', id: 'stu-zoo-scene' }, svg, decoRow);
+    const mates = members.length ? h('p', { id: 'stu-zoo-mates', class: 'stu-sub' },
+        `小組同學：${members.map(m => (m.seat != null ? `${m.seat}號` : '？') + (m.me ? '（你）' : '')).join('、')}`) : null;
     fill(body,
         h('h2', { text: `${g.name}的園區` }),
         h('p', { class: 'stu-sub', text: `${worldById.get(world)?.name || ''} · 小組 XP ${g.xp}（動物的成長由小組 XP 決定）` }),
-        h('div', { class: 'stu-scene' }, svg, decoRow),
+        sceneBox, mates,
         panel, info, staleNote(z.publishedAt));
+    if (!members.length) return;
+    if (!canWebGL()) { sceneBox.dataset.state = 'fallback'; return; }
+    sceneBox.dataset.state = 'loading';
+    try {
+        const { createGroupScene } = await import('../art/avatar-scene.js');
+        if (!live() || !sceneBox.isConnected) return;
+        await createGroupScene(sceneBox, { members, reducedMotion: reducedMotion() });
+        if (sceneBox.isConnected) sceneBox.dataset.state = 'ready';
+    } catch (e) {
+        console.warn('group scene', e);
+        sceneBox.querySelector('.stu-scene3d')?.remove();
+        sceneBox.dataset.state = 'fallback';
+    }
 };
 
 const renderHelp = (body) => fill(body,

@@ -149,3 +149,10 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .stu-wear-slot { display: grid; gap: 4px; min-width: 0; }
 .stu-wear-slot .stu-select { min-width: 0; width: 100%; min-height: 44px; }
 #stu-avatar-save { margin-top: 10px; width: 100%; }
+
+/* 批次 E5：小組園區的 3D 角色層（透明、不擋點擊；頭上只有座號） */
+.stu-scene3d { position: absolute; inset: 0; pointer-events: none; }
+.stu-scene3d canvas { display: block; }
+.stu-scene3d-labels { position: absolute; inset: 0; overflow: hidden; }
+.stu-seat-tag { position: absolute; left: 0; top: 0; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: #1f3b2c; font-size: 0.8em; font-weight: 700; line-height: 1.5; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.stu-seat-tag.me { background: #ffd23f; color: #3a2a00; }

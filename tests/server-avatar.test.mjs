@@ -103,3 +103,23 @@ test('student page CSP allows only what the 3D viewer needs; API answers stay st
     for (const p of ['/src/vendor/qr.js', '/src/vendor/three/LICENSE', '/assets/3d/README.md', '/src/vendor/three/../../../package.json', '/assets/3d/../../package.json', '/src/vendor/meshoptimizer/LICENSE', '/avatar-lab.html'])
         assert.equal((await app.inject({ method: 'GET', url: p })).statusCode, 404, p);
 });
+
+test('batch E5: the group garden lists groupmates by seat with their look, never names or ids; revoked items come off', async () => {
+    const { H, A, s1, s2, own } = await setup();
+    await own(['acc-head-01', 'acc-feet-02']);
+    await put(H, s2, { appearance: LOOK, equipped: { ...EMPTY, head: 'acc-head-01', feet: 'acc-feet-02' }, version: 0 });
+    const z = (await H.s(s1, 'GET', '/api/student/zoo')).json();
+    assert.deepEqual(z.members.map(m => [m.seat, m.me]), [[1, true], [2, false], [3, false]], 'group 1 only, by seat');
+    const mate = z.members.find(m => m.seat === 2);
+    assert.deepEqual([mate.appearance, mate.equipped.head, mate.equipped.feet], [LOOK, 'acc-head-01', 'acc-feet-02']);
+    assert.deepEqual(z.members.find(m => m.seat === 3).appearance.hair, 'hair-01', 'no account or no save → default look');
+    const raw = JSON.stringify(z.members);
+    for (const leak of ['測試', 'cls-a-s', 'studentId', 'memberId', 'name']) assert.ok(!raw.includes(leak), `members must not contain ${leak}`);
+    assert.deepEqual(Object.keys(mate).sort(), ['appearance', 'equipped', 'me', 'seat']);
+    await own(['acc-feet-02']);                        // 老師撤回帽子
+    const after = (await H.s(s1, 'GET', '/api/student/zoo')).json().members.find(m => m.seat === 2);
+    assert.deepEqual([after.equipped.head, after.equipped.feet], [null, 'acc-feet-02']);
+    // 別組的同學看不到第 1 組
+    const s4 = await H.activate(A.accounts.get('cls-a-s4'));
+    assert.deepEqual((await H.s(s4, 'GET', '/api/student/zoo')).json().members.map(m => m.seat), [4, 5]);
+});
