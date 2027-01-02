@@ -990,6 +990,13 @@ test('批次 E2: a student requests accessories, the teacher confirms with one t
         await page.waitForSelector('#stu-accessory .stu-acc-chip', { state: 'attached' });   // 在收合的「給予或撤回」裡
         assert.match(await page.textContent('#stu-accessory'), /目前沒有待確認的配件申請/);
         assert.match(await page.textContent('#stu-accessory .stu-acc-chip'), /芽芽探險鴨舌帽（10 分）/);
+        // 平板寬度：長的配件名稱不能把視窗撐寬（CI 的 Linux 字型較寬）
+        await page.setViewportSize({ width: 768, height: 1024 });
+        await page.click('#stu-accessory details.stu-acc-manage summary');
+        await page.waitForSelector('#acc-give', { state: 'visible' });
+        assert.deepEqual(await overflow(page), []);
+        if (process.env.E2E_WIDE_FONT) { await page.addStyleTag({ content: 'html { font-size: 125% !important; }' }); assert.deepEqual(await overflow(page), [], 'wide font'); }
+        await page.setViewportSize({ width: 1280, height: 800 });
         // 老師已同意、還沒發布：學生端點數仍然保留
         await S.page.reload(); await S.page.waitForSelector('.stu-acc');
         assert.equal(await points(), '可用 15 點（10 點申請中）');
