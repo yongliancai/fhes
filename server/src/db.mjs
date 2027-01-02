@@ -2,7 +2,7 @@
 // 不存：明文密碼、session id 原文、教師 email 或 Google sub 原文。
 import Database from 'better-sqlite3';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const MIGRATIONS = [
     // v1
@@ -290,6 +290,28 @@ const MIGRATIONS = [
         added_by TEXT REFERENCES users(id),
         created_at INTEGER NOT NULL
     );
+    `,
+    // v7（批次 E2）：配件申請。學生送出、老師在教師端確認或拒絕；後端只保存申請，不計算分數（扣分寫在教師端的授予紀錄）。
+    // 同一位學生同一件配件同時只能有一筆待確認（部分唯一索引）；只有新增，不改動舊資料。
+    `
+    CREATE TABLE accessory_requests (
+        id TEXT PRIMARY KEY,
+        class_id TEXT NOT NULL REFERENCES classes(id),
+        member_id TEXT NOT NULL,
+        local_student_id TEXT NOT NULL,
+        item_id TEXT NOT NULL CHECK (length(item_id) BETWEEN 1 AND 64),
+        price INTEGER NOT NULL CHECK (price BETWEEN 0 AND 500),
+        status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'expired')),
+        reason TEXT,
+        charged INTEGER CHECK (charged IS NULL OR charged BETWEEN 0 AND 500),
+        free INTEGER NOT NULL DEFAULT 0 CHECK (free IN (0, 1)),
+        created_at INTEGER NOT NULL,
+        decided_at INTEGER,
+        decided_by TEXT
+    );
+    CREATE UNIQUE INDEX accessory_pending ON accessory_requests (class_id, local_student_id, item_id) WHERE status = 'pending';
+    CREATE INDEX accessory_by_class ON accessory_requests (class_id, status, created_at);
+    CREATE INDEX accessory_by_member ON accessory_requests (member_id, created_at);
     `,
 ];
 

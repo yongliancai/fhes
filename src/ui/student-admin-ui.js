@@ -5,6 +5,7 @@ import { assertScoreRevisions } from '../core/score-revisions.js';
 import { createStudentApi, StudentApiError } from '../sync/student-api.js';
 import { CARE_BADGES } from '../core/care.js';
 import { registrationsToEvents } from '../core/hw-helper.js';
+import { accessorySection } from './accessory-admin-ui.js';
 import { encodeQr, qrPath } from '../vendor/qr.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -321,6 +322,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
                 slipsView(),
                 await accountsSection(cls),
                 await joinSection(cls),
+                await accessorySection({ app, api, cls, say, rerender: render }),
                 await careSection(cls),
                 deleteSection(cls),
                 h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })),

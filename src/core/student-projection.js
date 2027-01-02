@@ -5,6 +5,8 @@
 //   - 例外（主人 2026-12-11 定案）：作業自動愛心發布給「本人」看（homeworkHearts：哪份作業、未繳交／未訂正、日期）；
 //     後端只回給學生本人，小老師與小組都看不到。舊投影沒有這個欄位也合法（向下相容）。
 //   - 個人收藏（批次 D，2026-12-23）：personalCollection（收藏帳戶餘額、收藏）只給本人；可選欄位，舊投影沒有也合法。
+//   - 配件（批次 E2，2027-01-02）：accessories（配件價格、已擁有的配件）只給本人；可選欄位，舊投影沒有也合法。
+//     後端用它和 personalCollection.balance 判斷學生能不能申請；申請本身存在後端，不在投影裡。
 //   - 作業「繳交」與「訂正」分開；unchecked ≠ missing、submitted ≠ done（projectRecords）。
 //   - 小組 XP、成長階段沿用 xpLedger／growthStage；照顧值不在這裡，也不會影響這裡的任何數字。
 import { computeTotals } from './score.js';
@@ -13,6 +15,8 @@ import { extensionWindows, EXTEND_FIELD } from './hw-extend.js';
 import { xpLedger, xpOf, groupKey } from './xp.js';
 import { activeGrants, growthStage } from './collection.js';
 import { accountBook } from './accounts.js';
+import { accessoryCosts, ownedAccessories, validCosts } from './accessory-requests.js';
+import { isAccessoryId, ACCESSORIES } from '../data/avatar-catalog.js';
 import { addDays } from './dates.js';
 import { homeworkHeartItems } from './hw-hearts.js';
 import { stableStringify } from './ids.js';
@@ -59,6 +63,7 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
     }
     const specials = new Map(mine(data.specialItems).map(s => [s.id, s]));
     const book = accountBook({ c: cls, events, grants: mine(data.grants) });
+    const accCosts = accessoryCosts(cls);
     const groupCount = Math.min(Number(cls.groupCount) || 0, LIMITS.groups);
 
     // 圖鑑收藏只送 ID 與成長階段（名稱、稀有度學生頁自己查圖鑑）；認不得的收藏物（之後版本的配件）不發布
@@ -88,6 +93,7 @@ export const buildClassProjection = (data, { today, nameMode = 'name' }) => {
             }),
             homeworkHearts: (heartsBy.get(String(s.id)) || []).slice(0, LIMITS.hearts),
             personalCollection: { balance: book.collection(s.id).available, items: personalItems(s.id) },
+            accessories: { costs: accCosts, owned: ownedAccessories(mine(data.grants), cls.id, s.id) },
         };
     });
 
@@ -136,6 +142,12 @@ const validatePersonal = (pc, at, err) => {
     });
 };
 
+/** accessories 是 2027-01-02 新增的可選欄位 */
+const validateAccessories = (x, at, err) => {
+    if (!onlyKeys(x, ['costs', 'owned']) || !validCosts(x.costs) || !Array.isArray(x.owned) || x.owned.length > ACCESSORIES.length) { err.push(at); return; }
+    if (new Set(x.owned).size !== x.owned.length || !x.owned.every(id => typeof id === 'string' && isAccessoryId(id))) err.push(`${at}.owned`);
+};
+
 /** 回傳錯誤字串陣列；空陣列 = 合法 */
 export const validateProjection = (p) => {
     const err = [];
@@ -171,7 +183,7 @@ export const validateProjection = (p) => {
     const ids = new Set();
     p.students.forEach((s, i) => {
         const at = `students[${i}]`;
-        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework', 'homeworkHearts', 'personalCollection'])) { err.push(at); return; }
+        if (!onlyKeys(s, ['studentId', 'seat', 'name', 'groupId', 'score', 'homework', 'homeworkHearts', 'personalCollection', 'accessories'])) { err.push(at); return; }
         if (!isStr(s.studentId, 64) || !s.studentId || ids.has(s.studentId)) err.push(`${at}.studentId`);
         ids.add(s.studentId);
         if (s.seat !== null && !isInt(s.seat)) err.push(`${at}.seat`);
@@ -192,6 +204,7 @@ export const validateProjection = (p) => {
             });
         }
         if (s.personalCollection !== undefined) validatePersonal(s.personalCollection, `${at}.personalCollection`, err);
+        if (s.accessories !== undefined) validateAccessories(s.accessories, `${at}.accessories`, err);
         if (!Array.isArray(s.homework) || s.homework.length > LIMITS.homework) { err.push(`${at}.homework`); return; }
         s.homework.forEach((h, j) => {
             const hat = `${at}.homework[${j}]`;

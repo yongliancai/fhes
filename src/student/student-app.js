@@ -10,6 +10,8 @@ import { CARE_ACTIONS, MOODS, CARE_BADGES } from '../core/care.js';
 import { catalogById, worldById, rarityById } from '../data/catalog.js';
 import { sceneCreature } from '../art/student-art.js';
 import { sceneSVG, placeInScene } from '../art/scenes.js';
+import { ACCESSORIES, SLOT_NAMES, accessoryById } from '../data/avatar-catalog.js';
+import { rejectReasonText } from '../core/accessory-requests.js';
 
 const root = document.getElementById('app');
 const STALE_DAYS = 3;
@@ -219,11 +221,51 @@ const personalSection = (pc) => {
         items.length ? h('ul', { class: 'stu-mine-list' }, items.map(x => h('li', { class: 'stu-mine-item', dataset: { item: x.itemId } },
             sceneCreature(artItem(x), { stage: x.stage, artId: x.baseItemId }), h('strong', { text: x.name }), h('span', { class: 'stu-sub', text: rarityById.get(x.rarity)?.name || '' })))) : h('p', { text: '還沒有收藏，繼續加油！' }));
 };
+/** 配件（批次 E2）：學生申請、老師確認後才扣收藏帳戶；申請中的點數先保留。按鈕只是提示，能不能申請由後端決定 */
+const ACC_STATUS = { pending: '等老師確認', approved: '老師已同意 ✔', cancelled: '已取消', expired: '已過期（14 天沒確認）' };
+const accessorySection = (v, refresh) => {
+    const out = h('div', { class: 'stu-acc-msg', role: 'status' });
+    const post = async (path, body, okText) => {
+        try { await api('POST', classPath(path), body); refresh(okText); }
+        catch (e) { if (e.status === 401 || e.status === 403) return fail(e); fill(out, msg(e.message, 'error')); }
+    };
+    const pending = v.requests.filter(r => r.status === 'pending');
+    const pendingIds = new Set(pending.map(r => r.itemId));
+    const approvedIds = new Set(v.requests.filter(r => r.status === 'approved').map(r => r.itemId));
+    const full = pending.length >= v.limits.pendingPerStudent;
+    const card = (a) => {
+        const price = v.costs[a.rarity];
+        const owned = v.owned.includes(a.id);
+        const state = owned ? '已擁有' : pendingIds.has(a.id) ? '申請中' : approvedIds.has(a.id) ? '老師已同意' : null;
+        const why = state ? null : full ? `最多同時申請 ${v.limits.pendingPerStudent} 個` : v.available < price ? `還差 ${price - v.available} 分` : null;
+        return h('li', { class: 'stu-acc-item' + (owned ? ' owned' : ''), dataset: { item: a.id } },
+            h('strong', { text: a.name }),
+            h('span', { class: 'stu-sub', text: `${SLOT_NAMES[a.slot]}・${rarityById.get(a.rarity)?.name || ''}・${price} 分` }),
+            state ? h('span', { class: 'stu-badge stu-badge-ok', text: state })
+                : h('button', { class: 'stu-btn stu-btn-small', type: 'button', text: '申請', disabled: why ? true : null, title: why || null, 'aria-label': `申請 ${a.name}（${price} 分）${why ? `：${why}` : ''}`,
+                    onclick: (e) => { e.currentTarget.disabled = true; post('accessory-requests', { itemId: a.id }, `已送出申請：${a.name}，等老師確認`); } }));
+    };
+    const reqText = (r) => r.status === 'rejected' ? `沒有通過${r.reason ? `：${rejectReasonText(r.reason)}` : ''}` : ACC_STATUS[r.status] || r.status;
+    return h('section', { class: 'stu-card stu-acc', 'aria-label': '配件' },
+        h('h3', { text: '🎒 配件' }),
+        h('p', { class: 'stu-acc-points', dataset: { available: String(v.available), reserved: String(v.reserved) }, text: `可用 ${v.available} 點（${v.reserved} 點申請中）` }),
+        h('p', { class: 'stu-sub', text: `選好想要的配件按「申請」，老師確認後才會從收藏帳戶扣分。最多同時申請 ${v.limits.pendingPerStudent} 個，${v.limits.expireDays} 天沒確認會自動取消。` }),
+        out,
+        v.requests.length ? h('ul', { class: 'stu-acc-requests' }, v.requests.map(r => h('li', { dataset: { request: r.id, status: r.status } },
+            h('strong', { text: accessoryById.get(r.itemId)?.name || r.itemId }), h('span', { class: 'stu-sub', text: ` ${r.price} 分・${reqText(r)} ` }),
+            r.status === 'pending' ? h('button', { class: 'stu-btn stu-btn-small', type: 'button', text: '取消申請', onclick: () => post('accessory-requests/cancel', { requestId: r.id }, '已取消申請') }) : null))) : null,
+        h('ul', { class: 'stu-acc-list' }, ACCESSORIES.map(card)));
+};
+
 const renderGrowth = async (body, get) => {
     const d = await get('dashboard');
     if (!d.published) return notPublished(body);
     const hs = d.homeworkSummary;
     const pc = d.me.personalCollection;      // 舊的發布資料沒有 → 照舊只顯示可用分數
+    // 配件：後端還沒更新（404）或這次發布沒有配件欄位 → 不顯示
+    let acc = null;
+    try { acc = await get('accessories'); } catch (e) { if (e === STALE || e.status !== 404) throw e; }
+    const accSlot = acc?.published && acc.enabled ? accessorySection(acc, (notice) => showMain(notice)) : null;
     fill(body,
         h('h2', { text: `${d.me.name}，你好！` }),
         h('p', { class: 'stu-sub', text: d.className }),
@@ -232,6 +274,7 @@ const renderGrowth = async (body, get) => {
             pc ? h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', dataset: { account: 'collection' }, text: pc.balance }), h('span', { text: '收藏帳戶' })) : null,
             h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', text: d.me.score.earned }), h('span', { text: '累計獲得' }))),
         pc ? personalSection(pc) : null,
+        accSlot,
         d.group ? h('div', { class: 'stu-card' },
             h('h3', { text: `🐾 ${d.group.name}` }),
             h('p', { text: `小組 XP：${d.group.xp}　收藏的動物：${d.group.animals} 隻` }),

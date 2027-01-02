@@ -9,6 +9,7 @@ import { validateProjection, projectionHash } from '../../src/core/student-proje
 import { summarizeCare, nextSlot, isCareAction, DAILY_CARE_LIMIT, CARE_BADGES } from '../../src/core/care.js';
 import { localDate } from '../../src/core/dates.js';
 import { simpleOf, isSimpleState } from '../../src/core/homework.js';
+import { canRequest, ACCESSORY_LIMITS, REJECT_REASONS } from '../../src/core/accessory-requests.js';
 import { generateUsername, generateInitialPassword, generateCode, normalizeCode, hashPassword, verifyPassword, dummyVerify, passwordProblem, newToken, sha256 } from './passwords.mjs';
 
 export const LIMITS = Object.freeze({
@@ -444,6 +445,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     /** 刪掉一筆班級成員資格和只屬於它的資料（照顧紀錄、小老師登記、重設申請）；有效成員的每生資料也一起刪 */
     const purgeMember = (m) => {
         db.prepare('DELETE FROM group_care_events WHERE account_id = ?').run(m.id);
+        db.prepare('DELETE FROM accessory_requests WHERE member_id = ?').run(m.id);
         db.prepare('DELETE FROM hw_registrations WHERE helper_account_id = ?').run(m.id);
         db.prepare('DELETE FROM password_reset_requests WHERE member_id = ?').run(m.id);
         db.prepare('UPDATE join_requests SET member_id = NULL WHERE member_id = ?').run(m.id);
@@ -500,6 +502,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         db.transaction(() => {
             db.prepare("UPDATE student_accounts SET status = 'removed', is_helper = 0, updated_at = ? WHERE id = ?").run(now(), a.id);
             db.prepare("UPDATE password_reset_requests SET status = 'expired', decided_at = ? WHERE member_id = ? AND status = 'pending'").run(now(), a.id);
+            db.prepare("UPDATE accessory_requests SET status = 'cancelled', decided_at = ? WHERE member_id = ? AND status = 'pending'").run(now(), a.id);
         })();
         audit(req, 'teacher', req.teacherId, 'account.remove', a.id);
         return json(reply, 200, { accountId: a.id, status: 'removed' });
@@ -516,6 +519,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             db.prepare('DELETE FROM group_projections WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM group_care_events WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM hw_registrations WHERE class_id = ?').run(c.id);
+            db.prepare('DELETE FROM accessory_requests WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM join_requests WHERE class_id = ?').run(c.id);          // 先刪申請（參照邀請碼）再刪邀請碼
             db.prepare('DELETE FROM class_invitations WHERE class_id = ?').run(c.id);
             db.prepare('DELETE FROM claim_codes WHERE class_id = ?').run(c.id);
@@ -730,6 +734,67 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
             WHERE p.class_id = ? AND p.group_id = ? AND a.status = 'active'`).get(classId, group.groupId).n;
         return summarizeCare({ events, animalIds: group.animals.map(x => x.itemId), members, today: localDate(now()) });
     };
+
+    // ------------------------------------------------------------ 批次 E2：配件申請（ADR-035）
+    // 後端只保存申請與老師的決定；分數由教師端的授予紀錄扣（教師端資料是正本）。學生永遠不能送 studentId、價格或狀態。
+    const tidyAccessory = (classId) => db.prepare("UPDATE accessory_requests SET status = 'expired', decided_at = ? WHERE class_id = ? AND status = 'pending' AND created_at < ?")
+        .run(now(), classId, now() - ACCESSORY_LIMITS.expireDays * DAY);
+    const accessoryDto = (r) => ({ id: r.id, itemId: r.item_id, price: r.price, status: r.status, reason: r.reason ?? null, charged: r.charged ?? null, free: !!r.free, createdAt: r.created_at, decidedAt: r.decided_at ?? null });
+    /** 一位學生的申請與可用點數（不在交易外呼叫也安全：只讀） */
+    const accessoryState = (a) => {
+        const p = myProjection(a); const c = classInfo(a);
+        const me = p ? JSON.parse(p.data) : null;
+        const owned = me?.accessories?.owned || [];
+        const rows = db.prepare("SELECT * FROM accessory_requests WHERE member_id = ? AND (status = 'pending' OR created_at > ?) ORDER BY created_at DESC, id LIMIT 60")
+            .all(a.id, now() - ACCESSORY_LIMITS.recentDays * DAY);
+        // 老師已同意、但還沒發布到學生系統（投影還沒扣掉）→ 仍然占用點數
+        const requests = rows.map(r => ({ ...accessoryDto(r), counted: r.status === 'approved' && r.decided_at >= (c.published_at || 0) && !owned.includes(r.item_id) }));
+        const balance = Number.isInteger(me?.personalCollection?.balance) ? me.personalCollection.balance : null;
+        const reserved = requests.filter(r => r.status === 'pending' || r.counted).reduce((n, r) => n + (r.counted ? (r.charged ?? r.price) : r.price), 0);
+        return { me, c, owned, requests, balance, reserved, costs: me?.accessories?.costs ?? null };
+    };
+    const REQUEST_PARAMS = { type: 'object', additionalProperties: false, required: ['classKey', 'requestId'], properties: { classKey: { type: 'string', maxLength: 80 }, requestId: { type: 'string', pattern: '^ar_[A-Za-z0-9_-]{8,64}$' } } };
+
+    app.get('/api/teacher/classes/:classKey/accessory-requests', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        tidyAccessory(c.id);
+        // 待確認的，加上最近 30 天老師同意過的（教師端對帳用：後端已同意、這台還沒寫授予 → 補寫）
+        const rows = db.prepare(`SELECT * FROM accessory_requests WHERE class_id = ? AND (status = 'pending' OR (status = 'approved' AND decided_at > ?)) ORDER BY created_at, id LIMIT ?`)
+            .all(c.id, now() - ACCESSORY_LIMITS.recentDays * DAY, LIMITS.inboxPage);
+        const seats = new Map(db.prepare('SELECT local_student_id, data FROM student_projections WHERE class_id = ?').all(c.id).map(r => [r.local_student_id, JSON.parse(r.data).seat]));
+        return json(reply, 200, { requests: rows.map(r => ({ ...accessoryDto(r), studentId: r.local_student_id, seat: seats.get(r.local_student_id) ?? null })), limits: { expireDays: ACCESSORY_LIMITS.expireDays } });
+    });
+    /** 老師的決定：只在「還是待確認」時才改（條件式更新）；已經是同樣的結果 → 200 replay（重送安全）；其他 → 409 */
+    const decideAccessory = (req, reply, c, to, fields) => {
+        const out = db.transaction(() => {
+            tidyAccessory(c.id);
+            const r = db.prepare('SELECT * FROM accessory_requests WHERE id = ? AND class_id = ?').get(req.params.requestId, c.id);
+            if (!r) return { code: 404, error: 'not_found', message: '找不到這筆申請' };
+            if (r.status === to) return { code: 200, row: r, replay: true };
+            if (r.status !== 'pending') return { code: 409, error: 'not_pending', message: '這筆申請已經處理過了（學生取消、過期或已經有結果）', status: r.status };
+            if (to === 'approved' && fields.charged > r.price) return { code: 400, error: 'bad_request', message: '扣的分數不能比申請時的價格高' };
+            db.prepare(`UPDATE accessory_requests SET status = ?, reason = ?, charged = ?, free = ?, decided_at = ?, decided_by = ? WHERE id = ? AND status = 'pending'`)
+                .run(to, fields.reason ?? null, fields.charged ?? null, fields.free ? 1 : 0, now(), req.teacherId, r.id);
+            return { code: 200, row: db.prepare('SELECT * FROM accessory_requests WHERE id = ?').get(r.id), replay: false };
+        }).immediate();
+        if (out.code !== 200) return json(reply, out.code, { error: out.error, message: out.message, ...(out.status ? { status: out.status } : {}) });
+        if (!out.replay) audit(req, 'teacher', req.teacherId, `accessory.${to === 'approved' ? 'approve' : 'reject'}`, c.id, { request: out.row.id, item: out.row.item_id, charged: out.row.charged, reason: out.row.reason });
+        return json(reply, 200, { ...accessoryDto(out.row), studentId: out.row.local_student_id, replay: out.replay });
+    };
+    app.post('/api/teacher/classes/:classKey/accessory-requests/:requestId/approve', {
+        preHandler: requireTeacher,
+        schema: { params: REQUEST_PARAMS, body: { type: 'object', additionalProperties: false, required: ['charged', 'free'], properties: { charged: { type: 'integer', minimum: 0, maximum: ACCESSORY_LIMITS.maxPrice }, free: { type: 'boolean' } } } },
+    }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        return decideAccessory(req, reply, c, 'approved', { charged: req.body.free ? 0 : req.body.charged, free: req.body.free });
+    });
+    app.post('/api/teacher/classes/:classKey/accessory-requests/:requestId/reject', {
+        preHandler: requireTeacher,
+        schema: { params: REQUEST_PARAMS, body: { type: 'object', additionalProperties: false, required: ['reason'], properties: { reason: { type: 'string', enum: REJECT_REASONS.map(r => r.id) } } } },
+    }, async (req, reply) => {
+        const c = ownClass(req, reply); if (!c) return;
+        return decideAccessory(req, reply, c, 'rejected', { reason: req.body.reason });
+    });
 
     app.get('/api/teacher/classes/:classKey/care-summary', { preHandler: requireTeacher, schema: { querystring: NO_QUERY } }, async (req, reply) => {
         const c = ownClass(req, reply); if (!c) return;
@@ -1124,6 +1189,66 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         if (result.code !== 200) return fail(reply, result.code, result.error, result.message);
         const view = zooView(a);
         return json(reply, 200, { counted: result.counted, replay: result.replay, myToday: view.myToday, animal: view.care?.animals?.[itemId] || null, care: view.care });
+    });
+
+    // ------------------------------------------------------------ 批次 E2：學生申請配件（只看得到、只能動自己的申請）
+    studentRoute('GET', 'accessories', { schema: { querystring: NO_QUERY } }, async (req, reply) => {
+        const { account: a } = req.student;
+        tidyAccessory(a.class_id);
+        const st = accessoryState(a);
+        if (!st.me) return json(reply, 200, { published: false });
+        return json(reply, 200, {
+            published: true, publishedAt: st.c.published_at, enabled: st.balance !== null && !!st.costs,
+            balance: st.balance, reserved: st.reserved, available: st.balance === null ? null : st.balance - st.reserved,
+            costs: st.costs, owned: st.owned, requests: st.requests.map(({ counted: _c, ...r }) => r),
+            limits: { pendingPerStudent: ACCESSORY_LIMITS.pendingPerStudent, expireDays: ACCESSORY_LIMITS.expireDays },
+        });
+    });
+    studentRoute('POST', 'accessory-requests', {
+        write: true,
+        schema: { body: { type: 'object', additionalProperties: false, required: ['itemId'], properties: { itemId: { type: 'string', minLength: 1, maxLength: 64 } } } },
+    }, async (req, reply) => {
+        const { account: a } = req.student;
+        const { itemId } = req.body;
+        // 同步交易：重讀投影與自己的申請、檢查、寫入一次完成（同時按兩次只會有一筆）
+        const out = db.transaction(() => {
+            tidyAccessory(a.class_id);
+            const t = now();
+            const same = db.prepare("SELECT * FROM accessory_requests WHERE member_id = ? AND item_id = ? AND status = 'pending'").get(a.id, itemId);
+            if (same) return { code: 200, row: same, replay: true };
+            const recent = db.prepare('SELECT COUNT(*) AS n FROM accessory_requests WHERE member_id = ? AND created_at > ?');
+            if (recent.get(a.id, t - 60_000).n >= ACCESSORY_LIMITS.perMinute) return { code: 429, error: 'rate_limited', message: '送出太快了，請等一分鐘再試' };
+            if (recent.get(a.id, t - DAY).n >= ACCESSORY_LIMITS.perDay) return { code: 429, error: 'rate_limited', message: '今天的申請次數用完了，明天再試' };
+            const st = accessoryState(a);
+            if (!st.me) return { code: 409, error: 'not_published', message: '老師還沒有發布你的資料' };
+            const chk = canRequest({ balance: st.balance, owned: st.owned, costs: st.costs, requests: st.requests, itemId });
+            if (!chk.ok) return { code: chk.code === 'unknown_item' ? 404 : 409, error: chk.code, message: chk.reason };
+            const id = `ar_${newToken().slice(0, 20)}`;
+            db.prepare('INSERT INTO accessory_requests (id, class_id, member_id, local_student_id, item_id, price, created_at) VALUES (?,?,?,?,?,?,?)')
+                .run(id, a.class_id, a.id, a.local_student_id, itemId, chk.price, t);
+            return { code: 200, row: db.prepare('SELECT * FROM accessory_requests WHERE id = ?').get(id), replay: false };
+        }).immediate();
+        if (out.code !== 200) { if (out.code === 429) reply.header('Retry-After', '60'); return fail(reply, out.code, out.error, out.message); }
+        if (!out.replay) audit(req, 'student', a.id, 'accessory.request', a.class_id, { request: out.row.id, item: itemId, price: out.row.price });
+        return json(reply, 200, { ...accessoryDto(out.row), replay: out.replay });
+    });
+    studentRoute('POST', 'accessory-requests/cancel', {
+        write: true,
+        schema: { body: { type: 'object', additionalProperties: false, required: ['requestId'], properties: { requestId: { type: 'string', pattern: '^ar_[A-Za-z0-9_-]{8,64}$' } } } },
+    }, async (req, reply) => {
+        const { account: a } = req.student;
+        const out = db.transaction(() => {
+            tidyAccessory(a.class_id);
+            const r = db.prepare('SELECT * FROM accessory_requests WHERE id = ? AND member_id = ?').get(req.body.requestId, a.id);
+            if (!r) return { code: 404, error: 'not_found', message: '找不到這筆申請' };
+            if (r.status === 'cancelled') return { code: 200, row: r, replay: true };
+            if (r.status !== 'pending') return { code: 409, error: 'not_pending', message: '老師已經處理過這筆申請了' };
+            db.prepare("UPDATE accessory_requests SET status = 'cancelled', decided_at = ? WHERE id = ? AND status = 'pending'").run(now(), r.id);
+            return { code: 200, row: db.prepare('SELECT * FROM accessory_requests WHERE id = ?').get(r.id), replay: false };
+        }).immediate();
+        if (out.code !== 200) return fail(reply, out.code, out.error, out.message);
+        if (!out.replay) audit(req, 'student', a.id, 'accessory.cancel', a.class_id, { request: out.row.id });
+        return json(reply, 200, { ...accessoryDto(out.row), replay: out.replay });
     });
 
     // ============================================================ 小老師（登記全班作業）

@@ -39,7 +39,7 @@ test('old server: refused once, resent once without the new field; everything el
     assert.equal(r.personalHidden, true); assert.equal(x.puts.length, 2);
     const [a, b] = x.puts;
     assert.equal(a.version, b.version); assert.equal(b.inboxSeq, 3); assert.notEqual(a.hash, b.hash);
-    const expected = structuredClone(a.projection); expected.students.forEach(s => delete s.personalCollection);
+    const expected = structuredClone(a.projection); expected.students.forEach(s => { delete s.personalCollection; delete s.accessories; });   // 批次 E2 的配件欄位一起拿掉
     assert.deepEqual(b.projection, expected);
     const me = await x.me(); assert.deepEqual([me.score, me.personalCollection], [{ score: 10, earned: 10 }, null]);
     // 後端更新之後再發布：不必重新整理教師端，個人收藏就會出現
