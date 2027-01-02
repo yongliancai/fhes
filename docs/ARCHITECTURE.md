@@ -50,6 +50,13 @@
 
 Dependency direction: `ui → sync → auth/core/data`; `auth` depends on nothing else. `core`/`data` are pure (no browser globals). Enforced by `scripts/guardrails.mjs`.
 
+## 3D characters (batch E, ADR-034; development only so far)
+- `assets/3d/`: character (bald base, LOD1, LOD2), 4 hairstyles, 20 accessories with LOD copies, colour mask and `manifest.json` (ids, slots, rarities, mount bones and positions, colour options).
+- `src/data/avatar-catalog.js` (pure): accessory ids `acc-…`, options, `validateAppearance`, `validateEquipped`, `dropUnowned`; must equal the manifest (test).
+- `src/core/avatar-math.js` (pure): Blender → three.js mount conversion. `src/core/perf-tier.js` (pure): device class, tiers, automatic step-down, crowd plan.
+- `src/art/avatar3d.js`: loads GLBs once (meshopt), builds a character with hairstyle, colours and accessories, LOD choice, blob shadow. `src/art/avatar-lab.js` + `avatar-lab.html`: unlinked test page (`?mode=single` / `?mode=crowd&count=30&tier=…`); `scripts/avatar-bench.mjs` measures it in Edge and WebKit with tablet-like settings.
+- `src/vendor/three/`, `src/vendor/meshoptimizer/`: bundled third-party code (MIT), excluded from ESLint.
+
 ## Browser storage
 Since v6.1 every Google account has its own IndexedDB `fhes-acct-<SHA-256(iss|sub)[0..32]>` with the schema below. The old database `classroomPowerhouseV5` belongs to no account: it is only read (never created/upgraded) by `src/ui/legacy-ui.js` for the explicit claim flow (ADR-012). localStorage holds only device preferences and the public OAuth Client ID; sessionStorage holds only a one-shot notice code. No credential is stored anywhere (ADR-011).
 

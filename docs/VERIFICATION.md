@@ -1,5 +1,16 @@
 # Verification
 
+## Batch E1 — shared 3D module, tablet tiers, test page (2027-01-02, branch `feat/batch-e1-3d-base`, stacked on E0, ADR-034)
+
+- Unit **PASS**: `npm run verify` **468/468** (454 + 14 new: `tests/avatar-catalog.test.mjs` 4, `tests/avatar-math.test.mjs` 4 — the Blender→three conversion agrees with three.js itself for every manifest item and odd angles —, `tests/perf-tier.test.mjs` 6 — Chromebook/iPad/phone/desktop detection including iPadOS with a Mac user agent, starting tiers, step down after 3 s below 28 FPS, 10 s gap, climb back only after 20 s above 50 FPS and never above the start, forced tier, crowd plan).
+- Browser **PASS** locally in Edge, WebKit and Firefox: new `e2e/avatar-lab.e2e.mjs` (2 tests) — single preview with hairstyle and 5 accessories, mount drift < 1e-6 through Idle and Walk (measured 4.4e-16), colour and item changes, drift still < 1e-6 after changing; class scene `standard` = 12 × LOD1 and `smooth` = 8 LOD1 + 4 LOD2 (head and back only), DPR 1. No page errors.
+- Tablet **simulation** on this computer (`node scripts/avatar-bench.mjs`, 30 characters each with a hairstyle and 5 accessories, Walk; numbers are avg / 1% low FPS). The GPU cannot be slowed down, so these only compare tiers; they are **not** tablet results:
+  - Edge 1280×800 (Intel UHD): high 17.3 / 1.2 (5.66M triangles, 453 draws); standard 41.4 / 29.8 (816k, 257).
+  - "Chromebook" = Edge 1366×768, CPU slowed 4×: standard 26.2 / 10.4; smooth 33.9 / 12.8 (387k); lite 39.0 / 12.3 (348k); auto started at standard and stepped down twice (17 FPS → smooth, 22 FPS → lite).
+  - "iPad" = Playwright WebKit for Windows 1180×820 at DPR 2 (rendered at DPR 1): 5.7–8.0 FPS in every tier, auto stepped down to lite. Playwright's Windows WebKit is far slower than Safari on an iPad, so this only shows that the page, shaders and automatic step-down work in WebKit.
+- Real Chromebook and iPad **NOT_VERIFIED** (models and loan dates not known). Section 7.3 of the batch E plan is the acceptance gate before the class scene ships.
+- Student server unchanged (CSP and static allow-list move to batch E4) **NOT_APPLICABLE**.
+
 ## Batch E0 — 3D character and accessory assets with LOD (2027-01-02, branch `feat/batch-e0-3d-assets`)
 
 - Unit **PASS**: `npm run verify` **452/452** at first (447 existing + 5 new in `tests/assets-3d.test.mjs`: 20 items, 4 per slot, one per rarity; attach bones exist in the skeleton; foot offset applied; every listed GLB exists and nothing unlisted; LOD triangle limits and skeleton/animations kept; total size < 9 MB). Broken on purpose: foot offset removed → 1 fail; one LOD2 file removed → 1 fail; restored → 5/5.
