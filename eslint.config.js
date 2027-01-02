@@ -3,7 +3,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-    { ignores: ['node_modules/**', 'test-results/**', 'coverage/**'] },
+    { ignores: ['node_modules/**', 'test-results/**', 'coverage/**', 'src/vendor/three/**', 'src/vendor/meshoptimizer/**'] },  // 第三方程式原樣收錄（批次 E1），不套本專案規則
     js.configs.recommended,
     {
         files: ['src/**/*.js', '**/*.inline.mjs'],

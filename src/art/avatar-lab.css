@@ -1,0 +1,9 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #5f6b82; color: #f5f3ec; font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
+#lab-canvas { position: fixed; inset: 0; }
+.lab-card { position: fixed; top: 8px; background: rgba(20, 27, 40, .88); border: 1px solid rgba(142, 166, 204, .3); border-radius: 12px; padding: 8px 12px; font-size: 13px; z-index: 2; }
+#lab-hud { left: 8px; max-width: min(560px, calc(100vw - 32px)); }
+#lab-stats { right: 8px; margin: 0; white-space: pre; font-variant-numeric: tabular-nums; }
+.lab-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lab-field select { font-size: 14px; min-height: 32px; }
+.lab-warn { color: #ffd37a; }
+@media (max-width: 700px) { #lab-stats { top: auto; bottom: 8px; } }
