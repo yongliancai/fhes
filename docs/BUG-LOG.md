@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## BUG-043 — 走路時手持配件穿過腳邊夥伴（2027-01-02，批次 E0，素材資料）
+
+- **DETECT**: 批次 E 網頁掛骨實測（`outputs\fhes-update-plan-20261211\batchE\run-check.cjs handfeet`）量手持物與腳邊夥伴在走路 32 幀中的最近距離：照原始掛載座標，16 種組合有 14 種 ≈0（互相穿過）。
+- **ROOT_CAUSE**: 兩類配件在 rest pose 分別擺好，但沒有人檢查走路擺手時左手掃過的範圍；夥伴放在左腳旁 35 cm，正好在擺幅內。
+- **FIX**: `assets/3d/manifest.json` 的 4 件腳邊夥伴 `fitPos` 加上外移 12 cm、後移 10 cm（試了 3 組偏移才 16 組全分開），原值保留在 `fitPosSource`。
+- **PREVENT/PROVE**: `tests/assets-3d.test.mjs › foot companions carry the measured offset` 拿掉偏移就失敗；網頁實測 16 組最近 0.78 cm。批次 E1 起把 16 組距離檢查放進瀏覽器測試。
+
 ## SP2-001 — 「⚙️ 班級設定」對話框的輸入框沒有可讀名稱（2026-12-12，批次 C 第二段）
 
 - **DETECT**: 第二段新增的全對話框 axe 檢查（`e2e/sproutpark-theme.e2e.mjs › axe: every teacher tab and dialog…`）在 `#labels-modal` 回報 13 個 critical `label` 違規：扣分原因／消除原因的文字框、兌換品名、四個時段時間框都沒有標籤（之前的 axe 檢查沒有涵蓋這個對話框）。

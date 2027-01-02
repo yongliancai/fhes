@@ -1,0 +1,746 @@
+{
+ "version": 2,
+ "createdOn": "2027-01-02",
+ "batch": "E0 (docs: batch E plan, outputs/fhes-update-plan-20261211/batchE/開發計畫.md)",
+ "coordinates": {
+  "fitSpace": "Blender world at rest pose: Z up, -Y forward, metres (character is 1.0 m tall)",
+  "toThreePosition": "(x, y, z) -> (x, z, -y)",
+  "toThreeRotation": "Blender XYZ Euler degrees = three.js Euler order ZYX; then quaternion (x, y, z, w) -> (x, z, -y, w)",
+  "mount": "Outer group at fitPos/fitRotDeg; the GLB scene goes inside unchanged (keep its root node transform). Add the group under the character root at rest pose, then bone.attach(group). three.js GLTFLoader renames Hand.L to HandL. attachBone Root = the character root."
+ },
+ "budgets": {
+  "charLod1Tris": 15000,
+  "charLod1WithHairTris": 15000,
+  "charLod2Tris": 5000,
+  "hairLod2Tris": 800,
+  "accLod1Tris": 3000,
+  "accLod2Tris": 800,
+  "accLod2Exceptions": {
+   "acc-head-02": 2000,
+   "acc-back-03": 1000
+  }
+ },
+ "character": {
+  "id": "char-b",
+  "files": {
+   "full": "char/char-b-base.glb",
+   "lod1": "char/char-b-lod1.glb",
+   "lod2": "char/char-b-lod2.glb"
+  },
+  "bald": true,
+  "animations": [
+   "Idle",
+   "Walk"
+  ],
+  "heightM": 1.0,
+  "colorMask": {
+   "file": "char/char-b-color-mask.png",
+   "size": 512,
+   "colorSpace": "NoColorSpace",
+   "flipY": false,
+   "channels": {
+    "R": {
+     "part": "skin",
+     "refHex": "#F8B693"
+    },
+    "G": {
+     "part": "top",
+     "refHex": "#CD8C1C"
+    },
+    "B": {
+     "part": "bottom",
+     "refHex": "#2A282B"
+    }
+   },
+   "note": "Same UV for full, LOD1 and LOD2. Shader reference: applyColorMaskShader in outputs/fhes-3d-character-20261221/batchE-assets/verify-batchE.html."
+  }
+ },
+ "feetOffset": {
+  "appliedToFitPos": [
+   0.12,
+   0.1
+  ],
+  "reason": "Hand items passed through the foot companion during Walk in 14 of 16 pairs; with this offset all 16 pairs stay apart (closest 0.78 cm)."
+ },
+ "notYetAvailable": {
+  "textureAtlas": "A7: optional, not done"
+ },
+ "items": [
+  {
+   "id": "acc-head-01",
+   "slot": "head",
+   "rarity": "common",
+   "name": "芽芽探險鴨舌帽",
+   "files": {
+    "full": "acc/head-01.glb",
+    "lod1": "acc/head-01-lod1.glb",
+    "lod2": "acc/head-01-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.025,
+    0.875
+   ],
+   "fitRotDeg": [
+    -4.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-head-02",
+   "slot": "head",
+   "rarity": "rare",
+   "name": "暖橘毛線絨球帽",
+   "files": {
+    "full": "acc/head-02.glb",
+    "lod1": "acc/head-02-lod1.glb",
+    "lod2": "acc/head-02-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.855
+   ],
+   "fitRotDeg": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-head-03",
+   "slot": "head",
+   "rarity": "epic",
+   "name": "小小探險家漁夫帽",
+   "files": {
+    "full": "acc/head-03.glb",
+    "lod1": "acc/head-03-lod1.glb",
+    "lod2": "acc/head-03-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.01,
+    0.885
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-head-04",
+   "slot": "head",
+   "rarity": "legendary",
+   "name": "星光小王冠",
+   "files": {
+    "full": "acc/head-04.glb",
+    "lod1": "acc/head-04-lod1.glb",
+    "lod2": "acc/head-04-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.01,
+    0.925
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-face-01",
+   "slot": "face",
+   "rarity": "common",
+   "name": "圓框霧面文青眼鏡",
+   "files": {
+    "full": "acc/face-01.glb",
+    "lod1": "acc/face-01-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.045,
+    0.705
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-face-02",
+   "slot": "face",
+   "rarity": "rare",
+   "name": "星星造型酷太陽眼鏡",
+   "files": {
+    "full": "acc/face-02.glb",
+    "lod1": "acc/face-02-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.165,
+    0.705
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-face-03",
+   "slot": "face",
+   "rarity": "epic",
+   "name": "飛行員防風護目鏡",
+   "files": {
+    "full": "acc/face-03.glb",
+    "lod1": "acc/face-03-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.005,
+    0.7
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-face-04",
+   "slot": "face",
+   "rarity": "legendary",
+   "name": "星河蝶翼舞會眼罩",
+   "files": {
+    "full": "acc/face-04.glb",
+    "lod1": "acc/face-04-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    -0.165,
+    0.69
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-hand-01",
+   "slot": "hand",
+   "rarity": "common",
+   "name": "自然探索放大鏡",
+   "files": {
+    "full": "acc/hand-01.glb",
+    "lod1": "acc/hand-01-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Hand.L",
+   "fitPos": [
+    0.235,
+    -0.065,
+    0.255
+   ],
+   "fitRotDeg": [
+    12.0,
+    -15.0,
+    15.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-hand-02",
+   "slot": "hand",
+   "rarity": "rare",
+   "name": "彩虹畫筆小調色盤",
+   "files": {
+    "full": "acc/hand-02.glb",
+    "lod1": "acc/hand-02-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Hand.L",
+   "fitPos": [
+    0.245,
+    -0.085,
+    0.285
+   ],
+   "fitRotDeg": [
+    42.0,
+    -12.0,
+    22.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-hand-03",
+   "slot": "hand",
+   "rarity": "epic",
+   "name": "星光迷你望遠鏡",
+   "files": {
+    "full": "acc/hand-03.glb",
+    "lod1": "acc/hand-03-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Hand.L",
+   "fitPos": [
+    0.235,
+    -0.075,
+    0.265
+   ],
+   "fitRotDeg": [
+    28.0,
+    -20.0,
+    18.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-hand-04",
+   "slot": "hand",
+   "rarity": "legendary",
+   "name": "星願閃耀魔法棒",
+   "files": {
+    "full": "acc/hand-04.glb",
+    "lod1": "acc/hand-04-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Hand.L",
+   "fitPos": [
+    0.235,
+    -0.055,
+    0.24
+   ],
+   "fitRotDeg": [
+    10.0,
+    -14.0,
+    10.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-back-01",
+   "slot": "back",
+   "rarity": "common",
+   "name": "圓潤校園探險背包",
+   "files": {
+    "full": "acc/back-01.glb",
+    "lod1": "acc/back-01-lod1.glb",
+    "lod2": "acc/back-01-lod2.glb"
+   },
+   "attachBone": "Chest",
+   "fitPos": [
+    0.0,
+    0.135,
+    0.3
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-back-02",
+   "slot": "back",
+   "rarity": "rare",
+   "name": "泡泡小蜜蜂雙翼",
+   "files": {
+    "full": "acc/back-02.glb",
+    "lod1": "acc/back-02-lod1.glb",
+    "lod2": "acc/back-02-lod2.glb"
+   },
+   "attachBone": "Chest",
+   "fitPos": [
+    0.0,
+    0.105,
+    0.32
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-back-03",
+   "slot": "back",
+   "rarity": "epic",
+   "name": "小小太空人噴射背包",
+   "files": {
+    "full": "acc/back-03.glb",
+    "lod1": "acc/back-03-lod1.glb",
+    "lod2": "acc/back-03-lod2.glb"
+   },
+   "attachBone": "Chest",
+   "fitPos": [
+    0.0,
+    0.135,
+    0.29
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-back-04",
+   "slot": "back",
+   "rarity": "legendary",
+   "name": "極光精靈蝴蝶雙翼",
+   "files": {
+    "full": "acc/back-04.glb",
+    "lod1": "acc/back-04-lod1.glb",
+    "lod2": "acc/back-04-lod2.glb"
+   },
+   "attachBone": "Chest",
+   "fitPos": [
+    0.0,
+    0.105,
+    0.29
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "generator": "Hunyuan3D-2 (local free)"
+  },
+  {
+   "id": "acc-feet-01",
+   "slot": "feet",
+   "rarity": "common",
+   "name": "芽芽小盆栽夥伴",
+   "files": {
+    "full": "acc/feet-01.glb",
+    "lod1": "acc/feet-01-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Root",
+   "fitPos": [
+    0.47,
+    0.06,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    -18.0
+   ],
+   "generator": "Tripo3D H3.1",
+   "fitPosSource": [
+    0.35,
+    -0.04,
+    0.0
+   ]
+  },
+  {
+   "id": "acc-feet-02",
+   "slot": "feet",
+   "rarity": "rare",
+   "name": "雲朵小鴨夥伴",
+   "files": {
+    "full": "acc/feet-02.glb",
+    "lod1": "acc/feet-02-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Root",
+   "fitPos": [
+    0.47,
+    0.06,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    -18.0
+   ],
+   "generator": "Tripo3D H3.1",
+   "fitPosSource": [
+    0.35,
+    -0.04,
+    0.0
+   ]
+  },
+  {
+   "id": "acc-feet-03",
+   "slot": "feet",
+   "rarity": "epic",
+   "name": "迷你積木機器犬夥伴",
+   "files": {
+    "full": "acc/feet-03.glb",
+    "lod1": "acc/feet-03-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Root",
+   "fitPos": [
+    0.48,
+    0.06,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    -18.0
+   ],
+   "generator": "Tripo3D H3.1",
+   "fitPosSource": [
+    0.36,
+    -0.04,
+    0.0
+   ]
+  },
+  {
+   "id": "acc-feet-04",
+   "slot": "feet",
+   "rarity": "legendary",
+   "name": "星光雲朵小幼龍夥伴",
+   "files": {
+    "full": "acc/feet-04.glb",
+    "lod1": "acc/feet-04-lod1.glb",
+    "lod2": null
+   },
+   "attachBone": "Root",
+   "fitPos": [
+    0.48,
+    0.06,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    -18.0
+   ],
+   "generator": "Tripo3D H3.1",
+   "fitPosSource": [
+    0.36,
+    -0.04,
+    0.0
+   ]
+  }
+ ],
+ "sources": {
+  "original": "owner-accepted files in outputs/fhes-3d-character-20261221 (character char-b, accessories/final-glb)",
+  "media": "batchE-assets (2027-01-02, Blender 5.3): bald base, 4 hairstyles, colour mask, character LOD1, accessory LOD1, avatar options",
+  "generatedHere": "LOD2 of the bald base, the 4 hairstyles and the 8 head/back accessories, by scripts/build-3d-lod.mjs"
+ },
+ "hairstyles": [
+  {
+   "id": "hair-01",
+   "name": "經典短髮",
+   "files": {
+    "full": "hair/hair-01.glb",
+    "lod1": "hair/hair-01.glb",
+    "lod2": "hair/hair-01-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-02",
+   "name": "俏麗低雙丸子",
+   "files": {
+    "full": "hair/hair-02.glb",
+    "lod1": "hair/hair-02.glb",
+    "lod2": "hair/hair-02-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-03",
+   "name": "活力短髮",
+   "files": {
+    "full": "hair/hair-03.glb",
+    "lod1": "hair/hair-03.glb",
+    "lod2": "hair/hair-03-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "id": "hair-04",
+   "name": "柔順妹妹頭鮑伯",
+   "files": {
+    "full": "hair/hair-04.glb",
+    "lod1": "hair/hair-04.glb",
+    "lod2": "hair/hair-04-lod2.glb"
+   },
+   "attachBone": "Head",
+   "fitPos": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "fitRotDeg": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "hatOffset": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "skinColors": [
+  {
+   "id": "skin-fair",
+   "name": "白皙奶桃",
+   "hex": "#FDE0CF"
+  },
+  {
+   "id": "skin-warm",
+   "name": "暖暖杏桃",
+   "hex": "#F8B693",
+   "default": true
+  },
+  {
+   "id": "skin-honey",
+   "name": "陽光小麥",
+   "hex": "#DDA074"
+  },
+  {
+   "id": "skin-cocoa",
+   "name": "健康可可",
+   "hex": "#AD6F4B"
+  }
+ ],
+ "topColors": [
+  {
+   "id": "top-mustard",
+   "name": "暖陽芥末黃",
+   "hex": "#CD8C1C",
+   "default": true
+  },
+  {
+   "id": "top-coral",
+   "name": "莓果珊瑚紅",
+   "hex": "#DF6B63"
+  },
+  {
+   "id": "top-sky",
+   "name": "晴空水藍",
+   "hex": "#5BA4D8"
+  },
+  {
+   "id": "top-sage",
+   "name": "森林鼠尾草",
+   "hex": "#63A67D"
+  },
+  {
+   "id": "top-lavender",
+   "name": "星光薰衣草",
+   "hex": "#957CC9"
+  },
+  {
+   "id": "top-peach",
+   "name": "水蜜桃粉",
+   "hex": "#E892AE"
+  },
+  {
+   "id": "top-navy",
+   "name": "海洋學院藍",
+   "hex": "#3D5B8A"
+  },
+  {
+   "id": "top-cream",
+   "name": "燕麥奶油白",
+   "hex": "#E6DCCB"
+  }
+ ],
+ "bottomColors": [
+  {
+   "id": "bottom-charcoal",
+   "name": "經典炭灰",
+   "hex": "#2E3138",
+   "default": true
+  },
+  {
+   "id": "bottom-denim",
+   "name": "丹寧牛仔藍",
+   "hex": "#48688C"
+  },
+  {
+   "id": "bottom-khaki",
+   "name": "探險卡其棕",
+   "hex": "#8C7254"
+  },
+  {
+   "id": "bottom-olive",
+   "name": "森林橄欖綠",
+   "hex": "#4E624A"
+  }
+ ]
+}
