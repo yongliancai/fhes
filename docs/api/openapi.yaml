@@ -157,6 +157,13 @@ paths:
       description: "version 較舊 → 409 stale；同版本同 hash → 200 unchanged；同版本不同 hash → 409；hash 與內容不符 → 400。上限 2 MB。"
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [version, hash, projection], properties: { version: { type: integer, minimum: 1 }, hash: { type: string, pattern: "^[0-9a-f]{64}$" }, projection: { $ref: "#/components/schemas/Projection" }, inboxSeq: { type: integer, minimum: 0, description: "這次發布已包含到第幾筆小老師登記（選填）" } } } } } }
       responses: { "200": { description: "{ version, publishedAt, unchanged, students, groups }" }, "400": { description: 格式或雜湊錯誤 }, "404": { description: 不是你的班級 }, "409": { description: 版本衝突 }, "413": { description: 太大 } }
+  /api/teacher/classes/{classKey}/scene-settings:
+    get: { security: [{ teacherBearer: [] }], summary: "學生平板的全班場景畫質（v9）", responses: { "200": { description: "{ studentTier, choices: [auto, standard, smooth, lite, off] }" } } }
+    put:
+      security: [{ teacherBearer: [] }]
+      summary: "設定學生平板的全班場景畫質或關閉（寫稽核 scene.settings）"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [studentTier], properties: { studentTier: { type: string, enum: [auto, standard, smooth, lite, off] } } } } } }
+      responses: { "200": { description: "{ studentTier }" }, "400": { description: "不在清單裡" }, "404": { description: "不是自己的班" } }
   /api/teacher/classes/{classKey}/avatars:
     get: { security: [{ teacherBearer: [] }], summary: "全班角色場景（批次 E6；只讀，只能讀自己的班）", responses: { "200": { description: "{ members: [{ seat, group, appearance, equipped }] }（沒有姓名、學生 ID；最多 40 人）" }, "404": { description: "不是自己的班" } } }
   /api/teacher/classes/{classKey}/accessory-requests:
@@ -296,7 +303,7 @@ paths:
   /api/student/zoo:
     get: { security: [{ studentCookie: [] }], summary: 小組園區, responses: { "200": { description: "{ published, publishedAt, group: GroupDto|null, members: [{ seat, me, appearance, equipped }]（批次 E5：同組同學，只有座號，最多 12 人）, care: CareSummary, badges, myToday: {used, limit} }" } } }
   /api/student/class-avatars:
-    get: { security: [{ studentCookie: [] }], summary: "全班場景（批次 E6；也有 /api/student/classes/{memberId}/class-avatars）", responses: { "200": { description: "{ published, myGroup, members: [{ seat, group, me, appearance, equipped }] }（只有座號，最多 40 人）" } } }
+    get: { security: [{ studentCookie: [] }], summary: "全班場景（批次 E6；也有 /api/student/classes/{memberId}/class-avatars）", responses: { "200": { description: "{ published, enabled, studentTier, myGroup, members: [{ seat, group, me, appearance, equipped }] }（只有座號，最多 40 人；老師關閉時 enabled=false、members=[]）" } } }
   /api/student/accessories:
     get: { security: [{ studentCookie: [] }], summary: "我的配件（批次 E2；也有 /api/student/classes/{memberId}/accessories）", responses: { "200": { description: "{ published, publishedAt, enabled, balance, reserved, available, costs, owned, requests: [{ id, itemId, price, status, reason, charged, free, createdAt, decidedAt }], limits: { pendingPerStudent, expireDays } }；舊的發布資料沒有配件欄位 → enabled=false" } } }
   /api/student/avatar:

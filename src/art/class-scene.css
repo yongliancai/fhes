@@ -26,3 +26,16 @@
 /* 老師端的全域按鈕樣式有漸變與 hover 透明度：這裡固定顏色，確保對比 */
 .class-tier-btn, .class-tier-btn:hover { transition: none; opacity: 1; filter: none; }
 .class-tier-btn[aria-pressed="true"], .class-tier-btn[aria-pressed="true"]:hover { background: #1f6f4a; color: #fff; }
+/* 先 2D 後 3D：2D 小卡（外觀顏色＋座號），3D 在隱藏的舞台上組好才換上來 */
+.class-scene-stage[data-state="preview"], .class-scene-stage[data-state="fallback"] { aspect-ratio: auto; display: block; padding: 10px; overflow: auto; }
+.class-scene-live { position: absolute; inset: 0; visibility: hidden; }
+.class-scene-live.on { visibility: visible; }
+.class-flat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+.class-flat-card { display: grid; justify-items: center; gap: 1px; padding: 4px 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.7); }
+.class-flat-card.me { outline: 3px solid #ffd23f; }
+.class-flat-head { width: 18px; height: 18px; border-radius: 50%; }
+.class-flat-top { width: 24px; height: 14px; border-radius: 8px 8px 3px 3px; }
+.class-flat-bottom { width: 20px; height: 10px; border-radius: 2px 2px 5px 5px; }
+.class-flat-seat { font-size: 0.75em; font-weight: 700; color: #1f3b2c; }
+.class-tier-row[hidden] { display: none; }
+.class-flat-grid { width: 100%; justify-self: stretch; }

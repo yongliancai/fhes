@@ -102,7 +102,7 @@ test('v6.5 migration: a v5 database upgrades to v6 with an empty teacher_allow t
     db.prepare("INSERT INTO users (id, created_at, updated_at, kind) VALUES ('u-old-1', 1, 1, 'staff')").run();
     migrate(db);
     assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
-    assert.equal(SCHEMA_VERSION, 8);
+    assert.equal(SCHEMA_VERSION, 9);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM teacher_allow').get().n, 0);
     assert.equal(db.prepare('SELECT COUNT(*) n FROM users').get().n, 1);
     assert.throws(() => db.prepare("INSERT INTO teacher_allow (entry, created_at) VALUES ('Upper@X.example.org', 1)").run(), /CHECK/);

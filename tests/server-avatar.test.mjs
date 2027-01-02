@@ -150,3 +150,36 @@ test('batch E6: class scene — students see every classmate by seat and group, 
     assert.notEqual((await H.t(tB, 'GET', `/api/teacher/classes/${A.classKey}/avatars`)).statusCode, 200);
     assert.equal((await H.t(null, 'GET', `/api/teacher/classes/${A.classKey}/avatars`)).statusCode, 401);
 });
+
+test('long cache: a 3D file with the right ?v= content hash is immutable for a year; a wrong or missing hash is revalidated; ETag gives 304', async () => {
+    const H = await makeHarness();
+    const app = buildApp({ db: H.db, jwks: async () => H.keys.jwks, config: { clientId: 'x-test', teacherOrigins: [], studentOrigins: [], ipSalt: 'test-salt-0123456789', staticRoot: process.cwd() } });
+    await app.ready();
+    const versions = JSON.parse((await app.inject({ method: 'GET', url: '/assets/3d/versions.json' })).body).files;
+    const f = 'char/char-b-lod1.glb';
+    assert.match(versions[f], /^[0-9a-f]{12}$/);
+    const good = await app.inject({ method: 'GET', url: `/assets/3d/${f}?v=${versions[f]}` });
+    assert.deepEqual([good.statusCode, good.headers['cache-control'], good.headers.etag], [200, 'public, max-age=31536000, immutable', `"${versions[f]}"`]);
+    for (const url of [`/assets/3d/${f}?v=000000000000`, `/assets/3d/${f}`, '/assets/3d/manifest.json', `/assets/3d/manifest.json?v=${versions[f]}`, '/student.html', '/src/art/avatar3d.js'])
+        assert.equal((await app.inject({ method: 'GET', url })).headers['cache-control'], 'no-cache', url);
+    const again = await app.inject({ method: 'GET', url: '/student.html', headers: { 'if-none-match': (await app.inject({ method: 'GET', url: '/student.html' })).headers.etag } });
+    assert.deepEqual([again.statusCode, again.body], [304, '']);
+});
+
+test('v9: the teacher fixes the class-scene quality for student tablets or turns it off; only own class; audit; class delete removes it', async () => {
+    const { H, A, s1 } = await setup();
+    const url = `/api/teacher/classes/${A.classKey}/scene-settings`;
+    assert.deepEqual((await H.t(A.token, 'GET', url)).json(), { studentTier: 'auto', choices: ['auto', 'standard', 'smooth', 'lite', 'off'] });
+    assert.equal((await H.s(s1, 'GET', '/api/student/class-avatars')).json().studentTier, 'auto');
+    assert.equal((await H.t(A.token, 'PUT', url, { studentTier: 'lite' })).statusCode, 200);
+    const v = (await H.s(s1, 'GET', '/api/student/class-avatars')).json();
+    assert.deepEqual([v.enabled, v.studentTier, v.members.length], [true, 'lite', 7]);
+    for (const bad of [{ studentTier: 'high' }, { studentTier: 'ultra' }, { studentTier: 'lite', extra: 1 }, {}]) assert.equal((await H.t(A.token, 'PUT', url, bad)).statusCode, 400, JSON.stringify(bad));
+    assert.equal((await H.t(A.token, 'PUT', url, { studentTier: 'off' })).statusCode, 200);
+    assert.deepEqual((await H.s(s1, 'GET', '/api/student/class-avatars')).json(), { published: true, enabled: false, studentTier: 'off', myGroup: null, members: [] });
+    const tB = await H.teacherSession(TEACHER_B);
+    assert.notEqual((await H.t(tB, 'PUT', url, { studentTier: 'auto' })).statusCode, 200);
+    assert.equal(H.db.prepare("SELECT COUNT(*) n FROM audit_events WHERE action = 'scene.settings'").get().n, 2);
+    assert.equal((await H.t(A.token, 'POST', `/api/teacher/classes/${A.classKey}/delete`, {})).statusCode, 200);
+    assert.equal(H.db.prepare('SELECT COUNT(*) n FROM class_scene_settings').get().n, 0);
+});

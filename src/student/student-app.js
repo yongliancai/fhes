@@ -407,15 +407,19 @@ const renderClassScene = async (body, get, live) => {
     const v = await get('class-avatars');
     if (!live()) return;
     if (!v.published) return notPublished(body);
+    const back = () => h('div', { class: 'stu-row' }, h('button', { id: 'stu-class-back', class: 'stu-btn', type: 'button', text: '← 回小組園區', onclick: () => renderZoo(body, get, live) }));
+    if (v.enabled === false) return fill(body, back(), h('h2', { text: '全班場景' }), msg('老師目前關閉了全班場景。', 'info'));
     const host = h('div', { class: 'stu-card class-scene-card' });
     fill(body,
-        h('div', { class: 'stu-row' }, h('button', { id: 'stu-class-back', class: 'stu-btn', type: 'button', text: '← 回小組園區', onclick: () => renderZoo(body, get, live) })),
+        back(),
         h('h2', { text: '全班場景' }),
         h('p', { class: 'stu-sub', text: '全班同學的角色都在這裡，頭上只顯示座號。畫面卡卡的話，可以把畫質調成「流暢」或「精簡」。' }),
         host);
     const { mountClassScene } = await import('../art/class-scene-panel.js');
     if (!live() || !host.isConnected) return;
-    await mountClassScene(host, { members: v.members, myGroup: v.myGroup, audience: 'student', reducedMotion: reducedMotion() });
+    // 老師在學生系統固定了畫質（studentTier）就照老師的，學生不能切換
+    const forcedTier = v.studentTier && v.studentTier !== 'auto' ? v.studentTier : null;
+    await mountClassScene(host, { members: v.members, myGroup: v.myGroup, audience: 'student', forcedTier, reducedMotion: reducedMotion() });
 };
 
 const renderZoo = async (body, get, live) => {

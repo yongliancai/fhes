@@ -125,3 +125,11 @@ test('character: bald base keeps the skeleton and animations; colour mask is a 5
     assert.equal(png.readUInt32BE(16), 512); assert.equal(png.readUInt32BE(20), 512);
     assert.deepEqual(Object.keys(manifest.character.colorMask.channels).sort(), ['B', 'G', 'R']);
 });
+
+test('versions.json (long cache): one content hash per .glb/.png, up to date with the files', async () => {
+    const { computeVersions, VERSIONS_FILE } = await import('../scripts/asset-versions.mjs');
+    const cur = JSON.parse(readFileSync(VERSIONS_FILE, 'utf8'));
+    assert.deepEqual(cur, computeVersions(), 'run: node scripts/asset-versions.mjs');
+    assert.ok(Object.keys(cur.files).some(f => f.endsWith('.glb')) && Object.keys(cur.files).some(f => f.endsWith('.png')));
+    for (const it of manifest.items) for (const f of Object.values(it.files)) if (f) assert.match(cur.files[f] || '', /^[0-9a-f]{12}$/, f);
+});

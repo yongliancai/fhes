@@ -246,24 +246,37 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
         try { ({ members } = await api.classAvatars(cls)); } catch (err) { say(err.message || '讀取全班角色失敗', 'error'); return; }
         const host = h('div', { class: 'class-scene-host' });
         let panel = null;
-        const onKeydown = ({ key: pressed }) => { if (pressed === 'Escape') close(); };
-        const close = () => { panel?.dispose(); overlay.remove(); document.removeEventListener('keydown', onKeydown); $('stu-class-scene-open')?.focus(); };
+        // Esc 只關覆蓋層：用捕捉階段先攔下來，不讓底下的「學生系統」視窗也跟著關掉
+        const onKeydown = (ev) => { const { key: pressed } = ev; if (pressed !== 'Escape') return; ev.stopPropagation(); ev.preventDefault(); close(); };
+        const close = () => { panel?.dispose(); overlay.remove(); document.removeEventListener('keydown', onKeydown, true); $('stu-class-scene-open')?.focus(); };
         const overlay = h('div', { id: 'class-scene-overlay', class: 'class-scene-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': '全班角色場景' },
             h('div', { class: 'class-scene-bar' },
                 h('h2', { text: `🏫 ${cls.name || ''} 全班角色場景` }),
                 h('button', { id: 'class-scene-close', class: 'btn btn-secondary', type: 'button', text: '✕ 關閉', onclick: close })),
             host);
         document.body.append(overlay);
-        document.addEventListener('keydown', onKeydown);
+        document.addEventListener('keydown', onKeydown, true);
         $('class-scene-close').focus();
         const { mountClassScene } = await import('../art/class-scene-panel.js');
         panel = await mountClassScene(host, { members, audience: 'teacher', reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
         if (!overlay.isConnected) panel.dispose();
     };
-    const classSceneSection = (cls) => h('div', { class: 'stu-class-scene' },
-        h('strong', { text: '🏫 全班角色場景（大螢幕）' }),
-        h('p', { class: 'muted', text: '全班同學的 3D 角色（學生自己設定的外觀與配件），頭上只顯示座號。投影時使用；畫面卡時會自動降低畫質。' }),
-        h('button', { id: 'stu-class-scene-open', class: 'btn btn-secondary', type: 'button', text: '打開全班場景', onclick: () => openClassScene(cls) }));
+    const TIER_CHOICES = [['auto', '自動（建議）：依平板效能自動調整'], ['standard', '固定「標準」'], ['smooth', '固定「流暢」'], ['lite', '固定「精簡」（最省電）'], ['off', '關閉學生的全班場景']];
+    const classSceneSection = async (cls) => {
+        let current = 'auto';
+        try { ({ studentTier: current } = await api.sceneSettings(cls)); } catch { current = null; }
+        const select = h('select', { id: 'stu-scene-tier', class: 'stu-select', 'aria-label': '學生平板的全班場景畫質', disabled: current == null || null,
+            onchange: async (ev) => {
+                const value = ev.target.value;
+                try { await api.setSceneSettings(cls, value); app.notify(`學生平板的全班場景：${TIER_CHOICES.find(x => x[0] === value)[1]}`); } catch (err) { say(err.message || '儲存失敗', 'error'); }
+            } }, TIER_CHOICES.map(([v, label]) => h('option', { value: v, text: label, selected: v === current || null })));
+        return h('div', { class: 'stu-class-scene' },
+            h('strong', { text: '🏫 全班角色場景（大螢幕）' }),
+            h('p', { class: 'muted', text: '全班同學的 3D 角色（學生自己設定的外觀與配件），頭上只顯示座號。投影時使用；畫面卡時會自動降低畫質。' }),
+            h('button', { id: 'stu-class-scene-open', class: 'btn btn-secondary', type: 'button', text: '打開全班場景', onclick: () => openClassScene(cls) }),
+            h('label', { class: 'stu-scene-tier-label' }, '學生平板的全班場景：', select),
+            current == null ? h('p', { class: 'warn-text', text: '學生端主機尚未更新，暫時不能設定平板畫質。' }) : null);
+    };
 
     const careSection = async (cls) => {
         const box = h('div', { class: 'stu-care' });
@@ -349,7 +362,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
                 await joinSection(cls),
                 await accessorySection({ app, api, cls, say, rerender: render }),
                 await careSection(cls),
-                classSceneSection(cls),
+                await classSceneSection(cls),
                 deleteSection(cls),
                 h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })),
             ]);
