@@ -7,6 +7,7 @@ import {
     personalCosts, validateSpecialItem, makeSpecialItem, addTag, renameTag, setTagActive, tagImpact, deleteTag, tagName, MAX_TAGS_PER_ITEM,
 } from '../core/collection.js';
 import { accountBook } from '../core/accounts.js';
+import { accessoryCosts } from '../core/accessory-requests.js';
 import { assertScoreRevisions } from '../core/score-revisions.js';
 import { creatureArt, hasArt } from '../art/sprites.js';
 import { createZoo } from './zoo.js';
@@ -352,6 +353,9 @@ export const initCollectionUI = (app) => {
         const costInputs = RARITIES.map(r => h('label', { class: 'inline-check' }, `${r.icon} ${r.name}`, h('input', { type: 'number', min: '1', max: '500', class: 'col-cost-in', dataset: { r: r.id }, value: col.costs?.[r.id] ?? DEFAULT_COSTS[r.id], style: 'max-width:5.5em' })));
         const pcosts = personalCosts(c);
         const personalInputs = RARITIES.map(r => h('label', { class: 'inline-check' }, `${r.icon} ${r.name}`, h('input', { type: 'number', min: '1', max: '500', class: 'col-pcost-in', dataset: { r: r.id }, value: pcosts[r.id], style: 'max-width:5.5em' })));
+        // 批次 E2（主人決定 D2）：配件價格與動物分開存
+        const acosts = accessoryCosts(c);
+        const accessoryInputs = RARITIES.map(r => h('label', { class: 'inline-check' }, `${r.icon} ${r.name}`, h('input', { type: 'number', min: '1', max: '500', class: 'col-acost-in', dataset: { r: r.id }, value: acosts[r.id], style: 'max-width:5.5em' })));
         const bonusAmt = h('input', { type: 'number', id: 'col-bonus-xp', min: '1', max: '100', value: '5', style: 'max-width:5em' });
         const bonusReason = h('input', { type: 'text', id: 'col-bonus-reason', maxlength: '30', placeholder: '原因，例如：全班合作完成大掃除' });
         fill(setModal.card, 
@@ -359,6 +363,7 @@ export const initCollectionUI = (app) => {
             h('div', { class: 'field' }, h('label', { for: 'col-mode', text: '解鎖方式' }), mode),
             h('div', { class: 'field' }, h('label', { text: '各稀有度需要的探索能量（所有世界相同，主題家園沒有加成）' }), h('div', { class: 'col-costs' }, costInputs)),
             h('div', { class: 'field' }, h('label', { text: '個人收藏需要的分數（從學生的收藏帳戶扣，不影響禮物帳戶；改價不影響已經換到的）' }), h('div', { class: 'col-costs' }, personalInputs)),
+            h('div', { class: 'field' }, h('label', { text: '配件需要的分數（學生申請、老師確認後從收藏帳戶扣；和動物分開設定；改價不影響已經給的，申請中的用較低的價格）' }), h('div', { class: 'col-costs', id: 'col-acc-costs' }, accessoryInputs)),
             h('h3', { class: 'hw-sec', text: '🏫 頒發 XP' }),
             h('p', { class: 'modal-sub', text: '個人加分會自動計入「當時所屬小隊」與全班 XP；小隊加分只算一次，不乘人數；扣分與兌換不影響 XP。也可以手動頒發：' }),
             h('div', { class: 'label-row' }, h('select', { id: 'col-bonus-scope' }, h('option', { value: 'class', text: '全班' }), groupIds(c).map(g => h('option', { value: g, text: `第 ${g} 小隊` }))), bonusAmt, bonusReason,
@@ -377,7 +382,9 @@ export const initCollectionUI = (app) => {
                     for (const i of setModal.card.querySelectorAll('.col-cost-in')) { const v = parseInt(i.value, 10); if (!(v >= 1 && v <= 500)) { alert('探索能量請輸入 1–500'); return; } costs[i.dataset.r] = v; }
                     const pc = {};
                     for (const i of setModal.card.querySelectorAll('.col-pcost-in')) { const v = Number(i.value); if (!Number.isInteger(v) || v < 1 || v > 500) { alert('個人收藏的分數請輸入 1–500 的整數'); return; } pc[i.dataset.r] = v; }
-                    c.collection = { ...col, mode: mode.value, costs, personal: { ...(col.personal || {}), costs: pc } }; await app.saveClass(c); setModal.close(); render(c); app.notify('圖鑑設定已儲存');
+                    const ac = {};
+                    for (const i of setModal.card.querySelectorAll('.col-acost-in')) { const v = Number(i.value); if (!Number.isInteger(v) || v < 1 || v > 500) { alert('配件的分數請輸入 1–500 的整數'); return; } ac[i.dataset.r] = v; }
+                    c.collection = { ...col, mode: mode.value, costs, personal: { ...(col.personal || {}), costs: pc, accessoryCosts: ac } }; await app.saveClass(c); setModal.close(); render(c); app.notify('圖鑑設定已儲存');
                 } })));
         setModal.open();
     };

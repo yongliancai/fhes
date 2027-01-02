@@ -362,6 +362,14 @@ body.locked .app-screen, body.locked .modal, body.locked .record-overlay, body.l
 .warn-text { color: var(--sp-warn); }
 .warn-box { border: 1px solid var(--sp-warn-border); background: var(--sp-warn-bg); border-radius: 8px; padding: 10px; }
 .stu-care-list { margin: 6px 0 0 1.2em; }
+/* 批次 E2：配件申請 */
+.stu-accessory { margin-top: 12px; }
+.stu-acc-owned { margin: 6px 0 0 1.2em; }
+.stu-acc-chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 8px 2px 0; }
+/* 選項文字很長（配件名稱）：下拉選單可以縮，不撐寬視窗（Linux 字型較寬時 768px 會超出，CI Firefox 抓到） */
+.stu-acc-manage, .stu-acc-manage .stu-row { max-width: 100%; min-width: 0; }
+.stu-acc-manage .stu-select { flex: 1 1 14em; min-width: 0; max-width: 100%; }
+.stu-acc-requests .stu-select { min-width: 0; max-width: 9em; }
 .stu-slips { display: none; }
 @media print {
     body.printing-slips > *:not(#student-slips), body:has(#student-slips) > *:not(#student-slips) { display: none !important; }

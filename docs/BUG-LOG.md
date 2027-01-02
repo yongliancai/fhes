@@ -2,6 +2,13 @@
 
 Each entry names the regression test that fails on the buggy version and passes on the fix.
 
+## BUG-044 (test harness) — Firefox on Linux CI reported overflow from inside a closed `<details>` after the window was narrowed (2027-01-02, batch E2 PR #25)
+
+- **DETECT**: CI `e2e-compat (firefox)` on Ubuntu failed `e2e/phase1-rereview3.e2e.mjs › per-device old-version gate…`: at 768 px the overflow check listed `div.stu-row right=924`, `button#acc-give right=813` and a paragraph at 924 — all inside the new, closed 「給予或撤回配件」 panel of the student system dialog. Windows Firefox, Edge and WebKit passed.
+- **ROOT_CAUSE**: the right edges match the 1280 px layout from before the test resized the window. Firefox keeps and reports the old boxes of content inside a closed `<details>`, which is not drawn and cannot scroll the page (the same test already opens the other `<details>` for this reason).
+- **FIX**: `e2e/helpers.mjs › overflow` skips elements inside a closed `<details>` (the `<summary>` is still checked). The panel's selects can also shrink now (`min-width: 0`, `max-width: 100%`), so long accessory names cannot widen the dialog when it is open.
+- **PREVENT/PROVE**: the batch E2 browser test opens the panel at 768 px and checks overflow in Edge, WebKit and Firefox (also with a 125 % font locally, `E2E_WIDE_FONT=1`); CI reruns all three engines.
+
 ## BUG-043 — 走路時手持配件穿過腳邊夥伴（2027-01-02，批次 E0，素材資料）
 
 - **DETECT**: 批次 E 網頁掛骨實測（`outputs\fhes-update-plan-20261211\batchE\run-check.cjs handfeet`）量手持物與腳邊夥伴在走路 32 幀中的最近距離：照原始掛載座標，16 種組合有 14 種 ≈0（互相穿過）。

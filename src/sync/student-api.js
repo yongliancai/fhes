@@ -14,8 +14,8 @@ export class StudentApiError extends Error {
  */
 export const rejectedByOldServer = (e) => e instanceof StudentApiError && e.status === 400 && e.code === 'invalid_projection'
     && Array.isArray(e.body?.details) && e.body.details.length > 0 && e.body.details.every(d => /^students\[\d+\]$/.test(d));
-/** 拿掉個人收藏的同一份投影（不改原物件） */
-export const withoutPersonalCollection = (p) => ({ ...p, students: p.students.map(({ personalCollection: _pc, ...s }) => s) });
+/** 拿掉個人收藏（與批次 E2 的配件欄位）的同一份投影（不改原物件）：舊後端兩個都不認得 */
+export const withoutPersonalCollection = (p) => ({ ...p, students: p.students.map(({ personalCollection: _pc, accessories: _acc, ...s }) => s) });
 
 /**
  * @param {{ base: string, fetchFn?: typeof fetch, now?: () => number }} opts
@@ -86,6 +86,12 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
             classKeys.delete(cls.id);
             return r;
         },
+        // 批次 E2：配件申請（待確認的＋最近 30 天同意過的；同意／拒絕只在「還是待確認」時才成功，否則 409）
+        async listAccessoryRequests(cls) { return call('GET', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accessory-requests`); },
+        async approveAccessory(cls, id, { charged, free }) {
+            return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accessory-requests/${encodeURIComponent(id)}/approve`, { charged: free ? 0 : Math.max(0, Math.floor(charged)), free: !!free });
+        },
+        async rejectAccessory(cls, id, reason) { return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accessory-requests/${encodeURIComponent(id)}/reject`, { reason }); },
         async careSummary(cls) { return call('GET', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/care-summary`); },
         async setHelper(cls, accountId, helper) { return call('POST', `/api/teacher/classes/${encodeURIComponent(await api.classKey(cls))}/accounts/${encodeURIComponent(accountId)}/helper`, { helper: !!helper }); },
         /** 收取小老師登記（after 之後的全部；分頁自動接續）。回傳 { registrations, next } */

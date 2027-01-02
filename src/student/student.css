@@ -117,3 +117,13 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .stu-mine-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .stu-mine-item { display: grid; justify-items: center; text-align: center; gap: 2px; min-width: 0; }
 .stu-mine-item svg { width: 84px; height: 84px; }
+
+/* 批次 E2：配件申請（觸控目標至少 44px） */
+.stu-btn-small { min-height: 44px; padding: 6px 12px; font-size: 0.95em; }
+.stu-acc-points { font-weight: 700; font-size: 1.1em; margin: 4px 0; }
+.stu-acc-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stu-acc-item { display: grid; gap: 4px; align-content: start; padding: 10px; border: 1px solid var(--sp-btn-border); border-radius: 12px; min-width: 0; }
+.stu-acc-item strong { overflow-wrap: anywhere; }
+.stu-acc-item.owned { background: var(--sp-ok-bg); }
+.stu-acc-requests { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.stu-acc-requests li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

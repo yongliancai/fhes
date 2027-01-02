@@ -52,6 +52,14 @@ components:
           properties:
             balance: { type: integer, description: 收藏帳戶餘額，可能是負數 }
             items: { type: array, maxItems: 200, items: { type: object, additionalProperties: false, required: [itemId, stage], properties: { itemId: { type: string }, stage: { type: integer, minimum: 0, maximum: 3 }, name: { type: string }, rarity: { enum: [common, rare, epic, legendary] }, baseItemId: { type: [string, "null"] } } } }
+        accessories:
+          type: object
+          additionalProperties: false
+          description: "選填（v6.2.5 起，批次 E2）；只給學生本人。後端用它和 personalCollection.balance 判斷能不能申請配件"
+          required: [costs, owned]
+          properties:
+            costs: { type: object, additionalProperties: false, required: [common, rare, epic, legendary], properties: { common: { type: integer, minimum: 1, maximum: 500 }, rare: { type: integer, minimum: 1, maximum: 500 }, epic: { type: integer, minimum: 1, maximum: 500 }, legendary: { type: integer, minimum: 1, maximum: 500 } } }
+            owned: { type: array, maxItems: 20, uniqueItems: true, items: { type: string, pattern: "^acc-" } }
         homework: { type: array, maxItems: 120, items: { $ref: "#/components/schemas/Homework" } }
     Animal:
       type: object
@@ -149,6 +157,21 @@ paths:
       description: "version 較舊 → 409 stale；同版本同 hash → 200 unchanged；同版本不同 hash → 409；hash 與內容不符 → 400。上限 2 MB。"
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [version, hash, projection], properties: { version: { type: integer, minimum: 1 }, hash: { type: string, pattern: "^[0-9a-f]{64}$" }, projection: { $ref: "#/components/schemas/Projection" }, inboxSeq: { type: integer, minimum: 0, description: "這次發布已包含到第幾筆小老師登記（選填）" } } } } } }
       responses: { "200": { description: "{ version, publishedAt, unchanged, students, groups }" }, "400": { description: 格式或雜湊錯誤 }, "404": { description: 不是你的班級 }, "409": { description: 版本衝突 }, "413": { description: 太大 } }
+  /api/teacher/classes/{classKey}/accessory-requests:
+    get: { security: [{ teacherBearer: [] }], summary: "配件申請（批次 E2）：待確認的，加上最近 30 天同意過的（對帳用）；14 天沒處理的先標成過期", responses: { "200": { description: "{ requests: [{ id, studentId, seat, itemId, price, status, reason, charged, free, createdAt, decidedAt }], limits: { expireDays } }" }, "400": { description: 多帶參數 }, "404": { description: 不是你的班級 } } }
+  /api/teacher/classes/{classKey}/accessory-requests/{requestId}/approve:
+    post:
+      security: [{ teacherBearer: [] }]
+      summary: 同意配件申請（條件式：只有待確認時才改）
+      description: "charged 不可比申請時的價格高；free=true 表示老師免費給（charged 記成 0）。已經同意過 → 200 replay；學生取消、過期、已拒絕 → 409 not_pending（附 status）。扣分由教師端寫授予紀錄，不在後端。"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [charged, free], properties: { charged: { type: integer, minimum: 0, maximum: 500 }, free: { type: boolean } } } } } }
+      responses: { "200": { description: "{ id, studentId, itemId, price, status: approved, charged, free, replay }" }, "400": { description: 格式錯誤或 charged 超過申請價格 }, "404": { description: 不是你的班級或找不到申請 }, "409": { description: not_pending } }
+  /api/teacher/classes/{classKey}/accessory-requests/{requestId}/reject:
+    post:
+      security: [{ teacherBearer: [] }]
+      summary: 拒絕配件申請（原因從選單選）
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [reason], properties: { reason: { enum: [balance, owned, teacher, other, removed] } } } } } }
+      responses: { "200": { description: "{ id, status: rejected, reason, replay }" }, "404": { description: 找不到 }, "409": { description: not_pending } }
   /api/teacher/classes/{classKey}/care-summary:
     get: { security: [{ teacherBearer: [] }], summary: 各小組照顧彙總（唯讀）, responses: { "200": { description: "{ groups: [{groupId, name, care: CareSummary}] }" }, "404": { description: 不是你的班級 } } }
   /api/teacher/classes/{classKey}/invitations:
@@ -270,6 +293,21 @@ paths:
     get: { security: [{ studentCookie: [] }], summary: 我的作業（最近 60 天）, responses: { "200": { description: "{ published, publishedAt, homework: Homework[] }" } } }
   /api/student/zoo:
     get: { security: [{ studentCookie: [] }], summary: 小組園區, responses: { "200": { description: "{ published, publishedAt, group: GroupDto|null, care: CareSummary, badges, myToday: {used, limit} }" } } }
+  /api/student/accessories:
+    get: { security: [{ studentCookie: [] }], summary: "我的配件（批次 E2；也有 /api/student/classes/{memberId}/accessories）", responses: { "200": { description: "{ published, publishedAt, enabled, balance, reserved, available, costs, owned, requests: [{ id, itemId, price, status, reason, charged, free, createdAt, decidedAt }], limits: { pendingPerStudent, expireDays } }；舊的發布資料沒有配件欄位 → enabled=false" } } }
+  /api/student/accessory-requests:
+    post:
+      security: [{ studentCookie: [], csrf: [] }]
+      summary: 申請配件（只送 itemId）
+      description: "價格取自老師發布的價格；可用＝收藏帳戶餘額 − 申請中 −（老師已同意、尚未發布）。同一件已在申請中 → 200 replay。每人最多 3 筆待確認；每分鐘 5 筆、每天 30 筆（含取消的）→ 429（Retry-After: 60）。"
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [itemId], properties: { itemId: { type: string, minLength: 1, maxLength: 64 } } } } } }
+      responses: { "200": { description: "{ id, itemId, price, status: pending, replay }" }, "400": { description: 多帶欄位 }, "403": { description: CSRF 或 Origin }, "404": { description: 不是配件 }, "409": { description: "owned / duplicate / too_many / balance / not_published" }, "429": { description: 送出太快 } }
+  /api/student/accessory-requests/cancel:
+    post:
+      security: [{ studentCookie: [], csrf: [] }]
+      summary: 取消自己待確認的配件申請
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [requestId], properties: { requestId: { type: string, pattern: "^ar_[A-Za-z0-9_-]{8,64}$" } } } } } }
+      responses: { "200": { description: "{ id, status: cancelled, replay }" }, "404": { description: 不是自己的申請 }, "409": { description: 老師已經處理過 } }
   /api/student/care:
     post:
       security: [{ studentCookie: [], csrf: [] }]

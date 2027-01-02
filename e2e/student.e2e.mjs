@@ -2,7 +2,8 @@
 // 後端是真正的 server/src/app.mjs（記憶體資料庫），Google 公開金鑰換成本次測試的金鑰；全部合成資料。
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, teardown, openApp, createClass, shot, overflow, axe, OUT, ENGINE, testTls } from './helpers.mjs';
+import { setup, teardown, openApp, createClass, shot, overflow, axe, OUT, ENGINE, testTls, importFile } from './helpers.mjs';
+import { writeFileSync } from 'node:fs';
 import { buildApp } from '../server/src/app.mjs';
 import { openDb } from '../server/src/db.mjs';
 import { GOOGLE_CLIENT_ID } from '../src/config.js';
@@ -929,6 +930,86 @@ test('P5 student: class names containing HTML stay text in the class switcher, m
         await S.snap('v62-p5-html-class-names');
         assert.deepEqual(S.errors.filter(e => !/status of 401/.test(e)), []);
     } finally { await S.context.close(); }
+});
+
+test('批次 E2: a student requests accessories, the teacher confirms with one tap, and after publishing the student owns it', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const t = await openApp({ studentApi: A.url, account: { sub: '100000000000000000039', email: 'teacher.acc@example.test', name: '合成配件老師' } });
+    const { page } = t;
+    const NAME = '合成配件班';
+    const now = Date.now();
+    const ev = (id, targetId, delta, i) => ({ id, classId: 'ae-1', targetType: 'student', targetId, kind: 'score', delta, reason: '合成', ts: now - 60_000 + i, date: new Intl.DateTimeFormat('sv', { timeZone: 'Asia/Taipei' }).format(now), session: '其他', status: 'confirmed', recordedBy: 'teacher', reviewNote: '', redeem: false, undone: false, undoOf: null, batchId: null, xpv: 1, xpGroup: 1 });
+    const file = join(OUT, 'batchE2-backup.json');
+    writeFileSync(file, JSON.stringify({ _synthetic: true, format: 'classroom-powerhouse', version: 6, appVersion: 'v6.2.4', exportedAt: now,
+        classes: [{ id: 'ae-1', name: NAME, groupCount: 1, createdAt: 1, updatedAt: 1, deleted: false, scoreReasons: [], collection: { mode: 'free', costs: { common: 10, rare: 20, epic: 35, legendary: 60 }, periodStart: 0 } }],
+        students: [1, 2].map(i => ({ id: `ae-s${i}`, classId: 'ae-1', seat: i, name: `代號${'甲乙'[i - 1]}`, group: 1, removed: false })),
+        events: [ev('ae1', 'ae-s1', 25, 1)], dailySnapshots: [], hwAssignments: [], hwEvents: [], xpEvents: [], specialItems: [], grants: [], meta: { lastSettledDate: {} } }));
+    let S;
+    try {
+        await importFile(page, file);
+        await page.click(`.class-card:has(h3:text-is("${NAME}"))`);
+        await page.click('#student-system-btn');
+        await page.waitForSelector('#student-status[data-status="ok"]', { timeout: 10000 });
+        await page.click('#stu-create-all');
+        await page.waitForSelector('.stu-new');
+        const [, , username, password] = (await page.$$eval('.stu-new tbody tr', rows => rows.map(r => [...r.children].map(td => td.textContent))))[0];
+        await page.click('#stu-publish');
+        await page.waitForFunction(() => /上次發布：\d/.test(document.querySelector('#stu-published-at')?.textContent || ''));
+        await page.waitForSelector('#stu-accessory');
+        assert.match(await page.textContent('#stu-accessory'), /目前沒有待確認的配件申請/);
+
+        // 學生（手機）：可用 25 點；申請兩件 10 分的，點數先保留；第三件 20 分的不夠；取消一件
+        S = await openStudent(A);
+        await studentLogin(S.page, username, password);
+        await changePassword(S.page, password, 'Star-Hat-2027');
+        await S.page.waitForSelector('.stu-acc');
+        const points = () => S.page.textContent('.stu-acc-points');
+        assert.equal(await points(), '可用 25 點（0 點申請中）');
+        assert.equal(await S.page.locator('.stu-acc-item').count(), 20);
+        await S.page.click('.stu-acc-item[data-item="acc-head-01"] button');
+        await S.page.waitForSelector('.stu-acc-requests li[data-status="pending"]');
+        await S.page.click('.stu-acc-item[data-item="acc-hand-01"] button');
+        await S.page.waitForFunction(() => document.querySelectorAll('.stu-acc-requests li[data-status="pending"]').length === 2);
+        assert.equal(await points(), '可用 5 點（20 點申請中）');
+        assert.ok(await S.page.isDisabled('.stu-acc-item[data-item="acc-face-02"] button'), '20 > 5 available');
+        assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+        await S.page.locator('.stu-acc').scrollIntoViewIfNeeded(); await S.snap('batchE2-student-request');
+        await S.page.click('.stu-acc-requests li:has-text("自然探索放大鏡") button');
+        await S.page.waitForFunction(() => document.querySelectorAll('.stu-acc-requests li[data-status="pending"]').length === 1);
+        assert.equal(await points(), '可用 15 點（10 點申請中）');
+
+        // 老師：重新打開學生系統 → 一筆待確認 → 一鍵確認（扣 10 分）
+        await page.click('#student-modal .modal-actions .btn');
+        await page.click('#student-system-btn');
+        await page.waitForSelector('#stu-accessory tr[data-request] button[data-action="approve"]');
+        assert.equal(await page.locator('#stu-accessory tr[data-request]').count(), 1);
+        await page.locator('#stu-accessory').scrollIntoViewIfNeeded(); await shot(page, 'batchE2-teacher-requests');
+        assert.deepEqual(await axe(page, '#stu-accessory'), []);
+        await page.click('#stu-accessory tr[data-request] button[data-action="approve"]');
+        await page.waitForSelector('#stu-accessory .stu-acc-chip', { state: 'attached' });   // 在收合的「給予或撤回」裡
+        assert.match(await page.textContent('#stu-accessory'), /目前沒有待確認的配件申請/);
+        assert.match(await page.textContent('#stu-accessory .stu-acc-chip'), /芽芽探險鴨舌帽（10 分）/);
+        // 平板寬度：長的配件名稱不能把視窗撐寬（CI 的 Linux 字型較寬）
+        await page.setViewportSize({ width: 768, height: 1024 });
+        await page.click('#stu-accessory details.stu-acc-manage summary');
+        await page.waitForSelector('#acc-give', { state: 'visible' });
+        assert.deepEqual(await overflow(page), []);
+        if (process.env.E2E_WIDE_FONT) { await page.addStyleTag({ content: 'html { font-size: 125% !important; }' }); assert.deepEqual(await overflow(page), [], 'wide font'); }
+        await page.setViewportSize({ width: 1280, height: 800 });
+        // 老師已同意、還沒發布：學生端點數仍然保留
+        await S.page.reload(); await S.page.waitForSelector('.stu-acc');
+        assert.equal(await points(), '可用 15 點（10 點申請中）');
+        await page.click('#stu-publish');
+        await page.waitForFunction(() => /已發布到學生系統/.test(document.body.textContent));
+        await S.page.reload(); await S.page.waitForSelector('.stu-acc');
+        assert.equal(await points(), '可用 15 點（0 點申請中）');
+        assert.equal(await S.page.textContent('.stu-acc-item[data-item="acc-head-01"] .stu-badge'), '已擁有');
+        assert.equal(await S.page.textContent('[data-account="collection"]'), '15', 'shared collection account');
+        assert.equal(await S.page.textContent('[data-account="gift"]'), '25', 'gift account untouched');
+        assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), []);
+        assert.deepEqual(t.errors, []);
+    } finally { await S?.context.close(); await t.close(); }
 });
 
 test('student page accessibility (axe) on desktop and login screen', async () => {
