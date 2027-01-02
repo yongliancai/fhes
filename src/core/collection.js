@@ -4,6 +4,7 @@
 //  - 授予紀錄（grant）ID 由「班級＋擁有者＋收藏物」決定 → 同一個解鎖重送幾次都只有一件
 //  - 收藏永久保留：扣分、兌換、XP 更正、換組、改主題世界都不會刪除收藏；只有老師「撤銷誤發」會標記 revoked（保留紀錄）
 //  - 探索能量 = 本獎勵期間 XP − 本期間用 XP 解鎖所花費；主要世界不提供任何倍率
+//  - 個人收藏（批次 D，ownerType:'student'）用「收藏帳戶」的分數換（src/core/accounts.js），價格另外設定，不用探索能量也不受獎勵期間影響
 //  - 特殊收藏有獨立 ID、獨立圖鑑，不占基本 12 格；每件最多 2 個標籤；標籤只分類、不能當解鎖條件
 import { CATALOG, RARITIES, RARITY_QUOTA, WORLDS, catalogById, GROWTH_TRACKS } from '../data/catalog.js';
 import { xpOf } from './xp.js';
@@ -48,6 +49,8 @@ export const validateCatalog = (catalog = CATALOG, worlds = WORLDS) => {
 
 // ------------------------------------------------------------------ 授予
 export const grantId = (classId, ownerType, ownerId, itemId) => `g|${classId}|${ownerType}|${ownerId}|${itemId}`;
+/** 個人收藏的價格（各稀有度的收藏帳戶分數）；沒設定過的班級用預設值，不主動改寫班級資料 */
+export const personalCosts = (c) => ({ ...DEFAULT_COSTS, ...(c?.collection?.personal?.costs || {}) });
 export const ownerKey = (classId, ownerType, ownerId) => ownerType === 'group' ? `${classId}|${ownerId}` : classId;
 export const activeGrants = (grants, classId, ownerType, ownerId) =>
     grants.filter(g => g.classId === classId && g.ownerType === ownerType && String(g.ownerId) === String(ownerId) && !g.revoked);
@@ -56,8 +59,9 @@ export const owns = (grants, classId, ownerType, ownerId, itemId) =>
 
 const rarityRank = (r) => RARITIES.find(x => x.id === r)?.rank ?? 0;
 
-/** 探索能量：本期間 XP − 本期間 XP 解鎖花費 */
-export const energyOf = ({ ledger, grants, c, ownerType, ownerId }) => {
+/** 探索能量：本期間 XP − 本期間 XP 解鎖花費；個人（student）則是收藏帳戶，要給 book（accountBook） */
+export const energyOf = ({ ledger, book, grants, c, ownerType, ownerId }) => {
+    if (ownerType === 'student') return book.collection(ownerId);
     const since = c.collection?.periodStart || 0;
     const scope = ownerType === 'group' ? 'group' : 'class';
     const earned = xpOf(ledger, scope, ownerKey(c.id, ownerType, ownerId), since);
@@ -66,44 +70,45 @@ export const energyOf = ({ ledger, grants, c, ownerType, ownerId }) => {
 };
 
 /**
- * 能不能用 XP 解鎖某基本收藏？回傳 { ok, reason, cost }
+ * 能不能用 XP（個人：收藏帳戶的分數）解鎖某基本收藏？回傳 { ok, reason, cost }
  * 逐步揭露（sequential）：同一世界要先收齊較低稀有度，才能解鎖下一級；自由選擇（free）不限。
  */
-export const canUnlock = ({ ledger, grants, c, ownerType, ownerId, itemId }) => {
+export const canUnlock = ({ ledger, book, grants, c, ownerType, ownerId, itemId }) => {
     const item = catalogById.get(itemId);
     if (!item) return { ok: false, reason: '找不到這個收藏' };
-    const cost = (c.collection?.costs || DEFAULT_COSTS)[item.rarity];
+    const personal = ownerType === 'student';
+    const cost = (personal ? personalCosts(c) : c.collection?.costs || DEFAULT_COSTS)[item.rarity];
     if (owns(grants, c.id, ownerType, ownerId, itemId)) return { ok: false, reason: '已經收藏了', cost };
     if ((c.collection?.mode || 'sequential') === 'sequential') {
         const lower = CATALOG.filter(x => x.world === item.world && rarityRank(x.rarity) < rarityRank(item.rarity));
         const missing = lower.filter(x => !owns(grants, c.id, ownerType, ownerId, x.id));
         if (missing.length) return { ok: false, reason: `要先收齊這個世界較低稀有度的 ${missing.length} 項`, cost, locked: true };
     }
-    const e = energyOf({ ledger, grants, c, ownerType, ownerId });
-    if (e.available < cost) return { ok: false, reason: `探索能量不足（還差 ${cost - e.available}）`, cost };
+    const e = energyOf({ ledger, book, grants, c, ownerType, ownerId });
+    if (e.available < cost) return { ok: false, reason: personal ? `收藏帳戶分數不足（還差 ${cost - e.available} 分）` : `探索能量不足（還差 ${cost - e.available}）`, cost };
     return { ok: true, cost };
 };
 
-/** 建立授予紀錄（source：xp / teacher / special）；同一件已存在（含曾撤銷）→ 回傳 null 或重新啟用 */
+/** 建立授予紀錄（source：xp / points（個人收藏帳戶）/ teacher / special）；同一件已存在（含曾撤銷）→ 回傳 null 或重新啟用 */
 export const makeGrant = ({ c, ownerType, ownerId, itemId, source, cost = 0, note = '', now, special = false }, existing = []) => {
     const id = grantId(c.id, ownerType, ownerId, itemId);
     const old = existing.find(g => g.id === id);
     if (old && !old.revoked) return null;
-    return { id, classId: c.id, ownerType, ownerId: String(ownerId), itemId, special: !!special, source, cost: source === 'xp' ? cost : 0,
+    return { id, classId: c.id, ownerType, ownerId: String(ownerId), itemId, special: !!special, source, cost: ['xp', 'points'].includes(source) ? cost : 0,
         note, acquiredAt: now, revoked: false, revokedAt: null, revokeNote: '', updatedAt: now };
 };
 
-/** 撤銷誤發（保留紀錄）；探索能量會退回（不再計入花費） */
+/** 撤銷誤發（保留紀錄）；探索能量或收藏帳戶的分數會退回（不再計入花費） */
 export const revokeGrant = (g, note, now) => {
     if (!note || !String(note).trim()) throw new Error('請填寫撤銷原因');
     return { ...g, revoked: true, revokedAt: now, revokeNote: String(note).trim(), updatedAt: now };
 };
 
-/** 成長階段：取得之後擁有者再累積的 XP（不受獎勵期間重設影響）→ 0..3 */
-export const growthStage = ({ ledger, grant }) => {
+/** 成長階段：取得之後擁有者再累積的 XP（不受獎勵期間重設影響）→ 0..3；個人收藏看該生自己之後得到的正分（book） */
+export const growthStage = ({ ledger, book, grant }) => {
     const scope = grant.ownerType === 'group' ? 'group' : 'class';
     const key = ownerKey(grant.classId, grant.ownerType, grant.ownerId);
-    const since = xpOf(ledger, scope, key, grant.acquiredAt);
+    const since = grant.ownerType === 'student' ? book.gainedSince(grant.ownerId, grant.acquiredAt) : xpOf(ledger, scope, key, grant.acquiredAt);
     let stage = 0;
     STAGE_XP.forEach((need, i) => { if (since >= need) stage = i; });
     const next = STAGE_XP[stage + 1];

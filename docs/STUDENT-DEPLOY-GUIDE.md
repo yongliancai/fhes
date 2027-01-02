@@ -108,6 +108,31 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 
 
 教師端備份格式沒有改（仍是 v6，`dataVersion` 6）；v6.2 只在班級物件多了 `studentSystem.nameMode`，v6.1 匯入時會忽略，所以教師端可以直接回到 v6.1。
 
+## 8. 更新到批次 D（個人收藏，v6.2.4）
+
+順序：**先更新這台主機，再合併 `main`**（合併會立刻更新教師端）。順序顛倒也不會讓發布失敗：教師端會自動改送不含個人收藏的資料，並提示「學生端主機尚未更新，個人收藏暫不顯示」；主機更新後再按一次「發布到學生系統」就會出現。
+
+這次沒有新的環境變數，資料庫結構和套件也沒變（和批次 A 的部署版本相比）。
+
+```sh
+NODE=/srv/fhes-student/node/bin/node
+cd /srv/fhes-student/app
+sudo -u fhes git rev-parse HEAD                       # 抄下來：舊版號
+sudo -u fhes git status --short --untracked-files=no  # 應該沒有輸出；有輸出就先停
+sudo -u fhes $NODE --env-file=/srv/fhes-student/fhes-student.env server/backup.mjs backup
+sudo -u fhes git fetch origin
+sudo -u fhes git diff --stat HEAD <新版號> -- server/src/db.mjs   # 應該沒有輸出；有輸出代表資料庫結構可能會變，先停
+sudo -u fhes git checkout <新版號>
+sudo -u fhes env PATH=/srv/fhes-student/node/bin:$PATH npm ci --omit=dev
+sudo -u fhes $NODE -e "import('./src/core/student-projection.js').then(m => console.log(m.LIMITS.personalItems))"   # 200；undefined 代表還是舊程式
+cd /srv/fhes-student && sudo -u fhes pm2 restart fhes-student
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8790/student.html   # 200（剛重啟等幾秒）
+```
+
+退回：`git checkout <舊版號>` → 同一行 `npm ci` → `pm2 restart` → `curl` 確認 200。上面的 `db.mjs` 檢查沒有輸出時，**不用還原資料庫備份**；教師端不用跟著退，仍可發布。
+
+合併後，**所有老師裝置要升到 v6.2.4**（重新整理網頁，在「⚙️ 設定」確認版本）。漏掉的 v6.2.3 裝置每次發布，都會讓學生的「我的收藏」暫時消失。
+
 ## 管理備援（主機 CLI）
 
 只在網頁管理頁（`admin.html`）不能用時使用。資料庫版本 4（v6.2 多班級 P2）之後才有。

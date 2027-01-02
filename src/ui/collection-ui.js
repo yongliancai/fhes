@@ -1,24 +1,30 @@
-// 圖鑑／園區分頁：小組與全班的六世界收藏、棲地場景、解鎖、成長、特殊收藏與標籤、XP 設定
+// 圖鑑／園區分頁：個人、小組與全班的六世界收藏、棲地場景、解鎖、成長、特殊收藏與標籤、XP 設定
 import { h, makeModal, fill } from './dom.js';
 import { CATALOG, WORLDS, RARITIES, rarityById, worldById, catalogById, CONFIRM_LABEL, GROWTH_TRACKS } from '../data/catalog.js';
 import { xpLedger, xpOf, groupKey, milestoneState, DEFAULT_CLASS_MILESTONES } from '../core/xp.js';
 import {
     canUnlock, energyOf, makeGrant, revokeGrant, owns, growthStage, stageName, worldProgress, activeGrants, grantId, DEFAULT_COSTS,
-    validateSpecialItem, makeSpecialItem, addTag, renameTag, setTagActive, tagImpact, deleteTag, tagName, MAX_TAGS_PER_ITEM,
+    personalCosts, validateSpecialItem, makeSpecialItem, addTag, renameTag, setTagActive, tagImpact, deleteTag, tagName, MAX_TAGS_PER_ITEM,
 } from '../core/collection.js';
+import { accountBook } from '../core/accounts.js';
+import { assertScoreRevisions } from '../core/score-revisions.js';
 import { creatureArt, hasArt } from '../art/sprites.js';
 import { createZoo } from './zoo.js';
 
 /**
- * app：{ S, getCurrentClass, studentsOf, dbWrite, notify, uid, localDate, saveClass, afterDataChange, playSound, confetti, reducedMotion }
+ * app：{ S, getCurrentClass, studentsOf, dbWrite, notify, uid, localDate, saveClass, grantTransaction, studentById, afterDataChange, playSound, confetti, reducedMotion }
  */
 export const initCollectionUI = (app) => {
     const { S } = app;
-    let owner = null;          // { type: 'group'|'class', id }
+    let owner = null;          // { type: 'student'|'group'|'class', id }
     let world = 'land';
     let zoo = null;           // 目前顯示中的園區（重繪前要先停掉動畫迴圈）
 
-    const ownerLabel = (c, o) => o.type === 'class' ? '全班' : `第 ${o.id} 小隊`;
+    const isPersonal = () => owner?.type === 'student';
+    const studentLabel = (s) => `${s?.seat ?? ''}號 ${s?.name ?? '（已移除）'}`;
+    const ownerLabel = (c, o) => o.type === 'class' ? '全班' : o.type === 'student' ? studentLabel(app.studentById(o.id)) : `第 ${o.id} 小隊`;
+    /** 個人才需要的帳本；小隊與全班不算，畫面速度不變 */
+    const bookOf = (c) => isPersonal() ? accountBook({ c, events: S.events, grants: S.grants }) : null;
     const groupIds = (c) => {
         const ids = new Set(Array.from({ length: c.groupCount || 4 }, (_, i) => String(i + 1)));
         S.grants.filter(g => g.classId === c.id && g.ownerType === 'group').forEach(g => ids.add(String(g.ownerId)));   // 已解散的組別也保留收藏
@@ -39,8 +45,10 @@ export const initCollectionUI = (app) => {
     const render = (c) => {
         const tab = document.getElementById('collection-tab'); if (!tab) return;
         const gids = groupIds(c);
-        if (!owner || (owner.type === 'group' && !gids.includes(owner.id))) owner = gids.length ? { type: 'group', id: gids[0] } : { type: 'class', id: c.id };
+        const students = app.studentsOf(c.id);
+        if (!owner || (owner.type === 'group' && !gids.includes(owner.id)) || (owner.type === 'student' && !students.some(s => s.id === owner.id))) owner = gids.length ? { type: 'group', id: gids[0] } : { type: 'class', id: c.id };
         const ledger = ledgerOf();
+        const book = bookOf(c);
         const classXp = xpOf(ledger, 'class', c.id);
         const ms = milestoneState(classXp, DEFAULT_CLASS_MILESTONES);
 
@@ -53,18 +61,24 @@ export const initCollectionUI = (app) => {
                     h('span', { text: `⬡ 第 ${g} 小隊${dissolved ? '（已解散）' : ''}` }), h('small', { text: `XP ${xp}` }));
             }),
             h('button', { class: 'col-owner class' + (owner.type === 'class' ? ' on' : ''), role: 'tab', 'aria-selected': owner.type === 'class' ? 'true' : 'false', dataset: { owner: 'class' },
-                onclick: () => { owner = { type: 'class', id: c.id }; render(c); } }, h('span', { text: '🏫 全班' }), h('small', { text: `XP ${classXp}` })));
+                onclick: () => { owner = { type: 'class', id: c.id }; render(c); } }, h('span', { text: '🏫 全班' }), h('small', { text: `XP ${classXp}` })),
+            students.length ? h('button', { class: 'col-owner personal' + (isPersonal() ? ' on' : ''), role: 'tab', 'aria-selected': isPersonal() ? 'true' : 'false', dataset: { owner: 'student' },
+                onclick: () => { if (!isPersonal()) owner = { type: 'student', id: students[0].id }; render(c); } }, h('span', { text: '🙋 個人' }), h('small', { text: '收藏帳戶' })) : null);
         const ownerBar = h('div', { class: 'col-owner-bar' }, chips,
             h('button', { class: 'btn btn-secondary', id: 'col-settings', text: '⚙️ 圖鑑設定', onclick: () => openSettings(c) }));
 
         const ownerId = owner.type === 'class' ? c.id : owner.id;
-        const energy = energyOf({ ledger, grants: S.grants, c, ownerType: owner.type, ownerId });
+        const energy = energyOf({ ledger, book, grants: S.grants, c, ownerType: owner.type, ownerId });
         const prog = worldProgress(S.grants, c, owner.type, ownerId);
         const home = owner.type === 'group' ? c.groupWorlds?.[owner.id] : null;
         const summary = h('div', { class: 'col-summary' },
             h('div', { class: 'col-energy' },
-                h('span', { class: 'col-energy-v', id: 'col-energy', text: String(energy.available) }), h('span', { class: 'col-energy-l', text: '探索能量' }),
-                h('small', { class: 'muted', text: `本期 XP ${energy.earned}・已用 ${energy.spent}` })),
+                h('span', { class: 'col-energy-v', id: 'col-energy', text: String(energy.available) }), h('span', { class: 'col-energy-l', text: isPersonal() ? '收藏帳戶' : '探索能量' }),
+                h('small', { class: 'muted', text: isPersonal() ? `${book.since === null ? '' : `${app.localDate(book.since)} 起`}得到 ${energy.earned} 分・已用 ${energy.spent}` : `本期 XP ${energy.earned}・已用 ${energy.spent}` })),
+            isPersonal() ? h('div', { class: 'col-person' },
+                h('label', { class: 'col-home' }, '學生 ', h('select', { id: 'col-student', 'aria-label': '選擇學生', onchange: (e) => { owner = { type: 'student', id: e.target.value }; render(c); document.getElementById('col-student')?.focus(); } },
+                    students.map(s => h('option', { value: s.id, selected: s.id === owner.id ? true : null, text: studentLabel(s) })))),
+                h('p', { class: 'muted small', id: 'col-gift', text: `🎁 禮物帳戶 ${book.gift(ownerId)} 分。每得 1 分，兩個帳戶各加 1 分，各花各的。` })) :
             owner.type === 'group' ? h('label', { class: 'col-home' }, '主題家園 ',
                 h('select', { id: 'col-home', 'aria-label': '主題家園', onchange: async (e) => { c.groupWorlds = { ...(c.groupWorlds || {}), [owner.id]: e.target.value || undefined }; if (!e.target.value) delete c.groupWorlds[owner.id]; await app.saveClass(c); render(c); } },
                     h('option', { value: '', text: '（尚未選擇）' }), WORLDS.map(w => h('option', { value: w.id, selected: home === w.id ? true : null, text: `${w.icon} ${w.name}` })))) :
@@ -78,16 +92,16 @@ export const initCollectionUI = (app) => {
             h('button', { class: 'col-world special' + (world === 'special' ? ' on' : ''), role: 'tab', 'aria-selected': world === 'special' ? 'true' : 'false', dataset: { world: 'special' },
                 onclick: () => { world = 'special'; render(c); } }, '🎖️ 特殊收藏'));
 
-        fill(tab, ownerBar, summary, worldTabs, world === 'special' ? specialView(c, ledger, ownerId) : worldView(c, ledger, ownerId, ms.reached.length, energy));
+        fill(tab, ownerBar, summary, worldTabs, world === 'special' ? specialView(c, ledger, ownerId) : worldView(c, ledger, ownerId, ms.reached.length, book));
     };
 
-    const worldView = (c, ledger, ownerId, decor, energy) => {
+    const worldView = (c, ledger, ownerId, decor, book) => {
         const w = worldById.get(world);
         const items = CATALOG.filter(x => x.world === world);
         const owned = items.filter(it => owns(S.grants, c.id, owner.type, ownerId, it.id));
         const actors = owned.map(it => {
             const g = S.grants.find(x => x.id === grantId(c.id, owner.type, ownerId, it.id));
-            const st = growthStage({ ledger, grant: g }).stage;
+            const st = growthStage({ ledger, book, grant: g }).stage;
             return { item: it, stage: st, title: `${it.name}（${stageName(it, st)}）`, stageLabel: stageName(it, st) };
         });
         // 特殊收藏也住在對應世界
@@ -95,31 +109,31 @@ export const initCollectionUI = (app) => {
             const sp = S.specialItems.find(s => s.id === g.itemId); if (!sp) return;
             const base = catalogById.get(sp.baseItemId);
             if ((base?.world || 'fantasy') !== world) return;
-            const it = fakeCatalogItem(sp), st = growthStage({ ledger, grant: g }).stage;
+            const it = fakeCatalogItem(sp), st = growthStage({ ledger, book, grant: g }).stage;
             actors.push({ item: it, stage: st, title: sp.name, stageLabel: `🎖️ 特殊收藏・${stageName(it, st)}`, artId: sp.baseItemId });
         });
         zoo?.destroy();
         zoo = createZoo({ world, actors, decorLevel: decor, label: `${w.name}棲地`, reducedMotion: app.reducedMotion, onDetail: (id) => openDetail(c, id) });
-        if (!actors.length) zoo.el.append(h('p', { class: 'col-scene-empty', text: `${w.icon} ${w.name}還沒有夥伴。累積 XP 後，就能解鎖第一位！` }));
+        if (!actors.length) zoo.el.append(h('p', { class: 'col-scene-empty', text: `${w.icon} ${w.name}還沒有夥伴。${isPersonal() ? '用收藏帳戶的分數，就能換到第一位！' : '累積 XP 後，就能解鎖第一位！'}` }));
         const scene = zoo.el;
-        const cards = h('div', { class: 'col-grid' }, items.map(it => itemCard(c, ledger, ownerId, it, energy)));
+        const cards = h('div', { class: 'col-grid' }, items.map(it => itemCard(c, ledger, ownerId, it, book)));
         return h('div', {}, h('p', { class: 'col-tagline muted', text: `${w.group}・${w.tagline}` }), scene, cards);
     };
 
-    const itemCard = (c, ledger, ownerId, it, energy) => {
+    const itemCard = (c, ledger, ownerId, it, book) => {
         const has = owns(S.grants, c.id, owner.type, ownerId, it.id);
-        const chk = has ? null : canUnlock({ ledger, grants: S.grants, c, ownerType: owner.type, ownerId, itemId: it.id });
+        const chk = has ? null : canUnlock({ ledger, book, grants: S.grants, c, ownerType: owner.type, ownerId, itemId: it.id });
         const hidden = !has && chk?.locked;
         const g = has ? S.grants.find(x => x.id === grantId(c.id, owner.type, ownerId, it.id)) : null;
-        const st = g ? growthStage({ ledger, grant: g }).stage : 0;
+        const st = g ? growthStage({ ledger, book, grant: g }).stage : 0;
         return h('button', { class: `col-card r-${it.rarity}${has ? ' owned' : ''}${chk?.ok ? ' ready' : ''}`, style: `--rc:${rarityById.get(it.rarity).color}`, dataset: { item: it.id },
-            'aria-label': `${hidden ? '未揭露的收藏' : it.name}，${rarityById.get(it.rarity).name}，${has ? `已收藏，${stageName(it, st)}` : chk?.ok ? `可以解鎖，需要 ${chk.cost} 能量` : '尚未解鎖'}`,
+            'aria-label': `${hidden ? '未揭露的收藏' : it.name}，${rarityById.get(it.rarity).name}，${has ? `已收藏，${stageName(it, st)}` : chk?.ok ? `可以解鎖，需要 ${chk.cost} ${isPersonal() ? '分' : '能量'}` : '尚未解鎖'}`,
             onclick: () => openDetail(c, it.id) },
             h('span', { class: 'col-no', text: String(it.no).padStart(2, '0') }),
             creatureArt(it, { size: 92, silhouette: !has, stage: st }),
             h('span', { class: 'col-name', text: hidden ? '？？？' : it.name }),
             rarityBadge(it.rarity),
-            has ? h('span', { class: 'col-stage', text: stageName(it, st) }) : h('span', { class: 'col-cost' + (chk?.ok ? ' ok' : ''), text: `⚡ ${chk?.cost ?? '—'}` }));
+            has ? h('span', { class: 'col-stage', text: stageName(it, st) }) : h('span', { class: 'col-cost' + (chk?.ok ? ' ok' : ''), text: `${isPersonal() ? '⭐' : '⚡'} ${chk?.cost ?? '—'}` }));
     };
 
     const react = (node) => {
@@ -131,16 +145,16 @@ export const initCollectionUI = (app) => {
     // ---------------------------------------------------------------- detail
     const detail = makeModal('col-detail-modal', { label: '收藏詳情' });
     const openDetail = (c, itemId) => {
-        const ledger = ledgerOf();
+        const ledger = ledgerOf(), book = bookOf(c);
         const ownerId = owner.type === 'class' ? c.id : owner.id;
         const special = !catalogById.has(itemId);
         const sp = special ? S.specialItems.find(s => s.id === itemId) : null;
         const it = special ? fakeCatalogItem(sp) : catalogById.get(itemId);
         const g = S.grants.find(x => x.id === grantId(c.id, owner.type, ownerId, itemId));
         const has = g && !g.revoked;
-        const chk = has || special ? null : canUnlock({ ledger, grants: S.grants, c, ownerType: owner.type, ownerId, itemId });
+        const chk = has || special ? null : canUnlock({ ledger, book, grants: S.grants, c, ownerType: owner.type, ownerId, itemId });
         const hidden = !has && chk?.locked;
-        const gs = has ? growthStage({ ledger, grant: g }) : null;
+        const gs = has ? growthStage({ ledger, book, grant: g }) : null;
         const track = GROWTH_TRACKS[it.track] || GROWTH_TRACKS.animal;
         const artBox = h('div', { class: 'col-detail-art' + (has ? ' owned' : '') }, creatureArt(it, { size: 180, silhouette: !has, stage: gs?.stage ?? 0, artId: sp?.baseItemId }));
         fill(detail.card, 
@@ -151,13 +165,13 @@ export const initCollectionUI = (app) => {
             artBox,
             hidden ? h('p', { class: 'muted', text: chk.reason }) : h('p', { class: 'col-fact', text: special ? (sp.note || '班級的特別紀念收藏。') : `📖 ${it.fact}` }),
             has ? h('div', { class: 'col-track', 'aria-label': '成長階段' }, track.map((name, i) => h('span', { class: 'col-step' + (i <= gs.stage ? ' on' : ''), text: name }))) : null,
-            has ? h('p', { class: 'muted', text: gs.stage < 3 ? `再累積 ${gs.toNext} XP 進入「${track[gs.stage + 1]}」。照顧夥伴不會消耗分數。` : '🌟 已完成紀錄！' }) : null,
-            has ? h('p', { class: 'muted small', text: `${ownerLabel(c, owner)}於 ${app.localDate(g.acquiredAt)} 收藏（${{ xp: `用 ${g.cost} 探索能量解鎖`, teacher: '老師頒發', special: '特殊收藏頒發' }[g.source] || g.source}）${g.note ? `：${g.note}` : ''}` }) : null,
+            has ? h('p', { class: 'muted', text: gs.stage < 3 ? `再${isPersonal() ? `得到 ${gs.toNext} 分` : `累積 ${gs.toNext} XP`} 進入「${track[gs.stage + 1]}」。照顧夥伴不會消耗分數。` : '🌟 已完成紀錄！' }) : null,
+            has ? h('p', { class: 'muted small', text: `${ownerLabel(c, owner)}於 ${app.localDate(g.acquiredAt)} 收藏（${{ xp: `用 ${g.cost} 探索能量解鎖`, points: `用收藏帳戶 ${g.cost} 分換到`, teacher: '老師頒發', special: '特殊收藏頒發' }[g.source] || g.source}）${g.note ? `：${g.note}` : ''}` }) : null,
             !special ? h('p', { class: 'muted small', text: `角色設定：${CONFIRM_LABEL[it.confirm]}・${hasArt(it.id) ? '🎨 AI 公仔圖（已核准）' : '🎨 原創 SVG 插畫（公仔圖尚未上架）'}` }) : null,
             h('div', { class: 'modal-actions wrap' },
                 has ? h('button', { class: 'btn btn-success', text: '👋 互動', onclick: () => react(artBox) }) : null,
                 !has && !special ? h('button', { class: 'btn btn-primary', id: 'col-unlock', disabled: chk?.ok ? null : true, title: chk?.ok ? null : chk?.reason,
-                    text: chk?.ok ? `✨ 解鎖（⚡${chk.cost}）` : `🔒 ${chk?.reason || ''}`, onclick: () => unlock(c, itemId, chk.cost) }) : null,
+                    text: chk?.ok ? `✨ ${isPersonal() ? `用 ${chk.cost} 分換` : `解鎖（⚡${chk.cost}）`}` : `🔒 ${chk?.reason || ''}`, onclick: () => unlock(c, itemId, chk.cost) }) : null,
                 !has ? h('button', { class: 'btn btn-secondary', id: 'col-teacher-grant', text: '🎁 老師直接頒發', onclick: () => teacherGrant(c, itemId, special) }) : null,
                 has ? h('button', { class: 'btn btn-secondary', id: 'col-revoke', text: '↩ 撤銷誤發', onclick: () => revoke(c, g) }) : null,
                 h('button', { class: 'btn btn-secondary', text: '關閉', onclick: () => detail.close() })));
@@ -175,7 +189,29 @@ export const initCollectionUI = (app) => {
         app.playSound(it.rarity === 'legendary' || it.rarity === 'epic' ? 'levelup' : 'badge');
         if (!app.reducedMotion()) app.confetti(['⭐', '✨', rarityById.get(it.rarity).icon, '🎉'], it.rarity === 'legendary' ? 60 : 30);
     };
+    /** 個人收藏的寫入：build 收到交易內重讀的最新資料，回傳要寫入的 grant（丟錯＝取消） */
+    const savePersonal = async (c, sid, build) => {
+        try {
+            return await app.grantTransaction(c.id, (fresh) => {
+                if (!fresh.c || fresh.c.deleted || !fresh.students.some(s => s.id === sid && s.classId === c.id && !s.removed)) throw new Error('班級或學生已變更，請重新選擇。');
+                return build(fresh);
+            });
+        } catch (err) { alert(err.message); return null; }
+    };
+    const unlockPersonal = async (c, itemId, cost) => {
+        const sid = owner.id;
+        const g = await savePersonal(c, sid, (fresh) => {
+            assertScoreRevisions(fresh.events, c.id, [{ targetType: 'student', targetId: sid }]);
+            const chk = canUnlock({ book: accountBook(fresh), grants: fresh.grants, c: fresh.c, ownerType: 'student', ownerId: sid, itemId });
+            if (!chk.ok) throw new Error(`${chk.reason}。如果其他分頁剛改過分數或收藏，請重新整理頁面。`);
+            if (chk.cost !== cost) throw new Error(`價格已改成 ${chk.cost} 分，請重新整理頁面再換。`);
+            return makeGrant({ c: fresh.c, ownerType: 'student', ownerId: sid, itemId, source: 'points', cost: chk.cost, now: Date.now() }, fresh.grants);
+        });
+        if (!g) return;
+        detail.close(); render(c); celebrate(c, catalogById.get(itemId));
+    };
     const unlock = async (c, itemId, cost) => {
+        if (isPersonal()) { await unlockPersonal(c, itemId, cost); return; }
         const ownerId = owner.type === 'class' ? c.id : owner.id;
         const chk = canUnlock({ ledger: ledgerOf(), grants: S.grants, c, ownerType: owner.type, ownerId, itemId });
         if (!chk.ok) { app.notify(chk.reason); return; }
@@ -185,20 +221,28 @@ export const initCollectionUI = (app) => {
         detail.close(); render(c); celebrate(c, catalogById.get(itemId));
     };
     const teacherGrant = async (c, itemId, special) => {
-        const note = prompt('老師直接頒發（不消耗探索能量）。請填寫原因：', '');
+        const note = prompt(`老師直接頒發（不消耗${isPersonal() ? '收藏帳戶的分數' : '探索能量'}）。請填寫原因：`, '');
         if (note == null) return;
         if (!note.trim()) { alert('請填寫原因。'); return; }
         const ownerId = owner.type === 'class' ? c.id : owner.id;
-        const g = makeGrant({ c, ownerType: owner.type, ownerId, itemId, source: special ? 'special' : 'teacher', note: note.trim(), now: Date.now(), special }, S.grants);
-        if (!g) { app.notify('已經收藏了'); return; }
-        await saveGrants([g]);
+        const make = (existing) => makeGrant({ c, ownerType: owner.type, ownerId, itemId, source: special ? 'special' : 'teacher', note: note.trim(), now: Date.now(), special }, existing);
+        if (isPersonal()) {
+            if (!await savePersonal(c, ownerId, ({ grants }) => { const g = make(grants); if (!g) throw new Error('已經收藏了'); return g; })) return;
+        } else {
+            const g = make(S.grants);
+            if (!g) { app.notify('已經收藏了'); return; }
+            await saveGrants([g]);
+        }
         detail.close(); render(c);
         const it = itemOf(c, itemId); celebrate(c, special ? fakeCatalogItem(it) : it, special ? it.baseItemId : null);
     };
     const revoke = async (c, g) => {
         const note = prompt('撤銷這件收藏（只用於「誤發」；扣分或兌換不會收回收藏）。請填寫原因：', '');
         if (note == null) return;
-        try { await saveGrants([revokeGrant(g, note, Date.now())]); } catch (err) { alert(err.message); return; }
+        if (g.ownerType === 'student') {
+            const done = await savePersonal(c, g.ownerId, ({ grants }) => { const now = grants.find(x => x.id === g.id); if (!now || now.revoked) throw new Error('這件收藏已經撤銷了，請重新整理頁面。'); return revokeGrant(now, note, Date.now()); });
+            if (!done) return;
+        } else { try { await saveGrants([revokeGrant(g, note, Date.now())]); } catch (err) { alert(err.message); return; } }
         detail.close(); render(c); app.notify('已撤銷，紀錄保留');
     };
 
@@ -306,12 +350,15 @@ export const initCollectionUI = (app) => {
         const mode = h('select', { id: 'col-mode' }, h('option', { value: 'sequential', selected: col.mode !== 'free' ? true : null, text: '逐步揭露：同一世界先收齊較低稀有度' }),
             h('option', { value: 'free', selected: col.mode === 'free' ? true : null, text: '自由選擇：可直接解鎖任何收藏' }));
         const costInputs = RARITIES.map(r => h('label', { class: 'inline-check' }, `${r.icon} ${r.name}`, h('input', { type: 'number', min: '1', max: '500', class: 'col-cost-in', dataset: { r: r.id }, value: col.costs?.[r.id] ?? DEFAULT_COSTS[r.id], style: 'max-width:5.5em' })));
+        const pcosts = personalCosts(c);
+        const personalInputs = RARITIES.map(r => h('label', { class: 'inline-check' }, `${r.icon} ${r.name}`, h('input', { type: 'number', min: '1', max: '500', class: 'col-pcost-in', dataset: { r: r.id }, value: pcosts[r.id], style: 'max-width:5.5em' })));
         const bonusAmt = h('input', { type: 'number', id: 'col-bonus-xp', min: '1', max: '100', value: '5', style: 'max-width:5em' });
         const bonusReason = h('input', { type: 'text', id: 'col-bonus-reason', maxlength: '30', placeholder: '原因，例如：全班合作完成大掃除' });
         fill(setModal.card, 
             h('h2', { text: '⚙️ 圖鑑設定' }),
             h('div', { class: 'field' }, h('label', { for: 'col-mode', text: '解鎖方式' }), mode),
             h('div', { class: 'field' }, h('label', { text: '各稀有度需要的探索能量（所有世界相同，主題家園沒有加成）' }), h('div', { class: 'col-costs' }, costInputs)),
+            h('div', { class: 'field' }, h('label', { text: '個人收藏需要的分數（從學生的收藏帳戶扣，不影響禮物帳戶；改價不影響已經換到的）' }), h('div', { class: 'col-costs' }, personalInputs)),
             h('h3', { class: 'hw-sec', text: '🏫 頒發 XP' }),
             h('p', { class: 'modal-sub', text: '個人加分會自動計入「當時所屬小隊」與全班 XP；小隊加分只算一次，不乘人數；扣分與兌換不影響 XP。也可以手動頒發：' }),
             h('div', { class: 'label-row' }, h('select', { id: 'col-bonus-scope' }, h('option', { value: 'class', text: '全班' }), groupIds(c).map(g => h('option', { value: g, text: `第 ${g} 小隊` }))), bonusAmt, bonusReason,
@@ -328,7 +375,9 @@ export const initCollectionUI = (app) => {
                 h('button', { class: 'btn btn-primary', id: 'col-settings-ok', text: '儲存', onclick: async () => {
                     const costs = {};
                     for (const i of setModal.card.querySelectorAll('.col-cost-in')) { const v = parseInt(i.value, 10); if (!(v >= 1 && v <= 500)) { alert('探索能量請輸入 1–500'); return; } costs[i.dataset.r] = v; }
-                    c.collection = { ...col, mode: mode.value, costs }; await app.saveClass(c); setModal.close(); render(c); app.notify('圖鑑設定已儲存');
+                    const pc = {};
+                    for (const i of setModal.card.querySelectorAll('.col-pcost-in')) { const v = Number(i.value); if (!Number.isInteger(v) || v < 1 || v > 500) { alert('個人收藏的分數請輸入 1–500 的整數'); return; } pc[i.dataset.r] = v; }
+                    c.collection = { ...col, mode: mode.value, costs, personal: { ...(col.personal || {}), costs: pc } }; await app.saveClass(c); setModal.close(); render(c); app.notify('圖鑑設定已儲存');
                 } })));
         setModal.open();
     };

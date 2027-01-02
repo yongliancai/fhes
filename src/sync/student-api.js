@@ -9,6 +9,15 @@ export class StudentApiError extends Error {
 }
 
 /**
+ * 舊後端（批次 D 之前）不認得 personalCollection 時的回應：400 invalid_projection，明細只有「students[N]」（整筆學生的欄位不認得）。
+ * 發布前已經在本機檢查過整份資料，所以這個組合就是「後端比教師端舊」。其他錯誤（含 students[N].xxx）一律不算。
+ */
+export const rejectedByOldServer = (e) => e instanceof StudentApiError && e.status === 400 && e.code === 'invalid_projection'
+    && Array.isArray(e.body?.details) && e.body.details.length > 0 && e.body.details.every(d => /^students\[\d+\]$/.test(d));
+/** 拿掉個人收藏的同一份投影（不改原物件） */
+export const withoutPersonalCollection = (p) => ({ ...p, students: p.students.map(({ personalCollection: _pc, ...s }) => s) });
+
+/**
  * @param {{ base: string, fetchFn?: typeof fetch, now?: () => number }} opts
  */
 export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = () => Date.now(), publicationGuard = () => {} }) => {
@@ -93,6 +102,7 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
         /**
          * 發布一個班級。版本＝現在時間（且大於這台上次發布的版本）；overrideVersion 用於「以這台的資料覆蓋」較新的版本。
          * 回傳伺服器回應；409 stale 時丟出 StudentApiError（body.currentVersion）。
+         * 後端還沒更新、不認得個人收藏時，拿掉這個欄位自動重送一次，並回傳 personalHidden: true（畫面要提示）。
          */
         async publish(data, { today, nameMode, overrideVersion, inboxSeq = 0 } = {}) {
             await publicationGuard();
@@ -102,11 +112,18 @@ export const createStudentApi = ({ base, fetchFn = (...a) => fetch(...a), now = 
             if (errors.length) throw new StudentApiError(0, 'invalid_projection', `資料檢查沒有通過：${errors.slice(0, 3).join('、')}`);
             const key = await api.classKey(data.cls);
             const version = Math.max(overrideVersion || 0, (lastVersion.get(key) || 0) + 1, now());
-            const hash = await projectionHash(projection);
-            await publicationGuard();
-            const res = await call('PUT', `/api/teacher/classes/${encodeURIComponent(key)}/projection`, { version, hash, projection, inboxSeq: Math.max(0, Math.floor(inboxSeq)) });
-            lastVersion.set(key, res.version);
-            return { ...res, projection };
+            const send = async (p) => {
+                const hash = await projectionHash(p);
+                await publicationGuard();
+                const res = await call('PUT', `/api/teacher/classes/${encodeURIComponent(key)}/projection`, { version, hash, projection: p, inboxSeq: Math.max(0, Math.floor(inboxSeq)) });
+                lastVersion.set(key, res.version);
+                return { ...res, projection: p };
+            };
+            try { return { ...await send(projection), personalHidden: false }; }
+            catch (e) {
+                if (!rejectedByOldServer(e)) throw e;
+                return { ...await send(withoutPersonalCollection(projection)), personalHidden: true };      // 只重送這一次
+            }
         },
     };
     return api;

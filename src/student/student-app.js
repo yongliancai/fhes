@@ -1,6 +1,6 @@
 // 芽芽園 SproutPark 學生學習中心（student.html，原 v6.2 學生學習中心）。手機優先；與學生系統 API 同源。
 // 安全：不在瀏覽器存任何資料（只有 HttpOnly Cookie）；CSRF token、班級清單、目前選的班都只放記憶體；DOM 一律 textContent（不用 HTML 字串）。
-// 學生只能看到自己的分數與作業、所屬小組的園區；照顧結果由後端裁決，前端不計算任何 XP／分數／成長。
+// 學生只能看到自己的分數、個人收藏與作業、所屬小組的園區；照顧結果由後端裁決，前端不計算任何 XP／分數／成長。
 // P3（多班級）：一個人可以在好幾個班。每個請求都走 /api/student/classes/<我在這班的代號>/…，由後端核對成員資格。
 // 切換班級時先清空畫面，並用 request generation（gen）丟掉切換前發出、比較晚才回來的回應（T30）。
 import { h, fill } from '../ui/dom.js';
@@ -210,16 +210,28 @@ const showMain = async (notice = '') => {
 
 const notPublished = (body) => fill(body, msg('老師還沒有發布你的資料，請稍後再來看看。', 'info'));
 
+/** 我的收藏（批次 D）：只看得到自己的；兌換由老師在教師端操作 */
+const personalSection = (pc) => {
+    const items = pc.items.map(x => { const a = catalogById.get(x.itemId); return a ? { ...x, name: a.name, rarity: a.rarity, baseItemId: a.id } : x; });
+    return h('section', { class: 'stu-card stu-mine', 'aria-label': '我的收藏' },
+        h('h3', { text: `🐾 我的收藏（${items.length}）` }),
+        h('p', { class: 'stu-sub', text: '每得到 1 分，禮物帳戶和收藏帳戶各加 1 分，各花各的。想換新夥伴，請告訴老師。' }),
+        items.length ? h('ul', { class: 'stu-mine-list' }, items.map(x => h('li', { class: 'stu-mine-item', dataset: { item: x.itemId } },
+            sceneCreature(artItem(x), { stage: x.stage, artId: x.baseItemId }), h('strong', { text: x.name }), h('span', { class: 'stu-sub', text: rarityById.get(x.rarity)?.name || '' })))) : h('p', { text: '還沒有收藏，繼續加油！' }));
+};
 const renderGrowth = async (body, get) => {
     const d = await get('dashboard');
     if (!d.published) return notPublished(body);
     const hs = d.homeworkSummary;
+    const pc = d.me.personalCollection;      // 舊的發布資料沒有 → 照舊只顯示可用分數
     fill(body,
         h('h2', { text: `${d.me.name}，你好！` }),
         h('p', { class: 'stu-sub', text: d.className }),
         h('div', { class: 'stu-stats' },
-            h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', text: d.me.score.score }), h('span', { text: '可用分數' })),
+            h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', dataset: { account: 'gift' }, text: d.me.score.score }), h('span', { text: pc ? '禮物帳戶' : '可用分數' })),
+            pc ? h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', dataset: { account: 'collection' }, text: pc.balance }), h('span', { text: '收藏帳戶' })) : null,
             h('div', { class: 'stu-stat' }, h('span', { class: 'stu-stat-num', text: d.me.score.earned }), h('span', { text: '累計獲得' }))),
+        pc ? personalSection(pc) : null,
         d.group ? h('div', { class: 'stu-card' },
             h('h3', { text: `🐾 ${d.group.name}` }),
             h('p', { text: `小組 XP：${d.group.xp}　收藏的動物：${d.group.animals} 隻` }),

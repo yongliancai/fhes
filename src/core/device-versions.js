@@ -1,6 +1,6 @@
 // Observed per-device declarations, not proof of physical devices or remote code.
 import { entityHash } from './ids.js';
-export const TEACHER_APP_VERSION = 'v6.2.3';
+export const TEACHER_APP_VERSION = 'v6.2.4';
 export const MIN_COMPATIBLE_VERSION = 'v6.2.3';
 export const RETIRED_DEVICE_PREFIX = 'retiredDevice|';
 export const versionReceipt = d => ({ id: d.id, name: d.name || '', appVersion: d.appVersion || null, rev: d.rev || 0, sourceDevice: d.sourceDevice || null, at: d.at || null, lastSyncAt: Number.isSafeInteger(d.lastSyncAt) && d.lastSyncAt > 0 && d.lastSyncAt <= 8640000000000000 ? d.lastSyncAt : null, deleted: !!d.deleted });

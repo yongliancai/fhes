@@ -188,6 +188,9 @@ body:has(.phase-projection) #fx-layer, body:has(.phase-projection) #confetti-con
 .col-energy { display: flex; flex-direction: column; align-items: center; min-width: 7em; }
 .col-energy-v { font-size: 2.2em; font-weight: 900; color: var(--gold); line-height: 1; }
 .col-energy-l { font-weight: 800; }
+.col-person { flex: 1 1 16em; min-width: 0; }
+.col-person select { max-width: 100%; }
+.col-person p { margin: 6px 0 0; }
 .col-home select { max-width: 12em; margin-left: 6px; }
 .col-milestones { display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 .col-ms-row { display: flex; flex-wrap: wrap; gap: 6px; }
