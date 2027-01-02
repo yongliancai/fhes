@@ -1,5 +1,13 @@
 # Verification
 
+## Batch E0 — 3D character and accessory assets with LOD (2027-01-02, branch `feat/batch-e0-3d-assets`)
+
+- Unit **PASS**: `npm run verify` **452/452** (447 existing + 5 new in `tests/assets-3d.test.mjs`: 20 items, 4 per slot, one per rarity; attach bones exist in the skeleton; foot offset applied; every listed GLB exists and nothing unlisted; LOD triangle limits and skeleton/animations kept; total size < 9 MB). Broken on purpose: foot offset removed → 1 fail; one LOD2 file removed → 1 fail; restored → 5/5.
+- Web mount test **PASS** (local test page outside the repo, `outputs\fhes-update-plan-20261211\batchE\accessory-test.html`, Edge, Intel UHD iGPU, 1280×800): all 20 accessories stay locked to their bones over 16 frames of Idle and Walk (drift 5.6e-16); animation adds no body clipping compared with the accepted rest pose. Found and fixed: hand items passed through the foot companion in 14 of 16 pairs; the manifest offset (out 12 cm, back 10 cm) keeps all 16 apart (closest 0.78 cm). 33 mid-animation screenshots kept there.
+- LOD acceptance (A3, iGPU, shadows off, 30 characters each with 5 accessories, Walk) **PASS**: LOD1 44.7 FPS avg / 34.2 1% low (900k tris, 181 draw calls) against 24.9 / 18.0 for the original models; mixed "smooth" tier (8 near LOD1, rest LOD2 with head and back only) 53.2 / 32.5 (409k tris); LOD1 with shadows 41.6 / 31.7. LOD1 looks the same as the original at tablet distance (side-by-side sheet kept with the test page).
+- LOD2 budget: two items exceed 800 triangles (`acc-head-02` 1,880, `acc-back-03` 892); recorded as exceptions in the manifest.
+- Browser e2e **NOT_APPLICABLE**: no page loads these files yet. School tablets, the dGPU, iPad and Android **NOT_VERIFIED**. Hairstyles (A1), colour mask (A2) and texture atlas (A7) **BLOCKED** on Media work. Commercial-use terms of Tripo3D / Hunyuan3D-2 output **NOT_VERIFIED** (owner).
+
 ## Batch D — personal collections and two accounts (2026-12-23, branch `feat/batch-d-personal-collection`, ADR-033)
 
 - Unit **PASS**: `npm run verify` **413/413**. New `tests/accounts.test.mjs` (14 tests): both accounts gain every point and are spent separately; deductions, corrections and withdrawals; **start date `null` and set, including later corrections of earlier points**; prices; reveal order; revoke; growth; unknown accessory ids; class totals; no rewrite of old class rows; v6 backup round trip; projection and server privacy (own data only, old projections valid).

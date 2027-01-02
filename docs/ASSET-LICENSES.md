@@ -12,6 +12,7 @@ Every visual asset shipped by the app is listed here with its origin and licence
 | Emoji used as icons (🌳 🌊 ☁️ ⚙️ 🦴 ✨ 🎉 …) | UI text | Unicode characters rendered by the viewer's system emoji font | Rendered by the OS; no image files are bundled |
 | Fonts Orbitron, Rajdhani, Share Tech Mono | loaded from Google Fonts (existing v5.1 behaviour) | Google Fonts | SIL Open Font License 1.1 |
 | Sound effects | Web Audio synthesis in `index.html` (existing v5.1) | Generated at runtime | No audio files |
+| 3D character `char-b` and 20 accessories, with LOD copies | `assets/3d/` (see `assets/3d/manifest.json`) | Character: concept image from the local ComfyUI FLUX.2 Klein 4B pipeline (2026-12-21), model generated with Tripo3D, rigged, animated and reduced in Blender (2026-12-23). Accessories: 16 generated locally with Hunyuan3D-2 and 4 (`feet-01`…`feet-04`) with Tripo3D H3.1 (2027-01-02, 120 credits). LOD copies made by `scripts/build-3d-lod.mjs` (2027-01-02). Source files: `outputs\fhes-3d-character-20261221\`. | **Status: owner accepted the 20 accessories and the character for the project (2027-01-02); not yet published.** Commercial-use terms still to be confirmed by the owner before deployment: Tripo3D output rights depend on the account plan; Hunyuan3D-2 output is under the Tencent Hunyuan Community License (territory limits exclude the EU, UK and South Korea). Designs are original and do not imitate an existing franchise character. |
 
 ## ComfyUI local pilot — 2026-12-01
 
