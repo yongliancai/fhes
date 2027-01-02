@@ -141,7 +141,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
         reply.header('Cross-Origin-Opener-Policy', gPage ? 'same-origin-allow-popups' : 'same-origin');
         reply.header('Content-Security-Policy', gPage ? CSP_GOOGLE : CSP);
         if (cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000');
-        if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+        if (req.url.startsWith('/api/') || req.routeOptions?.url?.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
         return payload;
     });
     app.setErrorHandler((err, req, reply) => {
@@ -156,6 +156,7 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     // ------------------------------------------------------------ 教師與管理員：CORS（只允許設定的來源；Bearer，不用 Cookie）
     const teacherOriginOk = (o) => (config.teacherOrigins || []).includes(o);
     const adminOriginOk = (o) => (config.adminOrigins || config.teacherOrigins || []).includes(o);
+    const studentOriginOk = (o) => (config.studentOrigins || []).includes(o);
     // BUG-022：allowlist 模式（預設）只有名單上的老師（完整 email 或 @網域）可以使用。
     // open 模式（D5，FHES_TEACHER_SIGNUP=open）：任何 email 已驗證的 Google 帳號都可以自助註冊成老師；靠限流、停權、稽核管理（T29）。
     // 兩種模式都要求 email_verified；老師只拿得到自己開的班，Email 或網域不會帶來任何別人班級的權限。
@@ -168,10 +169,17 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     };
     const teacherAllowed = (id) => !!id.emailVerified && !!id.email && (signupMode === 'open' || onAllowlist(id));
     const adminEmails = (config.adminEmails || []).map(x => String(x).trim().toLowerCase()).filter(Boolean);
+    // 用解析後的路由判斷，不看 req.url：網址可以編碼（/api/%61dmin/…），字串比對會被繞過（和老師端主機 PR #20 同一個修法）。
+    // 找不到的網址（沒有路由，或只落到學生靜態檔的萬用路由）也檢查：帶了 Origin 就必須是設定過的來源之一。
     app.addHook('onRequest', async (req, reply) => {
-        const isTeacher = req.url.startsWith('/api/teacher/'); const isAdmin = req.url.startsWith('/api/admin/');
-        if (!isTeacher && !isAdmin) return;
+        const route = req.routeOptions?.url;
+        const isTeacher = !!route?.startsWith('/api/teacher/'); const isAdmin = !!route?.startsWith('/api/admin/');
         const origin = req.headers.origin;
+        if (!isTeacher && !isAdmin) {
+            const unknown = route === undefined || route === '/*';
+            if (unknown && origin !== undefined && !teacherOriginOk(origin) && !adminOriginOk(origin) && !studentOriginOk(origin)) return fail(reply, 403, 'origin', '不允許的來源');
+            return;
+        }
         if (origin !== undefined && !(isAdmin ? adminOriginOk(origin) : teacherOriginOk(origin))) return fail(reply, 403, 'origin', '不允許的來源');
         if (origin) { reply.header('Access-Control-Allow-Origin', origin); reply.header('Vary', 'Origin'); }
         if (req.method === 'OPTIONS') {
@@ -243,7 +251,6 @@ export const buildApp = ({ db, config, jwks, now = () => Date.now(), https }) =>
     };
 
     // ------------------------------------------------------------ 學生：同源 Cookie + CSRF + Origin
-    const studentOriginOk = (o) => (config.studentOrigins || []).includes(o);
     /** v3：一個 user 可以是多個班級的成員；這裡只列「有效」的成員資格（班級也要是有效的） */
     const activeMembers = (userId) => db.prepare(`SELECT m.*, c.name AS class_name FROM student_accounts m JOIN classes c ON c.id = m.class_id
         WHERE m.user_id = ? AND m.status = 'active' AND c.status = 'active' ORDER BY m.created_at, m.id`).all(userId);

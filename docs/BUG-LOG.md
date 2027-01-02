@@ -363,6 +363,15 @@ Inaccurate documentation the review found (server-side nonce, "only once", 30/IP
 - **PROVE**: red: with the old CSP and the new fake GIS, `P2 admin page` and `P3 Google` fail on the CSP violation console message. Green: both pass after the fix; the full E2E suite passes on Chromium, Firefox and WebKit. `tests/server-p3.test.mjs` now checks that `'unsafe-inline'` appears only in `style-src` and that `script-src` is exactly `'self'` plus Google's client script. Before the fix, the admin page with `'unsafe-inline'` added by hand logged in with a real Google account on the production domain.
 - **RESIDUAL RISK**: inline styles are allowed on the Google pages (see the threat model). Scripts are still blocked, and the pages build DOM only with `textContent`.
 
+## BUG-042 — student system: an encoded address skipped the teacher/admin origin check (2027-01-02, batch D PR #21)
+
+- **DETECT**: status check on 2027-01-02, same pattern as the PR #20 round 1 review of the teacher store (`/api/%73tore/…`).
+- **REPRODUCE**: `GET /api/%61dmin/audit` with `Origin: https://evil.example.test` and a valid admin token returned 200 with data; `GET /api/admin/audit` returned 403. Fastify matches the decoded path, but the `onRequest` hook compared the raw `req.url`.
+- **ROOT_CAUSE**: `server/src/app.mjs` decided whether to check the origin with `req.url.startsWith('/api/teacher/' | '/api/admin/')`.
+- **FIX**: the hook reads the matched route (`req.routeOptions.url`). Teacher and admin routes keep their origin lists; an address with no route (or only the student page wildcard) that carries an `Origin` must use one of the configured teacher, admin or student origins. `Cache-Control: no-store` also follows the matched route.
+- **IMPACT before the fix**: low. Teacher and admin requests need a Bearer token (no cookies), and the response had no `Access-Control-Allow-Origin`, so a browser on another site could not read it.
+- **PROVE**: `tests/server-origin-route.test.mjs`: 20 address spellings × GET/HEAD/OPTIONS all get 403 from a foreign origin, with and without student pages; allowed origins still reach the same route; student pages without `Origin` still load. Fails on the old code (200 instead of 403), passes on the fix.
+
 ## BUG-041 (test harness) — after tightening the admin page's connect-src, the admin E2E could not reach the test API
 - **DETECT**: 2026-11-30, `P2 admin page` failed on all three engines after `connect-src https:` was replaced by the real API origin.
 - **CAUSE**: two things. (1) Product: the admin page also fetches Google's public keys from `https://www.googleapis.com/oauth2/v3/certs` to check the ID token signature (`src/auth/google-signin.js`); the old `https:` had hidden this. (2) Harness: to point the CSP at the test API, the first attempt served `admin.html` through `context.route().fulfill()`. Edge 158's Local Network Access treats such a page as coming from an unknown address, so the page could not call the `https://127.0.0.1` test API ("Permission was denied for this request to access the `loopback` address space").

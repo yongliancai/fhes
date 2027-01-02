@@ -7,6 +7,7 @@
 - Old student server (approach B, 2026-12-23) **PASS**: `tests/publish-old-server.test.mjs` (4 tests) and a browser test in `e2e/student.e2e.mjs` (rejected → resent once → notice; new server → no notice). One-off local check with the real server code of `main` (`7b172e2`) and batch A (`0bb1f24`): first PUT 400, resend 200; after switching the same database to the new server the collection appears; after switching back, students still read and teachers still publish.
 - Start date: the owner chose to count all earlier points (2026-12-23); the default was already `null`, so no code change. Server update approved by the owner; the owner runs it by hand (agents may not connect to the production host). Result **NOT_VERIFIED** yet. Real Google/Sheets/student data **NOT_CONFIGURED**.
 - Merged `main` after PR #22 (2027-01-02): only doc conflicts; the batch D decision is now ADR-033 because `main` already used ADR-032 for teacher store stage 2. `npm run verify` **445/445** after the merge; browser tests left to CI.
+- Origin check follows the matched route (BUG-042, owner decision 2027-01-02) **PASS**: new `tests/server-origin-route.test.mjs` (2 tests, 20 addresses × GET/HEAD/OPTIONS) fails on the old code and passes on the fix; `npm run verify` **447/447**; `e2e/student.e2e.mjs` **16/16** locally (Edge). The server needs the same manual update as the rest of batch D.
 
 ## Teacher store stage 2 — page wired to the host, owner step file (2026-12-27, branch `feat/teacher-store-stage2`, ADR-032)
 
