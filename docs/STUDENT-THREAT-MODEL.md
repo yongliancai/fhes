@@ -61,6 +61,7 @@
 | T37 | **角色外觀被竄改或拿來穿沒有的配件**（批次 E4）：替別人存、穿被撤回或沒買的配件、塞超長資料、狂存 | A1 | 只能寫自己的成員列（cookie＋Origin＋CSRF）；外觀與配件逐欄驗證（選項清單、配件 ID 與部位、必須擁有）；欄位長度 ≤ 400；版本不同 → 409；每分鐘 20 次；讀取時自動脫下已不擁有的配件；刪除成員或班級一起刪 | `tests/server-avatar.test.mjs`；e2e 批次 E4 |
 | T38 | **為了 3D 放寬學生頁 CSP**（批次 E4） | A1／外部 | 只有網頁加 `'wasm-unsafe-eval'` 與 `blob:`（img、connect）；API 回應維持嚴格 CSP；仍禁止 `'unsafe-eval'`、`'unsafe-inline'`；靜態白名單只多 three／meshoptimizer 與 `assets/3d` 的 glb、png、manifest | `tests/server-avatar.test.mjs`、`tests/server-p3.test.mjs` |
 | T39 | **小組園區洩漏同學身分**（批次 E5）：從角色清單看出姓名、學生 ID，或看到別組同學 | A1 | `members` 只有座號、是否本人、外觀與穿著；只列同一小組（依投影的 `group_id`）；最多 12 人；穿著依各人目前擁有的過濾；3D 層 aria-hidden、頭上只顯示座號 | `tests/server-avatar.test.mjs`（批次 E5）；e2e 批次 E5 |
+| T40 | **全班場景洩漏身分或被當成追蹤工具**（批次 E6）：從全班清單拿到姓名或 ID、讀別班、老師端改學生外觀 | A1／A2 | 學生與老師都只拿到座號、小組、外觀、穿著（學生多一個 `me`）；老師只能讀自己的班、沒有寫入路由；穿著依各人目前擁有的過濾；最多 40 人 | `tests/server-avatar.test.mjs`（批次 E6）；e2e 批次 E6 |
 
 ## 剩餘風險（接受或待處理）
 - **（P5）同一個 Google 帳號不能同時是學生和老師**：用學生頁登入過的 Google 帳號永遠不能變成老師或管理員（避免身分互換）；用錯帳號時沒有網頁修復工具。

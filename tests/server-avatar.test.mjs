@@ -1,7 +1,7 @@
 // 批次 E4 後端：我的角色（外觀與穿著）、撤銷自動脫下、版本衝突、限流、隔離；學生頁面的 3D CSP 與靜態白名單（合成資料）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeHarness, seedClass, publish } from './helpers/server-harness.mjs';
+import { makeHarness, seedClass, publish, TEACHER_B } from './helpers/server-harness.mjs';
 import { buildApp } from '../server/src/app.mjs';
 
 const EMPTY = { head: null, face: null, hand: null, back: null, feet: null };
@@ -74,7 +74,7 @@ test('isolation and limits: own avatar only, 20 saves a minute, removal and clas
     H.advance(61_000);
     assert.equal((await put(H, s2, { appearance: LOOK, equipped: EMPTY, version: 20 })).statusCode, 200);
     // 不是老師 API：老師端沒有路由可以改學生外觀
-    assert.equal((await H.t(A.token, 'GET', `/api/teacher/classes/${A.classKey}/avatars`)).statusCode, 404);
+    assert.equal((await H.t(A.token, 'PUT', `/api/teacher/classes/${A.classKey}/avatars`, {})).statusCode, 404);   // 批次 E6 起老師只能讀（GET），不能改
     assert.equal((await H.t(A.token, 'POST', `/api/teacher/classes/${A.classKey}/accounts/${A.accounts.get('cls-a-s2').accountId}/remove`, {})).statusCode, 200);
     assert.equal((await H.t(A.token, 'POST', `/api/teacher/classes/${A.classKey}/delete`, {})).statusCode, 200);
     assert.equal(H.db.prepare('SELECT COUNT(*) n FROM student_avatars').get().n, 0);
@@ -122,4 +122,31 @@ test('batch E5: the group garden lists groupmates by seat with their look, never
     // 別組的同學看不到第 1 組
     const s4 = await H.activate(A.accounts.get('cls-a-s4'));
     assert.deepEqual((await H.s(s4, 'GET', '/api/student/zoo')).json().members.map(m => m.seat), [4, 5]);
+});
+
+test('batch E6: class scene — students see every classmate by seat and group, the teacher reads the same list; no names or ids; own class only', async () => {
+    const { H, A, s1, s2, own } = await setup();
+    await own(['acc-back-02']);
+    await put(H, s2, { appearance: LOOK, equipped: { ...EMPTY, back: 'acc-back-02' }, version: 0 });
+    const v = (await H.s(s1, 'GET', '/api/student/class-avatars')).json();
+    assert.equal(v.published, true);
+    assert.equal(v.myGroup, 1);
+    assert.deepEqual(v.members.map(m => [m.seat, m.group, m.me]), [[1, 1, true], [2, 1, false], [3, 1, false], [4, 2, false], [5, 2, false], [6, 3, false], [7, null, false]]);
+    assert.deepEqual(v.members[1].equipped.back, 'acc-back-02');
+    const raw = JSON.stringify(v);
+    for (const leak of ['測試', 'cls-a-s', 'studentId', 'memberId', 'name']) assert.ok(!raw.includes(leak), `class-avatars must not contain ${leak}`);
+    assert.deepEqual(Object.keys(v.members[0]).sort(), ['appearance', 'equipped', 'group', 'me', 'seat']);
+    // 老師大螢幕：同一份資料，沒有 me
+    const t = await H.t(A.token, 'GET', `/api/teacher/classes/${A.classKey}/avatars`);
+    assert.equal(t.statusCode, 200, t.body);
+    assert.deepEqual(t.json().members.map(m => [m.seat, m.group]), v.members.map(m => [m.seat, m.group]));
+    assert.deepEqual(Object.keys(t.json().members[0]).sort(), ['appearance', 'equipped', 'group', 'seat']);
+    assert.ok(!JSON.stringify(t.json()).includes('測試'));
+    // 撤銷後全班場景也脫下
+    await own([]);
+    assert.equal((await H.s(s1, 'GET', '/api/student/class-avatars')).json().members[1].equipped.back, null);
+    // 別的老師讀不到這班；沒登入讀不到
+    const tB = await H.teacherSession(TEACHER_B);
+    assert.notEqual((await H.t(tB, 'GET', `/api/teacher/classes/${A.classKey}/avatars`)).statusCode, 200);
+    assert.equal((await H.t(null, 'GET', `/api/teacher/classes/${A.classKey}/avatars`)).statusCode, 401);
 });

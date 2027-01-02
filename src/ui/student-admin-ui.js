@@ -240,6 +240,31 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
         return box;
     };
 
+    // 批次 E6：全班角色場景（老師大螢幕；預設「高」，FPS 不足自動降級）。全螢幕覆蓋層，Esc 或「關閉」離開並釋放 WebGL。
+    const openClassScene = async (cls) => {
+        let members;
+        try { ({ members } = await api.classAvatars(cls)); } catch (err) { say(err.message || '讀取全班角色失敗', 'error'); return; }
+        const host = h('div', { class: 'class-scene-host' });
+        let panel = null;
+        const onKeydown = ({ key: pressed }) => { if (pressed === 'Escape') close(); };
+        const close = () => { panel?.dispose(); overlay.remove(); document.removeEventListener('keydown', onKeydown); $('stu-class-scene-open')?.focus(); };
+        const overlay = h('div', { id: 'class-scene-overlay', class: 'class-scene-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': '全班角色場景' },
+            h('div', { class: 'class-scene-bar' },
+                h('h2', { text: `🏫 ${cls.name || ''} 全班角色場景` }),
+                h('button', { id: 'class-scene-close', class: 'btn btn-secondary', type: 'button', text: '✕ 關閉', onclick: close })),
+            host);
+        document.body.append(overlay);
+        document.addEventListener('keydown', onKeydown);
+        $('class-scene-close').focus();
+        const { mountClassScene } = await import('../art/class-scene-panel.js');
+        panel = await mountClassScene(host, { members, audience: 'teacher', reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches });
+        if (!overlay.isConnected) panel.dispose();
+    };
+    const classSceneSection = (cls) => h('div', { class: 'stu-class-scene' },
+        h('strong', { text: '🏫 全班角色場景（大螢幕）' }),
+        h('p', { class: 'muted', text: '全班同學的 3D 角色（學生自己設定的外觀與配件），頭上只顯示座號。投影時使用；畫面卡時會自動降低畫質。' }),
+        h('button', { id: 'stu-class-scene-open', class: 'btn btn-secondary', type: 'button', text: '打開全班場景', onclick: () => openClassScene(cls) }));
+
     const careSection = async (cls) => {
         const box = h('div', { class: 'stu-care' });
         try {
@@ -324,6 +349,7 @@ export const initStudentAdminUI = ({ app, base, handoff, fetchFn }) => {
                 await joinSection(cls),
                 await accessorySection({ app, api, cls, say, rerender: render }),
                 await careSection(cls),
+                classSceneSection(cls),
                 deleteSection(cls),
                 h('div', { class: 'modal-actions' }, h('button', { class: 'btn btn-secondary', type: 'button', text: '關閉', onclick: close })),
             ]);

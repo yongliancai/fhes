@@ -10,6 +10,7 @@ import { GOOGLE_CLIENT_ID } from '../src/config.js';
 import { signJwt, basePayload, fakeGisScript, TEACHER_B, TEACHER_A, ADMIN } from '../tests/helpers/fake-google.mjs';
 import { buildClassProjection, projectionHash } from '../src/core/student-projection.js';
 import { buildFixture, classData } from '../tests/helpers/v62-fixture.mjs';
+import { ACCESSORIES, HAIRSTYLES, SKIN_COLORS, TOP_COLORS, BOTTOM_COLORS, accessoryById } from '../src/data/avatar-catalog.js';
 import { ROOT } from './helpers.mjs';
 import { join } from 'node:path';
 import { createHash, webcrypto } from 'node:crypto';
@@ -1120,6 +1121,107 @@ test('批次 E5: 小組園區 — groupmates as 3D characters with seat numbers 
         assert.equal(await N.page.textContent('#stu-zoo-mates'), '小組同學：1號（你）、2號、3號');
         assert.deepEqual(await axe(N.page), []);
     } finally { await N.context.close(); }
+});
+
+test('批次 E6: 全班場景 — teacher big screen and student tablet show the whole class (30), four tiers, billboards in lite, tap shows the seat; no names', async () => {
+    const { url } = await setup();
+    const A = await startApi(url.replace(/\/$/, ''));
+    const t = await openApp({ studentApi: A.url, viewport: { width: 1280, height: 800 }, account: { sub: '100000000000000000051', email: 'teacher.scene@example.test', name: '合成全班老師' } });
+    const { page } = t;
+    const NAME = '合成全班場景班';
+    const now = Date.now();
+    const N = 30;
+    const items = ACCESSORIES.map(a => a.id);
+    // 前 20 位學生各有 1–5 件配件（合成）；後 10 位沒有
+    const owned = (i) => (i <= 20 ? items.filter((_, k) => (k + i) % 4 === 0).slice(0, 1 + (i % 5)) : []);
+    const grants = [];
+    for (let i = 1; i <= N; i++) for (const itemId of owned(i)) grants.push({ id: `g|e6|student|e6-s${i}|${itemId}`, classId: 'e6-1', ownerType: 'student', ownerId: `e6-s${i}`, itemId, special: false, source: 'teacher', cost: 0, note: '合成', acquiredAt: now, revoked: false, revokeNote: '' });
+    const file = join(OUT, 'batchE6-backup.json');
+    writeFileSync(file, JSON.stringify({ _synthetic: true, format: 'classroom-powerhouse', version: 6, appVersion: 'v6.2.5', exportedAt: now,
+        classes: [{ id: 'e6-1', name: NAME, groupCount: 5, createdAt: 1, updatedAt: 1, deleted: false, scoreReasons: [], collection: { mode: 'free', costs: { common: 10, rare: 20, epic: 35, legendary: 60 }, periodStart: 0 } }],
+        students: Array.from({ length: N }, (_, k) => ({ id: `e6-s${k + 1}`, classId: 'e6-1', seat: k + 1, name: `代號${k + 1}`, group: (k % 5) + 1, removed: false })),
+        events: [], dailySnapshots: [], hwAssignments: [], hwEvents: [], xpEvents: [], specialItems: [], grants, meta: { lastSettledDate: {} } }));
+    let S;
+    try {
+        await importFile(page, file);
+        await page.click(`.class-card:has(h3:text-is("${NAME}"))`);
+        await page.click('#student-system-btn');
+        await page.waitForSelector('#student-status[data-status="ok"]', { timeout: 10000 });
+        await page.click('#stu-create-all');
+        await page.waitForSelector('.stu-new');
+        const [, , username, password] = (await page.$$eval('.stu-new tbody tr', rows => rows.map(r => [...r.children].map(td => td.textContent))))[0];
+        await page.click('#stu-publish');
+        await page.waitForFunction(() => /上次發布：\d/.test(document.querySelector('#stu-published-at')?.textContent || ''));
+        // 合成外觀：直接寫進測試主機（等同每位學生在「我的角色」存過；只穿自己擁有的）
+        const rows = A.db.prepare("SELECT id, class_id, local_student_id FROM student_accounts WHERE status = 'active' AND local_student_id LIKE 'e6-s%'").all();
+        assert.equal(rows.length, N);
+        const ins = A.db.prepare('INSERT INTO student_avatars (member_id, class_id, local_student_id, appearance, equipped, version, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?)');
+        for (const r of rows) {
+            const i = Number(r.local_student_id.slice(5));
+            const eq = { head: null, face: null, hand: null, back: null, feet: null };
+            for (const id of owned(i)) eq[accessoryById.get(id).slot] = id;
+            const look = { v: 1, hair: HAIRSTYLES[i % 4].id, skin: SKIN_COLORS[i % 4].id, top: TOP_COLORS[i % 8].id, bottom: BOTTOM_COLORS[i % 4].id };
+            ins.run(r.id, r.class_id, r.local_student_id, JSON.stringify(look), JSON.stringify(eq), Date.now());
+        }
+
+        // 老師大螢幕
+        await page.click('#stu-class-scene-open');
+        await page.waitForSelector('#class-scene-overlay');
+        const gl = await hasWebGL(page);
+        await page.waitForSelector(`#class-scene-stage[data-state="${gl ? 'ready' : 'fallback'}"]`, { timeout: 60000 });
+        assert.match(await page.textContent('#class-scene-list'), /^全班 30 人：1號、2號、3號/);
+        assert.doesNotMatch(await page.textContent('#class-scene-overlay'), /代號/, 'no names on the big screen');
+        const perf = {};
+        if (gl) {
+            assert.equal(await page.getAttribute('#class-scene-stage', 'data-count'), '30');
+            assert.equal(await page.getAttribute('#class-scene-stage', 'data-tier'), 'high', 'teacher screen starts at high');
+            assert.equal(await page.locator('.class-seat-tag').count(), 30);
+            for (const tier of ['high', 'standard', 'smooth', 'lite']) {
+                await page.click(`.class-tier-btn[data-tier="${tier}"]`);
+                await page.waitForFunction((id) => { const s = document.querySelector('#class-scene-stage'); return s.dataset.tier === id && s.dataset.forced === '1'; }, tier);
+                await page.waitForTimeout(2500);                  // 換模型與量 FPS
+                perf[tier] = await page.evaluate(() => { const d = document.querySelector('#class-scene-stage').dataset; return { fps: Number(d.fps), triangles: Number(d.triangles), billboards: Number(d.billboards), walking: Number(d.walking) }; });
+                await shot(page, `batchE6-class-${tier}`);
+            }
+            assert.match(await page.textContent('#class-scene-status'), /精簡（手動）/);
+            assert.ok(perf.lite.billboards >= 20, `lite: far classmates are billboards (${perf.lite.billboards})`);
+            assert.ok(perf.lite.walking <= 6 && perf.smooth.walking <= 12, JSON.stringify(perf));
+            assert.ok(perf.high.triangles > perf.standard.triangles && perf.standard.triangles > perf.lite.triangles, JSON.stringify(perf));
+            // 點角色 → 座號
+            const box = await page.locator('.class-seat-tag:not([style*="display:none"])').first().boundingBox();
+            await page.mouse.click(box.x + box.width / 2, box.y + box.height + 30);
+            await page.waitForFunction(() => /你點了 \d+號（第 \d 組）/.test(document.querySelector('#class-scene-picked')?.textContent || ''));
+            await page.click('.class-tier-btn[data-tier="auto"]');
+            await page.waitForFunction(() => document.querySelector('#class-scene-stage').dataset.forced === '0');
+            writeFileSync(join(OUT, `batchE6-perf-${ENGINE}.json`), JSON.stringify(perf, null, 2));
+        }
+        assert.deepEqual(await axe(page, '#class-scene-overlay'), []);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('#class-scene-overlay').count(), 0, 'Esc closes and releases WebGL');
+        assert.deepEqual(t.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no teacher console errors');
+
+        // 學生平板（手機尺寸）：從小組園區進入全班場景
+        S = await openStudent(A);
+        await studentLogin(S.page, username, password);
+        await changePassword(S.page, password, 'Whole-Class-2027');
+        await S.page.waitForSelector('.stu-stats');
+        await S.page.click('.stu-tab[data-tab="zoo"]');
+        await S.page.click('#stu-class-scene-btn');
+        await S.page.waitForSelector(`#class-scene-stage[data-state="${gl ? 'ready' : 'fallback'}"]`, { timeout: 60000 });
+        assert.match(await S.page.textContent('#class-scene-list'), /^全班 30 人：1號（你）、2號/);
+        if (gl) {
+            await S.page.click('.class-tier-btn[data-tier="smooth"]');
+            await S.page.waitForFunction(() => document.querySelector('#class-scene-stage').dataset.tier === 'smooth');
+            assert.match(await S.page.textContent('#class-scene-status'), /流暢（手動）/);
+        }
+        assert.doesNotMatch(await S.page.textContent('#stu-body'), /代號/, 'no names on the student tablet');
+        assert.deepEqual(await overflow(S.page), [], 'fits on a phone');
+        await S.page.evaluate(() => scrollTo(0, 0)); await S.snap('batchE6-student-class');
+        await S.page.click('#stu-class-back');
+        await S.page.waitForSelector('#stu-zoo-scene');
+        assert.equal(await S.page.locator('#class-scene-stage').count(), 0);
+        assert.deepEqual(S.errors.filter(e => !/401|Failed to load resource/.test(e)), [], 'no CSP or script errors');
+    } finally { await S?.context.close(); await t.context?.close?.(); }
 });
 
 test('student page accessibility (axe) on desktop and login screen', async () => {
